@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="SshConfigs">
+    <configs>
+      <sshConfig host="tapassio.pantek.ch" id="52217318-7326-47a1-bd98-c6dcd7d1ef38" keyPath="C:\Users\Deane\.ssh\id_ed25519" port="2222" nameFormat="DESCRIPTIVE" username="tapassio" useOpenSSHConfig="true" />
+    </configs>
+  </component>
+</project>

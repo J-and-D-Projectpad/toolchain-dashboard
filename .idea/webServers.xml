@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="WebServers">
+    <option name="servers">
+      <webServer id="16f921da-9964-4602-9c30-5a08fc156e51" name="Pantek" url="http://tapassio.pantek.ch">
+        <fileTransfer rootFolder="/www/" accessType="SFTP" host="tapassio.pantek.ch" port="2222" sshConfigId="52217318-7326-47a1-bd98-c6dcd7d1ef38" sshConfig="tapassio@tapassio.pantek.ch:2222 key" keyPair="true">
+          <advancedOptions>
+            <advancedOptions dataProtectionLevel="Private" keepAliveTimeout="0" passiveMode="true" shareSSLContext="true" />
+          </advancedOptions>
+        </fileTransfer>
+      </webServer>
+    </option>
+  </component>
+</project>
