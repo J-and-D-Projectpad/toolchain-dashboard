@@ -42,11 +42,9 @@
           </h1>
 
           <nav class="flex space-x-4 items-center">
-            <router-link to="/"           class="nav-link" :class="{ active: $route.name === 'home' }">Home</router-link>
-            <router-link to="/segments"   class="nav-link" :class="{ active: $route.name === 'segments' }">Segmente</router-link>
-            <router-link to="/evaluation" class="nav-link" :class="{ active: $route.name === 'evaluation' }">Bewertung</router-link>
-            <router-link to="/canvas"     class="nav-link" :class="{ active: $route.name === 'canvas' }">Canvas</router-link>
-            <router-link to="/export"     class="nav-link" :class="{ active: $route.name === 'export' }">Export</router-link>
+            <router-link to="/"          class="nav-link" :class="{ active: $route.name === 'home' }">Home</router-link>
+            <router-link to="/docpouch"  class="nav-link" :class="{ active: $route.name === 'docpouch' }">DocPouch</router-link>
+
 
             <span v-if="auth.loggedIn" class="text-sm text-gray-500 ml-4">
               👤 {{ auth.username }}

@@ -17,10 +17,10 @@
 
     <!-- Tool-Kacheln -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-      <a
+      <router-link
           v-for="tool in tools"
           :key="tool.id"
-          :href="tool.link || '#'"
+          :to="tool.link"
           class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow cursor-pointer block"
           :style="{ borderLeftColor: tool.color, borderLeftWidth: '4px' }"
       >
@@ -35,7 +35,7 @@
           <span>Woche {{ tool.week }}</span>
           <span class="bg-gray-100 px-2 py-0.5 rounded">{{ tool.category }}</span>
         </div>
-      </a>
+      </router-link>
     </div>
 
     <!-- Modal: Neues Tool hinzufügen -->
@@ -67,7 +67,7 @@
             <label class="block text-sm font-medium text-gray-700 mb-1">Link</label>
             <input
                 v-model="newTool.link"
-                placeholder="z.B. /bcg oder https://..."
+                placeholder="z.B. /bcg"
                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -105,19 +105,17 @@
 import { ref, reactive } from 'vue'
 
 const showModal = ref(false)
-
 const newTool = reactive({ title: '', description: '', link: '', icon: '🔧' })
-
 const colors = ['#BBDEFB', '#C8E6C9', '#FFF9C4', '#FFCDD2', '#E1BEE7', '#C5CAE9', '#D7CCC8', '#B2EBF2']
 
 const tools = ref([
-  { id: 1, title: 'DistanceCore',        description: 'Kern-Distanz Analyse',                   icon: '📐', color: '#BBDEFB', week: 1, category: 'Analytisch',  link: '/Tools/DistanceCore' },
-  { id: 2, title: 'PESTEL',              description: 'Externe Einflussfaktoren analysieren',    icon: '🌍', color: '#C8E6C9', week: 2, category: 'Normativ',     link: '/Tools/PESTEL' },
-  { id: 3, title: 'Scoring',             description: 'Optionen nach Kriterien bewerten',        icon: '🎯', color: '#FFF9C4', week: 3, category: 'Operativ',     link: '/Tools/Scoring' },
-  { id: 4, title: 'SWOT',                description: 'Stärken, Schwächen, Chancen, Risiken',   icon: '🔲', color: '#FFCDD2', week: 4, category: 'Strategisch',  link: '/Tools/SWOT' },
-  { id: 5, title: 'SysConsens',          description: 'Systemischer Konsens-Prozess',            icon: '🤝', color: '#E1BEE7', week: 5, category: 'Normativ',     link: '/Tools/SysConsens' },
-  { id: 6, title: 'TOWS',                description: 'Strategieentwicklung aus SWOT ableiten',  icon: '♟️', color: '#C5CAE9', week: 6, category: 'Strategisch',  link: '/Tools/TOWS' },
-  { id: 7, title: 'VisionMissionValues', description: 'Vision, Mission & Werte definieren',      icon: '🏛️', color: '#D7CCC8', week: 7, category: 'Normativ',     link: '/Tools/VisionMissionValues' },
+  { id: 1, title: 'DistanceCore',        description: 'Kern-Distanz Analyse',                  icon: '📐', color: '#BBDEFB', week: 1, category: 'Analytisch',  link: '/distancecore' },
+  { id: 2, title: 'PESTEL',              description: 'Externe Einflussfaktoren analysieren',   icon: '🌍', color: '#C8E6C9', week: 2, category: 'Normativ',     link: '/pestel' },
+  { id: 3, title: 'Scoring',             description: 'Optionen nach Kriterien bewerten',       icon: '🎯', color: '#FFF9C4', week: 3, category: 'Operativ',     link: '/scoring' },
+  { id: 4, title: 'SWOT',               description: 'Stärken, Schwächen, Chancen, Risiken',   icon: '🔲', color: '#FFCDD2', week: 4, category: 'Strategisch',  link: '/swot' },
+  { id: 5, title: 'SysConsens',          description: 'Systemischer Konsens-Prozess',           icon: '🤝', color: '#E1BEE7', week: 5, category: 'Normativ',     link: '/sysconsens' },
+  { id: 6, title: 'TOWS',               description: 'Strategieentwicklung aus SWOT ableiten', icon: '♟️', color: '#C5CAE9', week: 6, category: 'Strategisch',  link: '/tows' },
+  { id: 7, title: 'VisionMissionValues', description: 'Vision, Mission & Werte definieren',     icon: '🏛️', color: '#D7CCC8', week: 7, category: 'Normativ',     link: '/vision' },
 ])
 
 const addTool = () => {

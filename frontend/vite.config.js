@@ -18,6 +18,7 @@ export default defineConfig({
     },
     build: {
         outDir: 'dist',
+        target: 'esnext',
         assetsDir: 'assets',
         rollupOptions: {
             output: {
