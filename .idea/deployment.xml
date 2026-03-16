@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
-  <component name="PublishConfigData" serverName="Pantek" remoteFilesAllowedToDisappearOnAutoupload="false">
+  <component name="PublishConfigData" serverName="Pantek" remoteFilesAllowedToDisappearOnAutoupload="false" confirmBeforeUploading="false">
+    <option name="confirmBeforeUploading" value="false" />
     <serverData>
       <paths name="Pantek">
         <serverdata>
           <mappings>
-            <mapping deploy="/www/Dashboard/" local="$PROJECT_DIR$/dist" web="/" />
+            <mapping deploy="/www/Dashboard/" local="$PROJECT_DIR$/frontend/dist" web="/" />
           </mappings>
         </serverdata>
       </paths>

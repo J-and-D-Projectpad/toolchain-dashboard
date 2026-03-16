@@ -13,7 +13,7 @@ import { readFileSync } from 'fs'
 const SERVER   = 'https://docpouch.pantek.app'
 const PORT     = 443
 const USERNAME = 'admin'       // ← anpassen
-const PASSWORD = 'password'    // ← anpassen
+const PASSWORD = 'adminSecret'    // ← anpassen
 const JSON_FILE = './management-tools.json'
 // -----------------------------------------------------------------------------
 
