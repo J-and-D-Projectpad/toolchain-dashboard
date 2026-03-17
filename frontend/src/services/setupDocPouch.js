@@ -12,28 +12,20 @@ export const DOC_TYPES = {
 }
 
 const structures = [
-    {
-        name: 'VisionMissionValues',
-        fields: [
+    { name: 'VisionMissionValues', fields: [
             { name: 'company',  type: 'string' },
             { name: 'vision',   type: 'string' },
             { name: 'mission',  type: 'string' },
             { name: 'values',   type: 'array', items: 'string' }
-        ]
-    },
-    {
-        name: 'SWOT',
-        fields: [
-            { name: 'title',        type: 'string' },
-            { name: 'strengths',    type: 'array', items: 'string' },
-            { name: 'weaknesses',   type: 'array', items: 'string' },
-            { name: 'opportunities',type: 'array', items: 'string' },
-            { name: 'threats',      type: 'array', items: 'string' }
-        ]
-    },
-    {
-        name: 'PESTEL',
-        fields: [
+        ]},
+    { name: 'SWOT', fields: [
+            { name: 'title',         type: 'string' },
+            { name: 'strengths',     type: 'array', items: 'string' },
+            { name: 'weaknesses',    type: 'array', items: 'string' },
+            { name: 'opportunities', type: 'array', items: 'string' },
+            { name: 'threats',       type: 'array', items: 'string' }
+        ]},
+    { name: 'PESTEL', fields: [
             { name: 'title',         type: 'string' },
             { name: 'political',     type: 'array', items: 'string' },
             { name: 'economic',      type: 'array', items: 'string' },
@@ -41,30 +33,21 @@ const structures = [
             { name: 'technological', type: 'array', items: 'string' },
             { name: 'environmental', type: 'array', items: 'string' },
             { name: 'legal',         type: 'array', items: 'string' }
-        ]
-    },
-    {
-        name: 'TOWS',
-        fields: [
-            { name: 'title',       type: 'string' },
+        ]},
+    { name: 'TOWS', fields: [
+            { name: 'title',         type: 'string' },
             { name: 'so_strategies', type: 'array', items: 'string' },
             { name: 'st_strategies', type: 'array', items: 'string' },
             { name: 'wo_strategies', type: 'array', items: 'string' },
             { name: 'wt_strategies', type: 'array', items: 'string' }
-        ]
-    },
-    {
-        name: 'Scoring',
-        fields: [
+        ]},
+    { name: 'Scoring', fields: [
             { name: 'title',        type: 'string' },
             { name: 'alternatives', type: 'array', items: 'string' },
             { name: 'criteria',     type: 'array', items: 'string' },
             { name: 'scores',       type: 'array', items: 'string' }
-        ]
-    },
-    {
-        name: 'DistanceCore',
-        fields: [
+        ]},
+    { name: 'DistanceCore', fields: [
             { name: 'title',               type: 'string' },
             { name: 'customerSegments',    type: 'string' },
             { name: 'products',            type: 'string' },
@@ -74,18 +57,14 @@ const structures = [
             { name: 'channels',            type: 'string' },
             { name: 'needs',               type: 'string' },
             { name: 'opportunities',       type: 'array', items: 'string' }
-        ]
-    },
-    {
-        name: 'SysConsens',
-        fields: [
+        ]},
+    { name: 'SysConsens', fields: [
             { name: 'title',        type: 'string' },
             { name: 'question',     type: 'string' },
             { name: 'options',      type: 'array', items: 'string' },
             { name: 'participants', type: 'array', items: 'string' },
             { name: 'votes',        type: 'array', items: 'string' }
-        ]
-    }
+        ]}
 ]
 
 const docTypes = [
@@ -101,33 +80,56 @@ const docTypes = [
 export const setupDocPouch = async () => {
     console.log('🚀 Setup DocPouch gestartet...')
 
-    // Vorhandene Structures laden
+    // Structures
     const existingStructures = await client.getStructures()
-    console.log(`📦 ${existingStructures.length} Structures vorhanden`)
-
-    // Structures anlegen wenn nicht vorhanden
     const structureIds = {}
     for (const structure of structures) {
         const existing = existingStructures.find(s => s.name === structure.name)
         if (existing) {
-            console.log(`✅ Structure bereits vorhanden: ${structure.name}`)
             structureIds[structure.name] = existing._id
-            STRUCTURE_IDS[structure.name] = structureIds[structure.name]
+            STRUCTURE_IDS[structure.name] = existing._id
         } else {
             const created = await client.createStructure(structure)
-            console.log(`✅ Structure angelegt: ${structure.name}`)
             structureIds[structure.name] = created._id
+            STRUCTURE_IDS[structure.name] = created._id
+            console.log(`✅ Structure angelegt: ${structure.name}`)
         }
     }
 
-    // Document Types anlegen
+    // Document Types – nur anlegen wenn nicht vorhanden
+    const existingTypes = await client.getTypes()
     for (const docType of docTypes) {
-        await client.createType({
-            ...docType,
-            defaultStructureID: structureIds[docType.name]
-        })
-        console.log(`✅ DocumentType bereit: ${docType.name}`)
+        const existing = existingTypes.find(t =>
+            t.type === docType.type && t.subType === docType.subType
+        )
+        if (existing) {
+            console.log(`✅ DocumentType bereits vorhanden: ${docType.name}`)
+        } else {
+            await client.createType({
+                ...docType,
+                defaultStructureID: structureIds[docType.name]
+            })
+            console.log(`✅ DocumentType neu angelegt: ${docType.name}`)
+        }
     }
 
     console.log('🎉 Setup abgeschlossen!')
+}
+
+// Dubletten löschen
+export const cleanupDuplicateTypes = async () => {
+    const allTypes = await client.getTypes()
+    console.log(`📋 ${allTypes.length} Document Types gefunden`)
+
+    const seen = {}
+    for (const t of allTypes) {
+        const key = `${t.type}-${t.subType}`
+        if (seen[key]) {
+            await client.removeType(t._id)
+            console.log(`🗑 Dublette gelöscht: ${t.name} (${t._id})`)
+        } else {
+            seen[key] = t
+        }
+    }
+    console.log('✅ Bereinigung abgeschlossen!')
 }
