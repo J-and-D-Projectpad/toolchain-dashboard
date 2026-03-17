@@ -41,7 +41,11 @@ export const saveDocument = async (title, type, subType, data) => {
 }
 
 export const loadDocuments = async (type, subType) => {
-    return await client.fetchDocuments([{ type, subType }])
+    const all = await client.listDocuments()
+    return all.filter(doc =>
+        doc.type === Number(type) &&
+        doc.subType === Number(subType)
+    )
 }
 
 export const updateDocument = async (id, data) => {

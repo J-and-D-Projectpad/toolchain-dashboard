@@ -2,27 +2,65 @@
   <div class="space-y-6">
     <h2 class="text-2xl font-bold text-gray-900">DocPouch</h2>
 
-    <div v-for="docType in docTypes" :key="docType.name" class="card">
-      <div class="flex justify-between items-center mb-3">
-        <div>
-          <h3 class="text-lg font-semibold">{{ docType.name }}</h3>
-          <p class="text-sm text-gray-500">{{ docType.description }}</p>
-        </div>
-        <button @click="openTool(docType)" class="btn-primary text-sm">
-          Öffnen
-        </button>
-      </div>
+    <table class="w-full border-collapse">
+      <thead>
+      <tr class="border-b-2 border-gray-200">
+        <th class="text-left py-3 px-4 text-sm font-semibold text-gray-600 w-48">Tool</th>
+        <th class="text-left py-3 px-4 text-sm font-semibold text-gray-600">Dokumente</th>
+        <th class="text-right py-3 px-4 text-sm font-semibold text-gray-600 w-32">Aktion</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr v-for="docType in docTypes" :key="docType.name"
+          class="border-b border-gray-100 hover:bg-gray-50 transition-colors">
 
-      <div v-if="docType.documents.length === 0" class="text-gray-400 text-sm py-2">
-        Noch keine Dokumente vorhanden.
-      </div>
-      <div v-for="doc in docType.documents" :key="doc._id"
-           class="border border-gray-100 rounded-lg p-3 mt-2 bg-gray-50">
-        <p class="font-medium text-sm">{{ doc.title }}</p>
-        <p class="text-xs text-gray-400">ID: {{ doc._id }}</p>
-      </div>
-    </div>
+        <!-- Spalte 1: Tool-Name → öffnet Tool-Seite mit allen Dokumenten -->
+        <td class="py-4 px-4 align-top">
+          <button
+              @click="openToolDocs(docType)"
+              class="text-left hover:text-blue-600 transition-colors"
+          >
+            <p class="font-bold text-sm">{{ docType.name }}</p>
+            <p class="text-xs text-gray-400 mt-0.5">{{ docType.description }}</p>
+          </button>
+        </td>
 
+        <!-- Spalte 2: Dokument-Liste → jedes klickbar, öffnet direkt dieses Dokument -->
+        <td class="py-4 px-4 align-top">
+          <div v-if="docType.documents.length === 0"
+               class="text-gray-400 text-sm italic">
+            Noch keine Dokumente vorhanden.
+          </div>
+          <div v-for="doc in docType.documents" :key="doc._id"
+               class="flex items-center gap-2 py-1 group">
+            <span class="w-2 h-2 rounded-full bg-blue-400 flex-shrink-0"></span>
+            <button
+                @click="openDocument(docType, doc)"
+                class="text-sm text-left hover:text-blue-600 hover:underline transition-colors"
+            >
+              {{ doc.title }}
+            </button>
+            <span class="text-xs text-gray-300 group-hover:text-gray-400 font-mono">
+                {{ doc._id?.slice(0, 12) }}
+              </span>
+          </div>
+        </td>
+
+        <!-- Spalte 3: Button → öffnet das Tool selbst (neuer Tab) -->
+        <td class="py-4 px-4 align-top text-right">
+          <button
+              @click="openToolNewTab(docType)"
+              class="px-3 py-1.5 text-xs bg-indigo-50 text-indigo-700 border border-indigo-200
+                       rounded hover:bg-indigo-100 transition-colors whitespace-nowrap"
+              title="Tool in neuem Tab öffnen"
+          >
+            🔗 Tool öffnen ↗
+          </button>
+        </td>
+
+      </tr>
+      </tbody>
+    </table>
   </div>
 </template>
 
@@ -31,33 +69,40 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { loadDocuments } from '@/services/docpouchService.js'
 import { DOC_TYPES } from '@/services/setupDocPouch.js'
-import client from '@/services/docpouchService.js'
 
 const router = useRouter()
 
 const docTypes = ref([
   { name: 'VisionMissionValues', description: 'Vision, Mission und Corporate Values', route: '/vision',        docType: DOC_TYPES.VISION_MISSION_VALUES, documents: [] },
-  { name: 'SWOT',                description: 'Stärken, Schwächen, Chancen, Risiken', route: '/swot',         docType: DOC_TYPES.SWOT,                  documents: [] },
-  { name: 'PESTEL',              description: 'Externe Einflussfaktoren',              route: '/pestel',       docType: DOC_TYPES.PESTEL,                documents: [] },
-  { name: 'TOWS',                description: 'Strategieentwicklung aus SWOT',         route: '/tows',         docType: DOC_TYPES.TOWS,                  documents: [] },
-  { name: 'Scoring',             description: 'Bewertungsmatrix',                      route: '/scoring',      docType: DOC_TYPES.SCORING,               documents: [] },
-  { name: 'DistanceCore',        description: 'Distanz vom Kern-Mapper',               route: '/distancecore', docType: DOC_TYPES.DISTANCE_CORE,          documents: [] },
-  { name: 'SysConsens',          description: 'Systemischer Konsens',                  route: '/sysconsens',   docType: DOC_TYPES.SYS_CONSENS,           documents: [] },
+  { name: 'SWOT',                description: 'Stärken, Schwächen, Chancen, Risiken', route: '/swot',          docType: DOC_TYPES.SWOT,                  documents: [] },
+  { name: 'PESTEL',              description: 'Externe Einflussfaktoren',              route: '/pestel',        docType: DOC_TYPES.PESTEL,                documents: [] },
+  { name: 'TOWS',                description: 'Strategieentwicklung aus SWOT',         route: '/tows',          docType: DOC_TYPES.TOWS,                  documents: [] },
+  { name: 'Scoring',             description: 'Bewertungsmatrix',                      route: '/scoring',       docType: DOC_TYPES.SCORING,               documents: [] },
+  { name: 'DistanceCore',        description: 'Distanz vom Kern-Mapper',               route: '/distancecore',  docType: DOC_TYPES.DISTANCE_CORE,          documents: [] },
+  { name: 'SysConsens',          description: 'Systemischer Konsens',                  route: '/sysconsens',    docType: DOC_TYPES.SYS_CONSENS,           documents: [] },
 ])
 
 onMounted(async () => {
-  // Alle Dokumente laden um zu sehen was in DocPouch ist
-  const allDocs = await client.listDocuments()
-  console.log('Alle Dokumente:', JSON.stringify(allDocs))
-
-  // Pro Tool Dokumente laden
   for (const tool of docTypes.value) {
     tool.documents = await loadDocuments(tool.docType.type, tool.docType.subType)
-    console.log(`📄 ${tool.name}: ${tool.documents.length} Dokumente`)
   }
 })
 
-const openTool = (docType) => {
+// 1. Klick auf Tool-Name → zur Tool-Seite (zeigt alle Dokumente dieses Tools)
+const openToolDocs = (docType) => {
   router.push(docType.route)
+}
+
+// 2. Klick auf Dokument-Name → zur Tool-Seite mit Dokument-ID als Query-Parameter
+//    Die Tool-Seite kann dann ?docId=... auslesen und dieses Dokument direkt laden
+const openDocument = (docType, doc) => {
+  router.push({ path: docType.route, query: { docId: doc._id } })
+}
+
+// 3. Button "Tool öffnen ↗" → öffnet Tool in neuem Browser-Tab
+// Router-Base ist /Dashboard/ (aus router.js: createWebHistory('/Dashboard/'))
+const openToolNewTab = (docType) => {
+  const url = window.location.origin + '/Dashboard' + docType.route
+  window.open(url, '_blank')
 }
 </script>

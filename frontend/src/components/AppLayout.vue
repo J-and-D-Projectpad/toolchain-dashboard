@@ -59,8 +59,18 @@
     </header>
 
     <!-- Hauptinhalt -->
+    <!-- Neu -->
     <main class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-      <slot />
+      <RouterView v-slot="{ Component }">
+        <Suspense>
+          <component :is="Component" />
+          <template #fallback>
+            <div class="text-center py-12 text-gray-500">
+              Lädt...
+            </div>
+          </template>
+        </Suspense>
+      </RouterView>
     </main>
 
   </div>

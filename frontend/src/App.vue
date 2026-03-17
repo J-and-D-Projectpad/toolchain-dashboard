@@ -1,9 +1,7 @@
 <template>
-  <div id="app" class="min-h-screen bg-gray-50">
-    <AppLayout>
-      <router-view />
-    </AppLayout>
-  </div>
+  <AppLayout>
+    <router-view />
+  </AppLayout>
 </template>
 
 <script setup>
