@@ -1,4 +1,4 @@
-import client from './docpouchService.js'
+import client from '../utils/docpouch.js'
 
 export const STRUCTURE_IDS = {}
 export const DOC_TYPES = {
@@ -80,11 +80,14 @@ const docTypes = [
 export const setupDocPouch = async () => {
     console.log('🚀 Setup DocPouch gestartet...')
 
-    // Structures
     const existingStructures = await client.getStructures()
+    console.log('📋 Vorhandene Strukturen:', existingStructures.length, existingStructures.map(s => JSON.stringify({id: s._id, title: s.title, name: s.name})))
     const structureIds = {}
     for (const structure of structures) {
-        const existing = existingStructures.find(s => s.name === structure.name)
+        const existing = existingStructures.find(s =>
+            s.title === structure.name || s.name === structure.name
+        )
+        console.log(`🔍 Suche "${structure.name}" → ${existing ? 'gefunden: ' + existing._id : 'NICHT gefunden'}`)
         if (existing) {
             structureIds[structure.name] = existing._id
             STRUCTURE_IDS[structure.name] = existing._id
@@ -96,7 +99,6 @@ export const setupDocPouch = async () => {
         }
     }
 
-    // Document Types – nur anlegen wenn nicht vorhanden
     const existingTypes = await client.getTypes()
     for (const docType of docTypes) {
         const existing = existingTypes.find(t =>
@@ -116,7 +118,6 @@ export const setupDocPouch = async () => {
     console.log('🎉 Setup abgeschlossen!')
 }
 
-// Dubletten löschen
 export const cleanupDuplicateTypes = async () => {
     const allTypes = await client.getTypes()
     console.log(`📋 ${allTypes.length} Document Types gefunden`)

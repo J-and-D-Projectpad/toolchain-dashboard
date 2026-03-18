@@ -1,8 +1,8 @@
 <template>
-  <div class="space-y-6">
+  <div class="space-y-6 px-6">
     <div class="flex justify-between items-center">
       <h2 class="text-2xl font-bold text-gray-900">TOWS-Strategien</h2>
-      <button @click="toggleForm" class="btn-primary">
+      <button @click="toggleForm" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-all">
         {{ showForm ? '✕ Abbrechen' : '+ Neu' }}
       </button>
     </div>
@@ -36,7 +36,7 @@
       </div>
 
       <div class="flex justify-end">
-        <button @click="saveDocument_" class="btn-primary">💾 Speichern</button>
+        <button @click="saveDocument_" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-all">💾 Speichern</button>
       </div>
     </div>
 
