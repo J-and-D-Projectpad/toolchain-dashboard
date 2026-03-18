@@ -1,8 +1,8 @@
 <template>
-  <div class="space-y-6">
+  <div class="space-y-6 px-6">
     <div class="flex justify-between items-center">
       <h2 class="text-2xl font-bold text-gray-900">Scoring-Modell</h2>
-      <button @click="toggleForm" class="btn-primary">
+      <button @click="toggleForm" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-all">
         {{ showForm ? '✕ Abbrechen' : '+ Neu' }}
       </button>
     </div>
@@ -55,35 +55,35 @@
         <div class="overflow-x-auto">
           <table class="w-full text-sm border-collapse">
             <thead>
-            <tr>
-              <th class="text-left p-2 bg-gray-100 border border-gray-200">Alternative</th>
-              <th v-for="crit in form.criteria" :key="crit"
-                  class="p-2 bg-gray-100 border border-gray-200 text-center min-w-24">
-                {{ crit || '—' }}
-              </th>
-            </tr>
+              <tr>
+                <th class="text-left p-2 bg-gray-100 border border-gray-200">Alternative</th>
+                <th v-for="crit in form.criteria" :key="crit"
+                    class="p-2 bg-gray-100 border border-gray-200 text-center min-w-24">
+                  {{ crit || '—' }}
+                </th>
+              </tr>
             </thead>
             <tbody>
-            <tr v-for="(alt, aIdx) in form.alternatives" :key="aIdx">
-              <td class="p-2 border border-gray-200 font-medium bg-gray-50">
-                {{ alt || '—' }}
-              </td>
-              <td v-for="(crit, cIdx) in form.criteria" :key="cIdx"
-                  class="p-2 border border-gray-200 text-center">
-                <input
+              <tr v-for="(alt, aIdx) in form.alternatives" :key="aIdx">
+                <td class="p-2 border border-gray-200 font-medium bg-gray-50">
+                  {{ alt || '—' }}
+                </td>
+                <td v-for="(crit, cIdx) in form.criteria" :key="cIdx"
+                    class="p-2 border border-gray-200 text-center">
+                  <input
                     type="number" min="1" max="10"
                     v-model.number="form.scoreMatrix[aIdx][cIdx]"
                     class="w-16 text-center border border-gray-300 rounded px-1 py-0.5"
-                />
-              </td>
-            </tr>
+                  />
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
       </div>
 
       <div class="flex justify-end">
-        <button @click="saveDocument_" class="btn-primary">💾 Speichern</button>
+        <button @click="saveDocument_" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-all">💾 Speichern</button>
       </div>
     </div>
 
@@ -106,30 +106,30 @@
         <div class="overflow-x-auto">
           <table class="w-full text-sm border-collapse">
             <thead>
-            <tr>
-              <th class="text-left p-2 bg-gray-100 border border-gray-200">Alternative</th>
-              <th v-for="crit in (doc.content.structuredData?.criteria ?? doc.content.criteria)"
-                  :key="crit"
-                  class="p-2 bg-gray-100 border border-gray-200 text-center">
-                {{ crit }}
-              </th>
-              <th class="p-2 bg-blue-100 border border-gray-200 text-center font-bold">Total</th>
-            </tr>
+              <tr>
+                <th class="text-left p-2 bg-gray-100 border border-gray-200">Alternative</th>
+                <th v-for="crit in (doc.content.structuredData?.criteria ?? doc.content.criteria)"
+                    :key="crit"
+                    class="p-2 bg-gray-100 border border-gray-200 text-center">
+                  {{ crit }}
+                </th>
+                <th class="p-2 bg-blue-100 border border-gray-200 text-center font-bold">Total</th>
+              </tr>
             </thead>
             <tbody>
-            <tr v-for="(alt, aIdx) in (doc.content.structuredData?.alternatives ?? doc.content.alternatives)"
-                :key="alt">
-              <td class="p-2 border border-gray-200 font-medium bg-gray-50">{{ alt }}</td>
-              <td v-for="(score, cIdx) in parseScoreRow(doc, aIdx)"
-                  :key="cIdx"
-                  class="p-2 border border-gray-200 text-center"
-                  :class="scoreColor(score)">
-                {{ score }}
-              </td>
-              <td class="p-2 border border-gray-200 text-center font-bold bg-blue-50">
-                {{ rowTotal(doc, aIdx) }}
-              </td>
-            </tr>
+              <tr v-for="(alt, aIdx) in (doc.content.structuredData?.alternatives ?? doc.content.alternatives)"
+                  :key="alt">
+                <td class="p-2 border border-gray-200 font-medium bg-gray-50">{{ alt }}</td>
+                <td v-for="(score, cIdx) in parseScoreRow(doc, aIdx)"
+                    :key="cIdx"
+                    class="p-2 border border-gray-200 text-center"
+                    :class="scoreColor(score)">
+                  {{ score }}
+                </td>
+                <td class="p-2 border border-gray-200 text-center font-bold bg-blue-50">
+                  {{ rowTotal(doc, aIdx) }}
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>

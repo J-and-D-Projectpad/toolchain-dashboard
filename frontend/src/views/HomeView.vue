@@ -18,8 +18,14 @@
             draggable="true"
             @dragstart="startDrag(tool)"
         >
-          <!-- Tool-Name + Icon -->
-          <h3 class="font-semibold text-xs">{{ tool.icon }} {{ tool.name }}</h3>
+          <!-- Tool-Name als Link zum Pantek-Tool -->
+          <a
+              :href="tool.toolUrl"
+              target="_blank"
+              class="font-semibold text-xs hover:underline hover:text-blue-700"
+              @click.stop
+              :title="'Tool öffnen: ' + tool.name"
+          >{{ tool.icon }} {{ tool.name }} ↗</a>
           <p class="text-xs text-gray-600 mt-0.5 leading-tight">{{ tool.description }}</p>
 
           <!-- Buttons: Hinzufügen & Verketten -->
@@ -91,7 +97,6 @@
           @mouseup="endToolDrag"
           @mouseleave="endToolDrag"
       >
-
         <!-- Leerer Zustand -->
         <div
             v-if="placedTools.length === 0 && !isDragging"
@@ -104,80 +109,27 @@
           </div>
         </div>
 
-        <!-- SVG: Elastische Bézierkurven als Verbindungslinien -->
+        <!-- SVG: Bézierkurven -->
         <svg class="absolute inset-0 w-full h-full pointer-events-none" style="z-index:1">
           <defs>
-            <!-- Pfeilspitze -->
             <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
               <polygon points="0 0, 10 3.5, 0 7" fill="#7C3AED" />
             </marker>
-            <!-- Glüh-Effekt für die Linie -->
-            <filter id="glow">
-              <feGaussianBlur stdDeviation="2.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
           </defs>
-
           <g v-for="conn in connections" :key="conn.id">
-            <!-- Schatten-Kurve (dicker, transparent) für elastischen Look -->
-            <path
-                :d="bezierPath(conn)"
-                fill="none"
-                stroke="#7C3AED"
-                stroke-width="6"
-                stroke-opacity="0.15"
-                stroke-linecap="round"
-            />
-            <!-- Haupt-Kurve -->
-            <path
-                :d="bezierPath(conn)"
-                fill="none"
-                stroke="#7C3AED"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                marker-end="url(#arrow)"
-                filter="url(#glow)"
-            />
-            <!-- Label in der Mitte der Kurve -->
-            <text
-                :x="bezierMid(conn).x"
-                :y="bezierMid(conn).y - 8"
-                text-anchor="middle"
-                fill="#7C3AED"
-                font-size="9"
-                font-weight="bold"
-                paint-order="stroke"
-                stroke="white"
-                stroke-width="3"
-            >Output → Input</text>
-            <!-- ×-Button zum Entfernen -->
-            <circle
-                :cx="bezierMid(conn).x"
-                :cy="bezierMid(conn).y + 8"
-                r="8"
-                fill="#EF4444"
-                class="cursor-pointer"
-                style="pointer-events:all"
-                @click="removeConnection(conn.id)"
-            />
-            <text
-                :x="bezierMid(conn).x"
-                :y="bezierMid(conn).y + 13"
-                text-anchor="middle"
-                fill="white"
-                font-size="11"
-                font-weight="bold"
-                class="cursor-pointer"
-                style="pointer-events:all"
-                @click="removeConnection(conn.id)"
-            >×</text>
+            <path :d="bezierPath(conn)" fill="none" stroke="#7C3AED" stroke-width="2.5"
+                  stroke-linecap="round" marker-end="url(#arrow)" />
+            <circle :cx="bezierMid(conn).x" :cy="bezierMid(conn).y + 8" r="8"
+                    fill="#EF4444" class="cursor-pointer" style="pointer-events:all"
+                    @click="removeConnection(conn.id)" />
+            <text :x="bezierMid(conn).x" :y="bezierMid(conn).y + 13"
+                  text-anchor="middle" fill="white" font-size="11" font-weight="bold"
+                  class="cursor-pointer" style="pointer-events:all"
+                  @click="removeConnection(conn.id)">×</text>
           </g>
         </svg>
 
-        <!-- Platzierte Tool-Kacheln im Workspace -->
+        <!-- Platzierte Tool-Kacheln -->
         <div
             v-for="tool in placedTools"
             :key="tool.instanceId"
@@ -188,99 +140,100 @@
               'border-gray-300 cursor-grab': !isConnecting,
               'cursor-grabbing': draggedWorkspaceTool?.instanceId === tool.instanceId
             }"
-            :style="{
-              left: tool.x + 'px',
-              top: tool.y + 'px',
-              width: TOOL_W + 'px',
-              backgroundColor: tool.color,
-              zIndex: 10,
-              userSelect: 'none'
-            }"
+            :style="{ left: tool.x + 'px', top: tool.y + 'px', width: TOOL_W + 'px',
+                      backgroundColor: tool.color, zIndex: 10, userSelect: 'none' }"
             @mousedown="startToolDrag($event, tool)"
             @click.stop="isConnecting && connectionStart?.instanceId !== tool.instanceId ? finishConnection(tool) : null"
         >
-          <!-- Entfernen -->
-          <button
-              @click.stop="removeTool(tool.instanceId)"
-              class="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white rounded-full text-xs font-bold hover:bg-red-600 leading-none"
-          >×</button>
-
-          <!-- Inhalt -->
+          <button @click.stop="removeTool(tool.instanceId)"
+                  class="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white rounded-full text-xs font-bold hover:bg-red-600 leading-none">
+            ×
+          </button>
           <div class="p-3 pr-6">
             <div class="text-lg leading-none">{{ tool.icon }}</div>
             <h3 class="font-bold text-xs mt-1">{{ tool.name }}</h3>
             <p class="text-xs text-gray-600 mt-0.5 leading-tight">{{ tool.description }}</p>
           </div>
-
-          <!-- Link-Button unten -->
           <div class="px-3 pb-2 flex gap-1">
-            <button
-                @click.stop="startConnection(tool)"
-                class="flex-1 py-0.5 text-white text-xs rounded transition-colors"
-                :class="isConnecting && connectionStart?.instanceId === tool.instanceId
-                  ? 'bg-yellow-500 hover:bg-yellow-600'
-                  : 'bg-purple-600 hover:bg-purple-700'"
-            >
+            <button @click.stop="startConnection(tool)"
+                    class="flex-1 py-0.5 text-white text-xs rounded transition-colors"
+                    :class="isConnecting && connectionStart?.instanceId === tool.instanceId
+                      ? 'bg-yellow-500 hover:bg-yellow-600' : 'bg-purple-600 hover:bg-purple-700'">
               {{ isConnecting && connectionStart?.instanceId === tool.instanceId ? '⏹ Stop' : '🔗 Link' }}
             </button>
-            <button
-                @click.stop="openTool(tool)"
-                class="flex-1 py-0.5 bg-blue-600 text-white text-xs rounded hover:bg-blue-700">
+            <button @click.stop="openTool(tool)"
+                    class="flex-1 py-0.5 bg-blue-600 text-white text-xs rounded hover:bg-blue-700">
               Open
             </button>
           </div>
         </div>
-      </div>
+      </div>  <!-- schliesst Canvas -->
 
       <!-- Status-Leiste -->
       <div class="bg-white border-t border-gray-100 px-4 py-2 flex justify-between items-center">
         <span class="text-xs text-gray-500">
           {{ toolCount }} Tools · {{ connectionCount }} Verbindungen
         </span>
-        <button class="px-4 py-1.5 bg-green-600 text-white text-xs rounded hover:bg-green-700">
+        <button @click="executeToolchain" class="px-4 py-1.5 bg-green-600 text-white text-xs rounded hover:bg-green-700">
           ▶ Toolchain ausführen
         </button>
       </div>
-    </div>
+    </div>  <!-- schliesst mittlere Spalte (flex-1 flex flex-col) -->
 
-    <!-- ──────────────────────────────────────────────────────────
-         RECHTE SPALTE: Output-Dokumente
-    ─────────────────────────────────────────────────────────────-->
-    <div class="w-56 bg-white border-l border-gray-200 p-3">
-      <h2 class="text-sm font-semibold text-gray-600 uppercase tracking-wide mb-3">
-        Output-Dokumente
-      </h2>
+    <!-- Rechte Spalte: Dokumente -->
+    <div class="w-64 bg-white border-l border-gray-200 p-3 flex flex-col">
+      <h2 class="text-sm font-semibold text-gray-600 uppercase tracking-wide mb-3">Dokumente</h2>
 
-      <div v-if="outputDocuments.length === 0" class="text-center text-gray-400 mt-8">
-        <div class="text-2xl mb-1">📄</div>
-        <p class="text-xs">Keine Dokumente</p>
-      </div>
+      <div class="space-y-2 overflow-y-auto flex-1">
+        <div v-if="outputDocuments.length === 0" class="text-center text-gray-400 mt-8">
+          <div class="text-3xl mb-2">📄</div>
+          <p class="text-xs">Keine Dokumente</p>
+        </div>
 
-      <div v-else class="space-y-2">
         <div
             v-for="doc in outputDocuments"
             :key="doc.id"
-            class="p-2 border border-gray-200 rounded-lg hover:shadow cursor-pointer"
-            :style="{ borderLeftColor: doc.color, borderLeftWidth: '3px' }"
+            class="p-3 border border-gray-200 rounded-lg hover:shadow-md hover:border-blue-400 transition-shadow cursor-pointer"
+            @click.stop="openDoc(doc)"
         >
-          <p class="font-medium text-xs">{{ doc.toolName }}</p>
-          <p class="text-xs text-gray-400 mt-0.5">{{ doc.filename }}</p>
-          <!-- Wenn dieses Tool Input von einem anderen erhält -->
-          <p v-if="doc.inputFrom" class="text-xs text-purple-600 mt-0.5">
-            ← Input von: {{ doc.inputFrom }}
-          </p>
+          <div class="flex-1">
+            <h3 class="font-medium text-sm">{{ doc.toolName }}</h3>
+            <p class="text-xs text-gray-500">{{ doc.title }}</p>
+            <p class="text-xs text-blue-500">→ DocPouch</p>
+          </div>
         </div>
       </div>
-    </div>
+    </div>  <!-- schliesst rechte Spalte -->
 
-  </div>
+  </div>  <!-- schliesst äusserstes flex-div -->
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useToolchainStore } from '../stores/toolchainStore.js'
+
+import { loadDocuments } from '@/services/docpouchService.js'
+import { DOC_TYPES } from '@/services/setupDocPouch.js'
+import { useRouter } from 'vue-router'
+
+// DocPouch Dokumente
+const docpouchDocs = ref([])
+
+const openDoc = (doc) => {
+  const route = router.resolve('/docpouch')
+  window.open(route.href, '_blank')
+}
+
+const docTypeMap = [
+  { name: 'Vision',       route: '/vision',       docType: DOC_TYPES.VISION_MISSION_VALUES },
+  { name: 'SWOT',         route: '/swot',          docType: DOC_TYPES.SWOT },
+  { name: 'PESTEL',       route: '/pestel',        docType: DOC_TYPES.PESTEL },
+  { name: 'TOWS',         route: '/tows',          docType: DOC_TYPES.TOWS },
+  { name: 'Scoring',      route: '/scoring',       docType: DOC_TYPES.SCORING },
+  { name: 'DistanceCore', route: '/distancecore',  docType: DOC_TYPES.DISTANCE_CORE },
+  { name: 'SysConsens',   route: '/sysconsens',    docType: DOC_TYPES.SYS_CONSENS },
+]
 
 const router = useRouter()
 const store  = useToolchainStore()
@@ -302,19 +255,39 @@ const loadToolsFromJSON = async () => {
     const data = await response.json()
     toolLibrary.value = data.tools || data
   } catch {
+    const T = 'https://tapassio.pantek.ch/Tools'
     toolLibrary.value = [
-      { id: 1, name: 'SWOT',        icon: '🔲', description: 'Stärken, Schwächen, Chancen, Risiken', color: '#FFCDD2', link: '/swot' },
-      { id: 2, name: 'PESTEL',      icon: '🌍', description: 'Externe Einflussfaktoren',              color: '#C8E6C9', link: '/pestel' },
-      { id: 3, name: 'TOWS',        icon: '♟️', description: 'Strategien aus SWOT ableiten',          color: '#C5CAE9', link: '/tows' },
-      { id: 4, name: 'Scoring',     icon: '🎯', description: 'Optionen nach Kriterien bewerten',      color: '#FFF9C4', link: '/scoring' },
-      { id: 5, name: 'SysConsens',  icon: '🤝', description: 'Systemischer Konsens-Prozess',          color: '#E1BEE7', link: '/sysconsens' },
-      { id: 6, name: 'Vision',      icon: '🏛️', description: 'Vision, Mission & Values',              color: '#D7CCC8', link: '/vision' },
-      { id: 7, name: 'DistanceCore',icon: '📐', description: 'Kern-Distanz Analyse',                  color: '#B2EBF2', link: '/distancecore' },
+      { id: 1, name: 'SWOT',        icon: '🔲', description: 'Stärken, Schwächen, Chancen, Risiken', color: '#FFCDD2', link: '/swot',        toolUrl: `${T}/SWOT/` },
+      { id: 2, name: 'PESTEL',      icon: '🌍', description: 'Externe Einflussfaktoren',              color: '#C8E6C9', link: '/pestel',      toolUrl: `${T}/PESTEL/` },
+      { id: 3, name: 'TOWS',        icon: '♟️', description: 'Strategien aus SWOT ableiten',          color: '#C5CAE9', link: '/tows',        toolUrl: `${T}/TOWS/` },
+      { id: 4, name: 'Scoring',     icon: '🎯', description: 'Optionen nach Kriterien bewerten',      color: '#FFF9C4', link: '/scoring',     toolUrl: `${T}/Scoring/` },
+      { id: 5, name: 'SysConsens',  icon: '🤝', description: 'Systemischer Konsens-Prozess',          color: '#E1BEE7', link: '/sysconsens',  toolUrl: `${T}/SysConsens/` },
+      { id: 6, name: 'Vision',      icon: '🏛️', description: 'Vision, Mission & Values',              color: '#D7CCC8', link: '/vision',      toolUrl: `${T}/VisionMissionValues/` },
+      { id: 7, name: 'DistanceCore',icon: '📐', description: 'Kern-Distanz Analyse',                  color: '#B2EBF2', link: '/distancecore',toolUrl: `${T}/DistanceCore/` },
     ]
   }
 }
 
-onMounted(loadToolsFromJSON)
+onMounted(async () => {
+  loadToolsFromJSON()
+
+  // DocPouch Dokumente laden
+  for (const entry of docTypeMap) {
+    try {
+      const docs = await loadDocuments(entry.docType.type, entry.docType.subType)
+      for (const doc of docs) {
+        docpouchDocs.value.push({
+          id: doc._id,
+          toolName: entry.name,
+          title: doc.title,
+          route: entry.route,
+        })
+      }
+    } catch (e) {
+      console.warn('DocPouch nicht erreichbar:', entry.name)
+    }
+  }
+})   // ← schliessende Klammer!
 
 // ── UI-only State (kein Speichern nötig) ─────────────────────
 const isDragging           = ref(false)
@@ -328,27 +301,69 @@ const connectionStart      = ref(null)
 const toolCount       = computed(() => placedTools.value.length)
 const connectionCount = computed(() => connections.value.length)
 
-const outputDocuments = computed(() => {
-  return placedTools.value.map(tool => {
-    const incoming = connections.value.find(c => c.endId === tool.instanceId)
-    const inputFrom = incoming
-        ? placedTools.value.find(t => t.instanceId === incoming.startId)?.name
-        : null
-    return {
-      id: tool.instanceId,
-      toolName: tool.name,
-      color: tool.color,
-      filename: `${tool.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-output.json`,
-      inputFrom
-    }
-  })
-})
+const outputDocuments = computed(() => docpouchDocs.value)
+
 
 // ── Tool hinzufügen / öffnen ─────────────────────────────────
-const addToolToWorkspace = (tool) => store.addTool(tool)
+const addToolToWorkspace = (tool) => { return store.addTool(tool) }
 
 const openTool = (tool) => {
-  if (tool.link) router.push(tool.link)
+  if (tool.toolUrl) window.open(tool.toolUrl, '_blank')
+  else if (tool.link) router.push(tool.link)
+}
+
+// ── Toolchain ausführen → Gesamtdokument bauen & zur Toolchain-Seite ────
+const executeToolchain = () => {
+  // Topologische Sortierung: verkettete Tools in Reihenfolge bringen
+  const connected = new Set()
+  connections.value.forEach(c => {
+    connected.add(c.startId)
+    connected.add(c.endId)
+  })
+
+  // Nur Tools, die Teil der Kette sind
+  const chainedTools = placedTools.value.filter(t => connected.has(t.instanceId))
+
+  // Reihenfolge bestimmen: startId ohne eingehende Verbindung = erster
+  const incomingIds = new Set(connections.value.map(c => c.endId))
+  const roots = chainedTools.filter(t => !incomingIds.has(t.instanceId))
+
+  // Kette der Reihe nach aufbauen (BFS)
+  const ordered = []
+  const visited = new Set()
+  const queue = [...roots]
+  while (queue.length) {
+    const current = queue.shift()
+    if (visited.has(current.instanceId)) continue
+    visited.add(current.instanceId)
+    ordered.push(current)
+    const next = connections.value
+        .filter(c => c.startId === current.instanceId)
+        .map(c => placedTools.value.find(t => t.instanceId === c.endId))
+        .filter(Boolean)
+    queue.push(...next)
+  }
+
+  // Gesamtdokument als JSON im Store speichern
+  const chainDoc = {
+    createdAt: new Date().toISOString(),
+    steps: ordered.map((tool, idx) => ({
+      step: idx + 1,
+      toolName: tool.name,
+      toolId: tool.id,
+      instanceId: tool.instanceId,
+      description: tool.description,
+      outputFile: `${tool.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-output.json`
+    })),
+    connections: connections.value.map(c => ({
+      from: placedTools.value.find(t => t.instanceId === c.startId)?.name,
+      to:   placedTools.value.find(t => t.instanceId === c.endId)?.name
+    }))
+  }
+
+  // Im Store speichern, dann zur Toolchain-Ansicht navigieren
+  store.setChainDoc(chainDoc)
+  router.push('/toolchain')
 }
 
 // ── "Verketten"-Button ───────────────────────────────────────
@@ -398,21 +413,28 @@ const clearWorkspace = () => {
 }
 
 // ── Bézierkurven-Helfer ──────────────────────────────────────
+// Koordinaten IMMER live aus placedTools lesen (nicht aus conn.startTool)
+// damit verschobene Kacheln korrekte Linien haben
+const livePos = (instanceId) => {
+  const t = placedTools.value.find(t => t.instanceId === instanceId)
+  return t ? { x: t.x + TOOL_W / 2, y: t.y + TOOL_H / 2 } : { x: 0, y: 0 }
+}
+
 const bezierPath = (conn) => {
-  const x1 = conn.startTool.x + TOOL_W / 2, y1 = conn.startTool.y + TOOL_H / 2
-  const x2 = conn.endTool.x   + TOOL_W / 2, y2 = conn.endTool.y   + TOOL_H / 2
-  const offset = Math.max(80, Math.abs(x2 - x1) * 0.5)
-  return `M ${x1} ${y1} C ${x1+offset} ${y1}, ${x2-offset} ${y2}, ${x2} ${y2}`
+  const p1 = livePos(conn.startId)
+  const p2 = livePos(conn.endId)
+  const offset = Math.max(80, Math.abs(p2.x - p1.x) * 0.5)
+  return `M ${p1.x} ${p1.y} C ${p1.x+offset} ${p1.y}, ${p2.x-offset} ${p2.y}, ${p2.x} ${p2.y}`
 }
 
 const bezierMid = (conn) => {
-  const x1 = conn.startTool.x + TOOL_W / 2, y1 = conn.startTool.y + TOOL_H / 2
-  const x2 = conn.endTool.x   + TOOL_W / 2, y2 = conn.endTool.y   + TOOL_H / 2
-  const offset = Math.max(80, Math.abs(x2 - x1) * 0.5)
-  const cx1 = x1 + offset, cx2 = x2 - offset
+  const p1 = livePos(conn.startId)
+  const p2 = livePos(conn.endId)
+  const offset = Math.max(80, Math.abs(p2.x - p1.x) * 0.5)
+  const cx1 = p1.x + offset, cx2 = p2.x - offset
   return {
-    x: 0.125*x1 + 0.375*cx1 + 0.375*cx2 + 0.125*x2,
-    y: 0.125*y1 + 0.375*y1  + 0.375*y2  + 0.125*y2
+    x: 0.125*p1.x + 0.375*cx1 + 0.375*cx2 + 0.125*p2.x,
+    y: 0.125*p1.y + 0.375*p1.y + 0.375*p2.y + 0.125*p2.y
   }
 }
 

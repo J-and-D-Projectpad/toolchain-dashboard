@@ -1,55 +1,44 @@
-import docPouchClient from 'docpouch-client'
+// =============================================================================
+// src/services/docpouchService.js
+//
+// Einziger Einstiegspunkt für alle DocPouch-Operationen.
+// Alle Funktionen kommen aus utils/docpouch.js – dort lebt der eine Client.
+// Diese Datei existiert nur für Kompatibilität mit bestehenden Imports.
+// =============================================================================
 
-const client = new docPouchClient('http://localhost:3030', 3030)
+export {
+    // Auth
+    login,
+    logout,
+    isLoggedIn,
 
-// ── Login ──────────────────────────────────────────────
-export const login = async (username, password) => {
-    const response = await client.login({ name: username, password: password })
-    if (response) {
-        client.setToken(response.token)
-        console.log('DocPouch Login erfolgreich')
-        return true
-    }
-    return false
-}
+    // Dokumente
+    listDocuments,
+    loadDocuments,
+    saveDocument,
+    createDocument,
+    updateDocument,
+    removeDocument,
+    fetchDocuments,
+    deleteDocument,
 
-// ── Data Structures ────────────────────────────────────
-export const listStructures = async () => {
-    return await client.getStructures()
-}
+    // Strukturen
+    listStructures,
+    createStructure,
+    updateStructure,
+    deleteStructure,
 
-export const listDocumentTypes = async () => {
-    return await client.getTypes()
-}
+    // Document Types
+    getTypes,
+    createType,
+    updateType,
+    removeType,
 
-export const deleteDocument = async (id) => {
-    return await client.removeDocument(id)
-}
+    // JSON lokal
+    exportToJSON,
+    importFromJSON,
 
-// ── Dokumente ──────────────────────────────────────────
-export const saveDocument = async (title, type, subType, data) => {
-    const payload = {
-        type: type,
-        subType: subType,
-        title: title,
-        content: data,
-        shareWithGroup: false,
-        shareWithDepartment: false
-    }
-    console.log('Payload:', JSON.stringify(payload))
-    return await client.createDocument(payload)
-}
+} from '../utils/docpouch.js'
 
-export const loadDocuments = async (type, subType) => {
-    const all = await client.listDocuments()
-    return all.filter(doc =>
-        doc.type === Number(type) &&
-        doc.subType === Number(subType)
-    )
-}
-
-export const updateDocument = async (id, data) => {
-    return await client.updateDocument(id, { content: data })
-}
-
-export default client
+// Default export: roher Client (für setupDocPouch.js und andere)
+export { default } from '../utils/docpouch.js'

@@ -4,6 +4,7 @@ import HomeView from './views/HomeView.vue'
 const routes = [
     { path: '/',             name: 'home',         component: HomeView },
     { path: '/docpouch',     name: 'docpouch',     component: () => import('./views/DocPouchView.vue') },
+    { path: '/toolchain',    name: 'toolchain',    component: () => import('./views/ToolchainView.vue') },
     { path: '/distancecore', name: 'distancecore', component: () => import('./views/tools/DistanceCoreView.vue') },
     { path: '/pestel',       name: 'pestel',       component: () => import('./views/tools/PestelView.vue') },
     { path: '/scoring',      name: 'scoring',      component: () => import('./views/tools/ScoringView.vue') },
@@ -11,6 +12,7 @@ const routes = [
     { path: '/sysconsens',   name: 'sysconsens',   component: () => import('./views/tools/SysConsensView.vue') },
     { path: '/tows',         name: 'tows',         component: () => import('./views/tools/TowsView.vue') },
     { path: '/vision',       name: 'vision',       component: () => import('./views/tools/VisionMissionValuesView.vue') },
+    { path: '/structures',   name: 'structures',   component: () => import('./views/StructuresView.vue') },
 ]
 
 export default createRouter({

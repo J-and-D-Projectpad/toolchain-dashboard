@@ -14,6 +14,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
     const connections   = ref([])
     const nextId        = ref(1)
     const nextConnId    = ref(1)
+    const chainDoc      = ref(null)   // Letztes ausgeführtes Gesamtdokument
 
     // ── Laden aus localStorage beim Start ───────────────────
     const load = () => {
@@ -77,33 +78,51 @@ export const useToolchainStore = defineStore('toolchain', () => {
     }
 
     const addConnection = (from, to) => {
-        if (from.instanceId === to.instanceId) return
+        console.log('[store.addConnection] from:', from?.name, from?.instanceId, '→ to:', to?.name, to?.instanceId)
+        if (!from || !to) { console.warn('[store.addConnection] ABBRUCH: from oder to ist undefined!'); return }
+        if (from.instanceId === to.instanceId) { console.warn('[store.addConnection] ABBRUCH: gleiche Kachel'); return }
         const exists = connections.value.some(
             c => (c.startId === from.instanceId && c.endId === to.instanceId) ||
                 (c.startId === to.instanceId   && c.endId === from.instanceId)
         )
-        if (!exists) {
-            connections.value.push({
-                id: nextConnId.value++,
-                startId:   from.instanceId,
-                endId:     to.instanceId,
-                startTool: from,
-                endTool:   to
-            })
-        }
+        if (exists) { console.warn('[store.addConnection] ABBRUCH: Verbindung existiert bereits'); return }
+        connections.value.push({
+            id: nextConnId.value++,
+            startId:   from.instanceId,
+            endId:     to.instanceId,
+            startTool: from,
+            endTool:   to
+        })
+        console.log('[store.addConnection] ✅ Verbindung gespeichert, total:', connections.value.length)
     }
 
     const removeConnection = (id) => {
         connections.value = connections.value.filter(c => c.id !== id)
     }
 
+    const setChainDoc = (doc) => {
+        chainDoc.value = doc
+        // Auch im localStorage persistieren
+        try { localStorage.setItem('toolchain-chaindoc', JSON.stringify(doc)) } catch {}
+    }
+
+    const loadChainDoc = () => {
+        try {
+            const raw = localStorage.getItem('toolchain-chaindoc')
+            if (raw) chainDoc.value = JSON.parse(raw)
+        } catch {}
+    }
+
+    loadChainDoc()
+
     // Beim Store-Init laden
     load()
 
     return {
-        placedTools, connections, nextId, nextConnId,
+        placedTools, connections, nextId, nextConnId, chainDoc,
         addTool, removeTool, clearAll,
         addConnection, removeConnection,
+        setChainDoc, loadChainDoc,
         save, load
     }
 })

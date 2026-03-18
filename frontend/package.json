@@ -15,11 +15,14 @@
     "@heroicons/vue": "^2.1.1",
     "chart.js": "^4.4.0",
     "docpouch-client": "^0.8.14",
-    "jspdf": "^3.0.1",
+    "jspdf": "^2.5.1",
     "pinia": "^2.1.7",
     "vue": "^3.4.21",
     "vue-chartjs": "^5.3.0",
-    "vue-router": "^4.3.0"
+    "vue-router": "^4.3.0",
+    "docx": "^8.5.0",
+    "xlsx": "^0.18.5",
+    "jspdf-autotable": "^3.8.2"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.4",
