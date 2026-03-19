@@ -1,5 +1,3 @@
-// Datei: frontend/vite.config.js
-
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
@@ -20,11 +18,12 @@ export default defineConfig({
         outDir: 'dist',
         target: 'esnext',
         assetsDir: 'assets',
+        emptyOutDir: true,
         rollupOptions: {
             output: {
-                entryFileNames: 'assets/index.js',
-                chunkFileNames: 'assets/index.js',
-                assetFileNames: 'assets/index.[ext]'
+                entryFileNames: 'assets/[name]-[hash].js',
+                chunkFileNames: 'assets/[name]-[hash].js',
+                assetFileNames: 'assets/[name]-[hash].[ext]'
             }
         }
     }
