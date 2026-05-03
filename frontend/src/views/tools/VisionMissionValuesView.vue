@@ -172,10 +172,11 @@ import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { saveDocument, loadDocuments, deleteDocument as del, updateDocument }
   from '@/services/docpouchService.js'
-import { DOC_TYPES, STRUCTURE_IDS } from '@/services/setupDocPouch.js'
+import { STRUCTURES, STRUCTURE_IDS } from '@/services/setupDocPouch.js'
 
 const route = useRoute()
-const { type, subType } = DOC_TYPES.VISION_MISSION_VALUES
+const vmvStructure = STRUCTURES.find(s => s.name === 'VisionMissionValues')
+const { type, subType } = vmvStructure
 const showForm = ref(false)
 const editingId = ref(null)
 

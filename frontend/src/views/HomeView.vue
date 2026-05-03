@@ -214,7 +214,7 @@ import { storeToRefs } from 'pinia'
 import { useToolchainStore } from '../stores/toolchainStore.js'
 
 import { loadDocuments } from '@/services/docpouchService.js'
-import { DOC_TYPES } from '@/services/setupDocPouch.js'
+import { STRUCTURES } from '@/services/setupDocPouch.js'
 import { useRouter } from 'vue-router'
 
 // DocPouch Dokumente
@@ -225,15 +225,26 @@ const openDoc = (doc) => {
   window.open(route.href, '_blank')
 }
 
-const docTypeMap = [
-  { name: 'Vision',       route: '/vision',       docType: DOC_TYPES.VISION_MISSION_VALUES },
-  { name: 'SWOT',         route: '/swot',          docType: DOC_TYPES.SWOT },
-  { name: 'PESTEL',       route: '/pestel',        docType: DOC_TYPES.PESTEL },
-  { name: 'TOWS',         route: '/tows',          docType: DOC_TYPES.TOWS },
-  { name: 'Scoring',      route: '/scoring',       docType: DOC_TYPES.SCORING },
-  { name: 'DistanceCore', route: '/distancecore',  docType: DOC_TYPES.DISTANCE_CORE },
-  { name: 'SysConsens',   route: '/sysconsens',    docType: DOC_TYPES.SYS_CONSENS },
-]
+const docTypeMap = STRUCTURES.map(s => {
+  const name = s.name === 'VisionMissionValues' ? 'Vision' :
+               s.name === 'DistanceCore' ? 'DistanceCore' :
+               s.name === 'SysConsens' ? 'SysConsens' :
+               s.name
+  const routeMap = {
+    'VisionMissionValues': '/vision',
+    'SWOT': '/swot',
+    'PESTEL': '/pestel',
+    'TOWS': '/tows',
+    'Scoring': '/scoring',
+    'DistanceCore': '/distancecore',
+    'SysConsens': '/sysconsens'
+  }
+  return {
+    name,
+    route: routeMap[s.name],
+    docType: { type: s.type, subType: s.subType }
+  }
+})
 
 const router = useRouter()
 const store  = useToolchainStore()

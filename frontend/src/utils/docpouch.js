@@ -69,23 +69,18 @@ export async function saveDocument(title, type, subType, content) {
 }
 
 // =============================================================================
-// STRUCTURES
+// STRUCTURES (merged with Document Types)
 // client-Methoden: createStructure, getStructures, updateStructure, removeStructure
 // =============================================================================
 export async function listStructures()                        { return client.getStructures() }
 // Server speichert als 'name', API erwartet 'title' – beide senden
-export async function createStructure(title, fields)          { return client.createStructure({ title, name: title, fields }) }
-export async function updateStructure(id, title, fields)      { return client.updateStructure(id, { title, name: title, fields }) }
+export async function createStructure(title, fields, type, subType, description) {
+    return client.createStructure({ title, name: title, fields, type, subType, description })
+}
+export async function updateStructure(id, title, fields, type, subType, description) {
+    return client.updateStructure(id, { title, name: title, fields, type, subType, description })
+}
 export async function deleteStructure(id)                     { return client.removeStructure(id) }
-
-// =============================================================================
-// DOCUMENT TYPES
-// client-Methoden: createType, getTypes, updateType, removeType
-// =============================================================================
-export async function getTypes()           { return client.getTypes() }
-export async function createType(data)     { return client.createType(data) }
-export async function updateType(data)     { return client.updateType(data) }
-export async function removeType(id)       { return client.removeType(id) }
 
 // =============================================================================
 // JSON EXPORT / IMPORT (lokal)

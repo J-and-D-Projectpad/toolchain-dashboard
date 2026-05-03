@@ -83,10 +83,11 @@ import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { saveDocument, loadDocuments, deleteDocument, updateDocument }
   from '@/services/docpouchService.js'
-import { DOC_TYPES, STRUCTURE_IDS } from '@/services/setupDocPouch.js'
+import { STRUCTURES, STRUCTURE_IDS } from '@/services/setupDocPouch.js'
 
 const route = useRoute()
-const { type, subType } = DOC_TYPES.PESTEL
+const pestelStructure = STRUCTURES.find(s => s.name === 'PESTEL')
+const { type, subType } = pestelStructure
 
 const pestelFields = [
   { key: 'political',     label: 'Political',     icon: '🏛️', placeholder: 'z.B. DSGVO-Anforderungen',       bgColor: 'bg-blue-50' },

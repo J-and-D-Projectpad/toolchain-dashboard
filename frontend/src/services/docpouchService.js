@@ -22,17 +22,11 @@ export {
     fetchDocuments,
     deleteDocument,
 
-    // Strukturen
+    // Strukturen (merged with Document Types)
     listStructures,
     createStructure,
     updateStructure,
     deleteStructure,
-
-    // Document Types
-    getTypes,
-    createType,
-    updateType,
-    removeType,
 
     // JSON lokal
     exportToJSON,
