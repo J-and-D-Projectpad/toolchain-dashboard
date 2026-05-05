@@ -120,10 +120,11 @@ import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { saveDocument, loadDocuments, deleteDocument, updateDocument }
   from '@/services/docpouchService.js'
-import { DOC_TYPES, STRUCTURE_IDS } from '@/services/setupDocPouch.js'
+import { STRUCTURES, STRUCTURE_IDS } from '@/services/setupDocPouch.js'
 
 const route = useRoute()
-const { type, subType } = DOC_TYPES.DISTANCE_CORE
+const distanceCoreStructure = STRUCTURES.find(s => s.name === 'DistanceCore')
+const { type, subType } = distanceCoreStructure
 
 const coreFields = [
   { key: 'customerSegments',    label: 'Customer Segments',    icon: '👥', placeholder: 'CORE: ... ADJACENT: ... DISTANT: ...' },

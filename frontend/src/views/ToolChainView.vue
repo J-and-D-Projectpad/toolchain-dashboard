@@ -488,22 +488,21 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useToolchainStore } from '@/stores/toolchainStore.js'
 import { loadDocuments, saveDocument } from '@/services/docpouchService.js'
-import { DOC_TYPES } from '@/services/setupDocPouch.js'
+import { STRUCTURES } from '@/services/setupDocPouch.js'
 import { exportMarkdown, exportExcel, exportWord, exportPDF } from '@/services/exportService.js'
 
 const store = useToolchainStore()
 const { chainDoc } = storeToRefs(store)
 
 // ── Maps ─────────────────────────────────────────────────────
-const docTypeMap = {
-  'Vision':       DOC_TYPES.VISION_MISSION_VALUES,
-  'SWOT':         DOC_TYPES.SWOT,
-  'PESTEL':       DOC_TYPES.PESTEL,
-  'TOWS':         DOC_TYPES.TOWS,
-  'Scoring':      DOC_TYPES.SCORING,
-  'DistanceCore': DOC_TYPES.DISTANCE_CORE,
-  'SysConsens':   DOC_TYPES.SYS_CONSENS,
-}
+const docTypeMap = {}
+STRUCTURES.forEach(s => {
+  const toolName = s.name === 'VisionMissionValues' ? 'Vision' :
+                   s.name === 'DistanceCore' ? 'DistanceCore' :
+                   s.name === 'SysConsens' ? 'SysConsens' :
+                   s.name
+  docTypeMap[toolName] = { type: s.type, subType: s.subType }
+})
 
 const toolRouteMap = {
   'Vision':       '/vision',

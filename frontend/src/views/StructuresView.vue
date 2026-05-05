@@ -274,7 +274,7 @@ import {
   updateStructure,
   deleteStructure as deleteStructureApi
 } from '@/services/docpouchService.js'
-import { DOC_TYPES } from '@/services/setupDocPouch.js'
+import { STRUCTURES } from '@/services/setupDocPouch.js'
 
 // ── State ──────────────────────────────────────────────────────
 const structures        = ref([])
@@ -293,15 +293,10 @@ const editTitle         = ref('')
 const editFields        = ref([])
 
 // Mapping: Struktur-Titel → docType (für Dokument-Laden)
-const DOC_TYPE_MAP = {
-  VisionMissionValues: DOC_TYPES.VISION_MISSION_VALUES,
-  SWOT:                DOC_TYPES.SWOT,
-  PESTEL:              DOC_TYPES.PESTEL,
-  TOWS:                DOC_TYPES.TOWS,
-  Scoring:             DOC_TYPES.SCORING,
-  DistanceCore:        DOC_TYPES.DISTANCE_CORE,
-  SysConsens:          DOC_TYPES.SYS_CONSENS,
-}
+const DOC_TYPE_MAP = {}
+STRUCTURES.forEach(s => {
+  DOC_TYPE_MAP[s.name] = { type: s.type, subType: s.subType }
+})
 
 // ── Computed ───────────────────────────────────────────────────
 const filteredStructures = computed(() =>

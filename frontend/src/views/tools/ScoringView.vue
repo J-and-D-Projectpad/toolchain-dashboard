@@ -148,10 +148,11 @@ import { ref, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { saveDocument, loadDocuments, deleteDocument, updateDocument }
   from '@/services/docpouchService.js'
-import { DOC_TYPES, STRUCTURE_IDS } from '@/services/setupDocPouch.js'
+import { STRUCTURES, STRUCTURE_IDS } from '@/services/setupDocPouch.js'
 
 const route = useRoute()
-const { type, subType } = DOC_TYPES.SCORING
+const scoringStructure = STRUCTURES.find(s => s.name === 'Scoring')
+const { type, subType } = scoringStructure
 
 const showForm = ref(false)
 const editingId = ref(null)

@@ -84,10 +84,11 @@ import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { saveDocument, loadDocuments, deleteDocument, updateDocument }
   from '@/services/docpouchService.js'
-import { DOC_TYPES, STRUCTURE_IDS } from '@/services/setupDocPouch.js'
+import { STRUCTURES, STRUCTURE_IDS } from '@/services/setupDocPouch.js'
 
 const route = useRoute()
-const { type, subType } = DOC_TYPES.SWOT
+const swotStructure = STRUCTURES.find(s => s.name === 'SWOT')
+const { type, subType } = swotStructure
 
 // Die vier SWOT-Quadranten als Konfiguration
 const swotFields = [

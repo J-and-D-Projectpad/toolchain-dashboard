@@ -68,21 +68,35 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { loadDocuments } from '@/services/docpouchService.js'
-import { DOC_TYPES } from '@/services/setupDocPouch.js'
+import { STRUCTURES } from '@/services/setupDocPouch.js'
 
 const router = useRouter()
 
 const BASE = 'https://tapassio.pantek.ch/Tools'
 
-const docTypes = ref([
-  { name: 'VisionMissionValues', description: 'Vision, Mission und Corporate Values', route: '/vision',        toolUrl: `${BASE}/VisionMissionValues/`, docType: DOC_TYPES.VISION_MISSION_VALUES, documents: [] },
-  { name: 'SWOT',                description: 'Stärken, Schwächen, Chancen, Risiken', route: '/swot',          toolUrl: `${BASE}/SWOT/`,                 docType: DOC_TYPES.SWOT,                  documents: [] },
-  { name: 'PESTEL',              description: 'Externe Einflussfaktoren',              route: '/pestel',        toolUrl: `${BASE}/PESTEL/`,               docType: DOC_TYPES.PESTEL,                documents: [] },
-  { name: 'TOWS',                description: 'Strategieentwicklung aus SWOT',         route: '/tows',          toolUrl: `${BASE}/TOWS/`,                 docType: DOC_TYPES.TOWS,                  documents: [] },
-  { name: 'Scoring',             description: 'Bewertungsmatrix',                      route: '/scoring',       toolUrl: `${BASE}/Scoring/`,              docType: DOC_TYPES.SCORING,               documents: [] },
-  { name: 'DistanceCore',        description: 'Distanz vom Kern-Mapper',               route: '/distancecore',  toolUrl: `${BASE}/DistanceCore/`,         docType: DOC_TYPES.DISTANCE_CORE,          documents: [] },
-  { name: 'SysConsens',          description: 'Systemischer Konsens',                  route: '/sysconsens',    toolUrl: `${BASE}/SysConsens/`,           docType: DOC_TYPES.SYS_CONSENS,           documents: [] },
-])
+const docTypes = ref(
+  STRUCTURES.map(s => ({
+    name: s.name,
+    description: s.description,
+    route: '/' + s.name.toLowerCase().replace('visionmissionvalues', 'vision').replace('distancecore', 'distancecore').replace('sysconsens', 'sysconsens'),
+    toolUrl: `${BASE}/${s.name}/`,
+    docType: { type: s.type, subType: s.subType },
+    documents: []
+  }))
+)
+// Fix route mappings
+docTypes.value.forEach(dt => {
+  const routeMap = {
+    'VisionMissionValues': '/vision',
+    'SWOT': '/swot',
+    'PESTEL': '/pestel',
+    'TOWS': '/tows',
+    'Scoring': '/scoring',
+    'DistanceCore': '/distancecore',
+    'SysConsens': '/sysconsens'
+  }
+  dt.route = routeMap[dt.name] || dt.route
+})
 
 onMounted(async () => {
   for (const tool of docTypes.value) {
