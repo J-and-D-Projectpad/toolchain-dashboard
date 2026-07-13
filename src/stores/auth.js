@@ -1,0 +1,177 @@
+// src/stores/auth.js – OIDC mit JWT-Decoding für username/role
+import { defineStore } from 'pinia'
+import { ref, computed } from 'vue'
+import { OIDC_CONFIG, DOCPOUCH_URL } from '../utils/docpouch.js'
+import client from '../utils/docpouch.js'
+const setClientToken = (token) => client.setToken(token)
+
+const TOKEN_KEY  = 'oidc_access_token'
+const LOGOUT_KEY = 'oidc_just_logged_out'
+
+function decodeJwt(token) {
+    try {
+        return JSON.parse(atob(token.split('.')[1]))
+    } catch {
+        return null
+    }
+}
+
+export const useAuthStore = defineStore('auth', () => {
+
+    const initialized = ref(false)
+    const loggedIn     = ref(false)
+    const username     = ref(null)
+    const role         = ref('user')
+    const errorMessage = ref(null)
+    const loading      = ref(false)
+
+    const isAdmin      = computed(() => role.value === 'admin')
+    const isInstructor = computed(() => role.value === 'instructor' || role.value === 'admin')
+    const canEdit      = computed(() => role.value !== 'viewer')
+
+    function _applyToken(token) {
+        setClientToken(token)
+        const payload = decodeJwt(token)
+        username.value = payload?.preferred_username ?? payload?.sub ?? payload?.name ?? 'User'
+        role.value     = payload?.role ?? payload?.roles?.[0] ?? 'user'
+    }
+
+    // =========================================================================
+    // initOidc – beim Seitenload (main.js)
+    // =========================================================================
+    async function initOidc() {
+        loading.value = true
+        try {
+            if (window.location.search.includes('code=')) {
+                await _handleCallback()
+                return
+            }
+            if (sessionStorage.getItem(LOGOUT_KEY)) {
+                sessionStorage.removeItem(LOGOUT_KEY)
+                loggedIn.value = false
+                return
+            }
+            const savedToken = localStorage.getItem(TOKEN_KEY)
+            if (savedToken) {
+                _applyToken(savedToken)
+                loggedIn.value = true
+                return
+            }
+        } catch (e) {
+            console.warn('OIDC-Init:', e.message)
+            errorMessage.value = 'Sitzung abgelaufen – bitte neu anmelden.'
+        } finally {
+            initialized.value = true
+            loading.value = false
+        }
+        loggedIn.value = false
+    }
+
+    // =========================================================================
+    // Callback: ?code= gegen Token tauschen
+    // =========================================================================
+    async function _handleCallback() {
+        const params       = new URLSearchParams(window.location.search)
+        const code         = params.get('code')
+        const returnState  = params.get('state')
+        const savedState   = sessionStorage.getItem('docpouch_oidc_state')
+        const codeVerifier = sessionStorage.getItem('docpouch_oidc_code_verifier')
+        const redirectUri  = sessionStorage.getItem('docpouch_oidc_redirect_uri') ?? OIDC_CONFIG.redirectUri
+        const clientId     = sessionStorage.getItem('docpouch_oidc_client_id')    ?? OIDC_CONFIG.clientId
+
+        if (!code || returnState !== savedState) {
+            errorMessage.value = 'OIDC-Callback ungültig.'
+            loggedIn.value = false
+            return
+        }
+
+        const discovery = await fetch(`${DOCPOUCH_URL}/.well-known/openid-configuration`)
+            .then(r => r.json())
+
+        const resp = await fetch(discovery.token_endpoint, {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({
+                grant_type:    'authorization_code',
+                code,
+                redirect_uri:  redirectUri,
+                client_id:     clientId,
+                code_verifier: codeVerifier,
+            })
+        })
+
+        if (!resp.ok) {
+            errorMessage.value = 'Token-Exchange fehlgeschlagen (' + resp.status + ')'
+            loggedIn.value = false
+            return
+        }
+
+        const tokens = await resp.json()
+        localStorage.setItem(TOKEN_KEY, tokens.access_token)
+        _applyToken(tokens.access_token)
+
+        ;['docpouch_oidc_state','docpouch_oidc_code_verifier',
+          'docpouch_oidc_issuer','docpouch_oidc_client_id',
+          'docpouch_oidc_redirect_uri'].forEach(k => sessionStorage.removeItem(k))
+        window.history.replaceState({}, '', window.location.pathname)
+
+        loggedIn.value = true
+    }
+
+    // =========================================================================
+    // startLogin – weiterleiten zu DocPouch OIDC
+    // =========================================================================
+    async function startLogin() {
+        loading.value = true
+        errorMessage.value = null
+        try {
+            const discovery = await fetch(`${DOCPOUCH_URL}/.well-known/openid-configuration`)
+                .then(r => r.json())
+
+            const verifierBytes = crypto.getRandomValues(new Uint8Array(48))
+            const codeVerifier  = btoa(String.fromCharCode(...verifierBytes))
+                .replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'')
+            const hash = await crypto.subtle.digest('SHA-256',
+                new TextEncoder().encode(codeVerifier))
+            const codeChallenge = btoa(String.fromCharCode(...new Uint8Array(hash)))
+                .replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'')
+            const state = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
+                .replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'')
+
+            sessionStorage.setItem('docpouch_oidc_state',         state)
+            sessionStorage.setItem('docpouch_oidc_code_verifier', codeVerifier)
+            sessionStorage.setItem('docpouch_oidc_issuer',        OIDC_CONFIG.issuer)
+            sessionStorage.setItem('docpouch_oidc_client_id',     OIDC_CONFIG.clientId)
+            sessionStorage.setItem('docpouch_oidc_redirect_uri',  OIDC_CONFIG.redirectUri)
+
+            const loginParams = new URLSearchParams({
+                response_type: 'code', client_id: OIDC_CONFIG.clientId,
+                redirect_uri: OIDC_CONFIG.redirectUri, scope: OIDC_CONFIG.scope,
+                state, code_challenge: codeChallenge, code_challenge_method: 'S256',
+                prompt: 'login',
+            })
+            window.location.href = `${discovery.authorization_endpoint}?${loginParams}`
+        } catch (e) {
+            errorMessage.value = 'Login fehlgeschlagen: ' + e.message
+            loading.value = false
+        }
+    }
+
+    // =========================================================================
+    // logout
+    // =========================================================================
+    function logout() {
+        localStorage.removeItem(TOKEN_KEY)
+        sessionStorage.setItem(LOGOUT_KEY, '1')
+        setClientToken(null)
+        loggedIn.value = false
+        username.value = null
+        role.value     = 'user'
+    }
+
+    return {
+        initialized, loggedIn, username, role, errorMessage, loading,
+        isAdmin, isInstructor, canEdit,
+        initOidc, startLogin, logout
+    }
+})

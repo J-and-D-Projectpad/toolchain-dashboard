@@ -1,0 +1,1 @@
+import{o as a,C as e,z as u}from"./index-C9mD85hm.js";import{u as r}from"./logbookStore-CPIOJq28.js";function d(){const o=u(),t=r();a(()=>{const n=e.tools.find(s=>s.link===o.path)?.name??o.name??"Unbekannt";t.addEntry(n,o.query.docId??null)})}export{d as u};

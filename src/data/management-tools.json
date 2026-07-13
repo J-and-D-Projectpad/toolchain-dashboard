@@ -1,0 +1,88 @@
+{
+  "tools": [
+    {
+      "id": 1,
+      "name": "SWOT",
+      "icon": "🔲",
+      "description": "Stärken, Schwächen, Chancen, Risiken",
+      "purpose": "Stärken, Schwächen, Chancen, Risiken",
+      "color": "#FFCDD2",
+      "link": "/swot",
+      "toolUrl": "https://tapassio.pantek.ch/Tools/SWOT/",
+      "type": "strategic",
+      "week": 3
+    },
+    {
+      "id": 2,
+      "name": "PESTEL",
+      "icon": "🌍",
+      "description": "Externe Einflussfaktoren",
+      "purpose": "Externe Einflussfaktoren",
+      "color": "#C8E6C9",
+      "link": "/pestel",
+      "toolUrl": "https://tapassio.pantek.ch/Tools/PESTEL/",
+      "type": "strategic",
+      "week": 2
+    },
+    {
+      "id": 3,
+      "name": "TOWS",
+      "icon": "♟️",
+      "description": "Strategien aus SWOT ableiten",
+      "purpose": "Strategien aus SWOT ableiten",
+      "color": "#C5CAE9",
+      "link": "/tows",
+      "toolUrl": "https://tapassio.pantek.ch/Tools/TOWS/",
+      "type": "strategic",
+      "week": 4
+    },
+    {
+      "id": 4,
+      "name": "Scoring",
+      "icon": "🎯",
+      "description": "Optionen nach Kriterien bewerten",
+      "purpose": "Optionen nach Kriterien bewerten",
+      "color": "#FFF9C4",
+      "link": "/scoring",
+      "toolUrl": "https://tapassio.pantek.ch/Tools/Scoring/",
+      "type": "operative",
+      "week": 6
+    },
+    {
+      "id": 5,
+      "name": "SysConsens",
+      "icon": "🤝",
+      "description": "Systemischer Konsens-Prozess",
+      "purpose": "Systemischer Konsens-Prozess",
+      "color": "#E1BEE7",
+      "link": "/sysconsens",
+      "toolUrl": "https://tapassio.pantek.ch/Tools/SysConsens/",
+      "type": "operative",
+      "week": 7
+    },
+    {
+      "id": 6,
+      "name": "Vision",
+      "icon": "🏛️",
+      "description": "Vision, Mission & Values",
+      "purpose": "Vision, Mission & Values",
+      "color": "#D7CCC8",
+      "link": "/vision",
+      "toolUrl": "https://tapassio.pantek.ch/Tools/VisionMissionValues/",
+      "type": "normative",
+      "week": 1
+    },
+    {
+      "id": 7,
+      "name": "DistanceCore",
+      "icon": "📐",
+      "description": "Kern-Distanz Analyse",
+      "purpose": "Kern-Distanz Analyse",
+      "color": "#B2EBF2",
+      "link": "/distancecore",
+      "toolUrl": "https://tapassio.pantek.ch/Tools/DistanceCore/",
+      "type": "strategic",
+      "week": 5
+    }
+  ]
+}
