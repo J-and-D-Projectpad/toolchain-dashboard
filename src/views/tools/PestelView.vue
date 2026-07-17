@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-6 px-6">
+  <div class="pt-6 pb-6 space-y-6 px-6">
     <div class="flex justify-between items-center">
       <h2 class="text-2xl font-bold text-gray-900">PESTEL-Analyse</h2>
       <button @click="toggleForm" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-all">
@@ -22,6 +22,12 @@
         <div class="flex justify-between items-center mb-2">
           <label class="form-label">{{ field.icon }} {{ field.label }}</label>
           <button @click="addItem(field.key)" class="btn-secondary text-sm">+ Hinzufügen</button>
+        </div>
+        <div v-if="getForCategory(field.key).length" class="flex flex-wrap gap-1 mb-2">
+          <span v-for="u in getForCategory(field.key)" :key="u.sourceField"
+                class="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200">
+            ↑ {{ u.sourceTool }}/{{ u.sourceField }} · {{ modeLabel(u.mode) }}
+          </span>
         </div>
         <div v-for="(item, idx) in form[field.key]" :key="idx"
              class="flex gap-2 items-center mb-2">
@@ -88,6 +94,8 @@ import { DOC_TYPES } from '@/services/setupDocPouch.js'
 
 const route = useRoute()
 useLogbookEntry()
+import { useUpstreamMappings } from '@/composables/useUpstreamMappings.js'
+const { getForCategory, modeLabel } = useUpstreamMappings('PESTEL')
 const { type, subType } = DOC_TYPES.PESTEL
 
 const pestelFields = [
@@ -104,13 +112,13 @@ const editingId = ref(null)
 const documents = ref([])
 
 const emptyForm = () => ({
-  title: '',
-  political: [],
-  economic: [],
-  social: [],
-  technological: [],
-  environmental: [],
-  legal: []
+  title: 'PawCam PESTEL Analysis',
+  political: ['GDPR compliance required for video data processing in EU', 'Animal welfare regulations vary by Swiss canton'],
+  economic: ['Premium pet spending growing 8% annually in Switzerland', 'High disposable income among Swiss target customers'],
+  social: ['Pet humanisation trend: dogs treated as family members', 'Increasing dual-income households — more need for dog care'],
+  technological: ['AI image recognition now mature enough for real-time use', '5G enables reliable low-latency video streaming'],
+  environmental: ['Battery waste from smart collars requires disposal strategy'],
+  legal: ['GDPR Article 9 applies to biometric data (dog and face recognition)', 'Product liability risk for hardware malfunctions during care']
 })
 
 const form = ref(emptyForm())
@@ -128,10 +136,7 @@ const removeItem = (key, idx) => form.value[key].splice(idx, 1)
 
 const saveDocument_ = async () => {
   try {
-    const content = {
-      structureID: null,
-      structuredData: { ...form.value }
-    }
+    const content = { ...form.value }
     if (editingId.value) {
       await updateDocument(editingId.value, { title: form.value.title, content })
       editingId.value = null

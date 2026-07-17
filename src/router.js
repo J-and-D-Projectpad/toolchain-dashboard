@@ -3,6 +3,7 @@ import HomeView from './views/HomeView.vue'
 
 const routes = [
     { path: '/',             name: 'home',         component: HomeView },
+    { path: '/library',      name: 'library',      component: () => import('./views/LibraryView.vue') },
     { path: '/docpouch',     name: 'docpouch',     component: () => import('./views/DocPouchView.vue') },
     { path: '/toolchain',    name: 'toolchain',    component: () => import('./views/ToolchainView.vue') },
     { path: '/distancecore', name: 'distancecore', component: () => import('./views/tools/DistanceCoreView.vue') },
@@ -14,7 +15,8 @@ const routes = [
     { path: '/vision',       name: 'vision',       component: () => import('./views/tools/VisionMissionValuesView.vue') },
     { path: '/structures',   name: 'structures',   component: () => import('./views/StructuresView.vue') },
     { path: '/logbook',      name: 'logbook',      component: () => import('./views/LogbookView.vue') },
-    { path: '/admin/tools',  name: 'toolManager',  component: () => import('./views/ToolManagerView.vue'), meta: { requiresAdmin: true } },
+    { path: '/admin/tools',     name: 'toolManager',    component: () => import('./views/ToolManagerView.vue'), meta: { requiresAdmin: true } },
+    { path: '/admin/mappings',  name: 'mappingTemplates', component: () => import('./views/MappingTemplatesView.vue'), meta: { requiresAdmin: true } },
 ]
 
 export default createRouter({

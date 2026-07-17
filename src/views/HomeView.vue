@@ -1,265 +1,347 @@
 <template>
-  <div class="p-6">
+  <div class="flex gap-0" style="height: calc(100vh - 64px)">
 
-    <!-- ── Header ──────────────────────────────────────────────── -->
-    <div class="flex items-center justify-between mb-6">
-      <div>
-        <h1 class="text-2xl font-bold text-gray-900">🧩 Tool-Bibliothek</h1>
-        <p class="text-sm text-gray-500 mt-0.5">{{ tools.length }} Tools verfügbar</p>
+    <!-- ══════════════════════════════════════════════════════════
+         LINKE SPALTE: Tool-Bibliothek (kompakt, dragbar)
+    ═══════════════════════════════════════════════════════════════ -->
+    <div class="w-72 flex-shrink-0 flex flex-col bg-white border-r border-gray-200">
+
+      <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">🧩 Bibliothek</h2>
+        <span class="text-xs text-gray-400">{{ tools.length }} Tools</span>
       </div>
-      <router-link to="/toolchain"
-                   class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white
-                          text-sm font-medium rounded-lg hover:bg-indigo-700">
-        🔗 Toolchain Builder
-      </router-link>
-    </div>
 
-    <!-- ── Filter & Sortierung ──────────────────────────────────── -->
-    <div class="flex flex-wrap gap-2 mb-6">
-
-      <!-- Typ-Filter -->
-      <button v-for="t in typeFilters" :key="t.value"
-              @click="activeType = t.value"
-              :class="[
-                'px-3 py-1.5 text-xs font-medium rounded-full border transition-colors',
-                activeType === t.value
-                  ? 'bg-indigo-600 text-white border-indigo-600'
-                  : 'bg-white text-gray-600 border-gray-300 hover:border-indigo-400'
-              ]">
-        {{ t.label }}
-      </button>
-
-      <!-- Trennlinie -->
-      <div class="w-px bg-gray-200 mx-1"></div>
-
-      <!-- Sortierung -->
-      <button @click="sortBy = 'week'"
-              :class="sortBtnClass('week')">
-        Nach Woche
-      </button>
-      <button @click="sortBy = 'name'"
-              :class="sortBtnClass('name')">
-        Nach Name
-      </button>
-
-      <!-- Trennlinie -->
-      <div class="w-px bg-gray-200 mx-1"></div>
-
-      <!-- Ansicht: Grid / Liste -->
-      <button @click="viewMode = 'grid'" :class="viewBtnClass('grid')" title="Rasteransicht">
-        ▦ Grid
-      </button>
-      <button @click="viewMode = 'list'" :class="viewBtnClass('list')" title="Listenansicht">
-        ☰ Liste
-      </button>
-
-    </div>
-
-    <!-- ── Tool-Grid ─────────────────────────────────────────────── -->
-    <div v-if="viewMode === 'grid'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      <div v-for="tool in filteredTools" :key="tool.id"
-           class="bg-white rounded-xl border border-gray-200 shadow-sm
-                  hover:shadow-md hover:border-indigo-300 transition-all group">
-
-        <!-- Farbiger Header-Streifen -->
-        <div class="h-2 rounded-t-xl" :style="{ backgroundColor: tool.color }"></div>
-
-        <div class="p-4">
-
-          <!-- Icon + Name + Typ-Badge -->
-          <div class="flex items-start justify-between mb-2">
-            <div class="flex items-center gap-2">
-              <span class="text-2xl">{{ tool.icon }}</span>
-              <div>
-                <h3 class="text-sm font-semibold text-gray-900">{{ tool.name }}</h3>
-                <span :class="typeBadgeClass(tool.type)" class="text-xs px-2 py-0.5 rounded-full font-medium">
+      <div class="flex-1 overflow-y-auto p-3 space-y-2">
+        <div v-for="tool in tools" :key="tool.id"
+             draggable="true"
+             @dragstart="onDragStart($event, tool)"
+             class="p-3 rounded-lg border border-gray-200 cursor-move hover:shadow-md
+                    hover:border-indigo-300 transition-all bg-white select-none">
+          <div class="flex items-center gap-2">
+            <span class="text-xl flex-shrink-0">{{ tool.icon }}</span>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-medium text-gray-900 truncate leading-tight">{{ tool.name }}</p>
+              <div class="flex gap-1 mt-1">
+                <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium"
+                      :class="typeBadgeClass(tool.type)">
                   {{ typeLabel(tool.type) }}
+                </span>
+                <span class="text-[10px] text-gray-400 bg-gray-50 px-1.5 py-0.5 rounded-full">
+                  W{{ tool.week }}
                 </span>
               </div>
             </div>
-            <span class="text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded-lg">
-              Woche {{ tool.week }}
-            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         RECHTE SPALTE: Canvas (Drop-Zone für Tools + Verbindungen)
+    ═══════════════════════════════════════════════════════════════ -->
+    <div class="flex-1 flex flex-col bg-gray-50">
+
+      <!-- Canvas Header -->
+      <div class="bg-white border-b border-gray-200 px-5 py-3 flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">🔗 Canvas</h2>
+        <div class="flex items-center gap-2">
+          <button v-if="isConnecting" @click="cancelConnection"
+                  class="px-3 py-1.5 text-xs bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors">
+            ✕ Verbindung abbrechen
+          </button>
+          <button @click="toolchain.clearAll"
+                  class="px-3 py-1.5 text-xs bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors">
+            🗑 Leeren
+          </button>
+        </div>
+      </div>
+
+      <!-- Canvas Area -->
+      <div ref="canvasRef"
+           class="flex-1 relative overflow-hidden"
+           @dragover="onDragOver"
+           @dragenter="onDragEnter"
+           @dragleave="onDragLeave"
+           @drop="onDrop"
+           :class="{ 'bg-blue-50': isDragOver }">
+
+        <!-- SVG Verbindungslinien -->
+        <svg class="absolute inset-0 w-full h-full pointer-events-none select-none"
+             style="z-index: 1">
+          <defs>
+            <marker id="arrowhead" markerWidth="10" markerHeight="7"
+                    refX="9" refY="3.5" orient="auto">
+              <polygon points="0 0, 10 3.5, 0 7" fill="#3B82F6"/>
+            </marker>
+          </defs>
+          <g v-for="conn in connections" :key="conn.id">
+            <line :x1="conn.startTool.x + 100" :y1="conn.startTool.y + 42"
+                  :x2="conn.endTool.x + 100" :y2="conn.endTool.y + 42"
+                  stroke="#3B82F6" stroke-width="2" marker-end="url(#arrowhead)"/>
+            <circle :cx="(conn.startTool.x + conn.endTool.x) / 2 + 100 - 12"
+                    :cy="(conn.startTool.y + conn.endTool.y) / 2 + 42"
+                    r="8" fill="#6366F1" class="cursor-pointer"
+                    style="pointer-events: all"
+                    @click.stop="openMappingDialog(conn)"/>
+            <text :x="(conn.startTool.x + conn.endTool.x) / 2 + 100 - 12"
+                  :y="(conn.startTool.y + conn.endTool.y) / 2 + 47"
+                  text-anchor="middle" fill="white" font-size="10" font-weight="bold"
+                  class="cursor-pointer" style="pointer-events: all"
+                  @click.stop="openMappingDialog(conn)">
+              <title>Feld-Mapping konfigurieren</title>⚙
+            </text>
+            <circle :cx="(conn.startTool.x + conn.endTool.x) / 2 + 100 + 12"
+                    :cy="(conn.startTool.y + conn.endTool.y) / 2 + 42"
+                    r="8" fill="#EF4444" class="cursor-pointer"
+                    style="pointer-events: all"
+                    @click.stop="removeConnection(conn.id)"/>
+            <text :x="(conn.startTool.x + conn.endTool.x) / 2 + 100 + 12"
+                  :y="(conn.startTool.y + conn.endTool.y) / 2 + 47"
+                  text-anchor="middle" fill="white" font-size="10" font-weight="bold"
+                  class="cursor-pointer" style="pointer-events: all"
+                  @click.stop="removeConnection(conn.id)">
+              <title>Verbindung entfernen</title>×
+            </text>
+          </g>
+        </svg>
+
+        <!-- Empty State -->
+        <div v-if="placedTools.length === 0"
+             class="absolute inset-0 flex items-center justify-center pointer-events-none select-none">
+          <div class="text-center text-gray-400">
+            <div class="text-4xl mb-3">📥</div>
+            <p class="text-sm font-medium">Tools aus der Bibliothek hierher ziehen</p>
+            <p v-if="!activeCaseExists" class="text-xs mt-2 text-amber-500">Erstelle oder wähle zuerst einen Case im Header</p>
+          </div>
+        </div>
+
+        <!-- Platzierte Tools -->
+        <div v-for="tool in placedTools" :key="tool.instanceId"
+             class="absolute bg-white rounded-xl border-2 shadow-md p-3 select-none"
+             :class="toolBorderClass(tool)"
+             :style="{ left: tool.x + 'px', top: tool.y + 'px', width: '200px', zIndex: canvasToolZ }"
+             @mousedown.prevent="startMoveTool($event, tool)">
+
+          <!-- Delete Button -->
+          <button @click.stop="removeTool(tool.instanceId)"
+                  class="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white
+                         rounded-full text-xs font-bold hover:bg-red-600
+                         shadow transition-colors z-20">
+            ×
+          </button>
+
+          <div class="flex items-center gap-2 mb-2 pr-4">
+            <span class="text-lg">{{ tool.icon }}</span>
+            <p class="text-sm font-semibold text-gray-900 truncate">{{ tool.name }}</p>
           </div>
 
-          <!-- Zweck -->
-          <p class="text-xs text-gray-600 leading-relaxed mb-3">{{ tool.purpose }}</p>
-
-          <!-- Input / Output -->
-          <div class="flex gap-3 mb-4 text-xs">
-            <div v-if="tool.inputDocs?.length" class="flex-1">
-              <p class="text-gray-400 font-medium mb-1">📥 Input</p>
-              <div v-for="d in tool.inputDocs" :key="d"
-                   class="text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded mb-0.5 truncate">
-                {{ d }}
-              </div>
-            </div>
-            <div v-if="tool.outputDocs?.length" class="flex-1">
-              <p class="text-gray-400 font-medium mb-1">📤 Output</p>
-              <div v-for="d in tool.outputDocs" :key="d"
-                   class="text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded mb-0.5 truncate">
-                {{ d }}
-              </div>
-            </div>
-          </div>
-
-          <!-- Aktions-Buttons -->
-          <div class="flex gap-2">
-            <router-link :to="tool.link"
-                         class="flex-1 text-center text-xs px-3 py-1.5 bg-indigo-600 text-white
-                                rounded-lg hover:bg-indigo-700 font-medium">
+          <div class="flex gap-1">
+            <router-link :to="tool.link" title="Im Dashboard öffnen"
+                         class="flex-1 text-center px-2 py-1 text-xs bg-indigo-600 text-white
+                                rounded-lg hover:bg-indigo-700 font-medium transition-colors">
               Öffnen
             </router-link>
-            <a :href="tool.toolUrl" target="_blank"
-               class="text-xs px-3 py-1.5 border border-gray-300 text-gray-600
-                      rounded-lg hover:bg-gray-50 font-medium">
-              ↗
-            </a>
-            <button @click="addToChain(tool)"
-                    :title="inChain(tool.id) ? 'Bereits in Toolchain' : 'Zur Toolchain hinzufügen'"
-                    :class="[
-                      'text-xs px-3 py-1.5 rounded-lg font-medium border transition-colors',
-                      inChain(tool.id)
-                        ? 'bg-emerald-50 border-emerald-300 text-emerald-600'
-                        : 'border-gray-300 text-gray-600 hover:bg-gray-50'
-                    ]">
-              {{ inChain(tool.id) ? '✓' : '+' }}
+            <button @click.stop="startConnection(tool)"
+                    :title="isConnecting && connectionStart?.instanceId === tool.instanceId
+                      ? 'Verbindung abbrechen' : 'Mit anderem Tool verbinden'"
+                    class="px-2 py-1 text-xs rounded-lg font-medium transition-colors border"
+                    :class="isConnecting && connectionStart?.instanceId === tool.instanceId
+                      ? 'bg-yellow-500 text-white border-yellow-500'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border-gray-300'">
+              {{ isConnecting && connectionStart?.instanceId === tool.instanceId ? '⛓️' : '🔗' }}
             </button>
           </div>
-
         </div>
+
+        <!-- Drag-Preview (wird beim Verschieben auf dem Canvas eingeblendet) -->
       </div>
-    </div>
 
-    <!-- ── Tool-Liste ────────────────────────────────────────────── -->
-    <div v-else class="divide-y divide-gray-200 bg-white rounded-xl border border-gray-200 shadow-sm">
-      <div v-for="tool in filteredTools" :key="tool.id"
-           class="flex items-center gap-4 p-4 hover:bg-gray-50 transition-colors">
-        <span class="text-2xl">{{ tool.icon }}</span>
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2">
-            <h3 class="font-semibold text-gray-900">{{ tool.name }}</h3>
-            <span class="text-xs px-2 py-0.5 rounded-full" :class="typeBadgeClass(tool.type)">
-              {{ typeLabel(tool.type) }}
-            </span>
-          </div>
-          <p class="text-sm text-gray-500 truncate">{{ tool.purpose }}</p>
-        </div>
-        <span class="text-xs text-gray-400 flex-shrink-0">Woche {{ tool.week }}</span>
-        <router-link :to="tool.link"
-                     class="text-xs px-3 py-1.5 bg-indigo-600 text-white rounded-lg
-                            hover:bg-indigo-700 font-medium flex-shrink-0">
-          Öffnen
-        </router-link>
-        <a :href="tool.toolUrl" target="_blank"
-           class="text-xs px-3 py-1.5 border border-gray-300 text-gray-600
-                  rounded-lg hover:bg-gray-50 font-medium flex-shrink-0">
-          ↗
-        </a>
-        <button @click="addToChain(tool)"
-                :title="inChain(tool.id) ? 'Bereits in Toolchain' : 'Zur Toolchain hinzufügen'"
-                class="text-xs px-3 py-1.5 rounded-lg font-medium border flex-shrink-0 transition-colors"
-                :class="inChain(tool.id) ? 'bg-emerald-50 border-emerald-300 text-emerald-600' : 'border-gray-300 text-gray-600 hover:bg-gray-50'">
-          {{ inChain(tool.id) ? '✓' : '+' }}
-        </button>
-      </div>
-    </div>
-
-    <!-- Smart Linking: Vorschläge -->
-    <div v-if="suggestions.length > 0"
-         class="mt-6 p-4 bg-indigo-50 border border-indigo-200 rounded-xl">
-      <p class="text-xs font-semibold text-indigo-700 mb-2">
-        💡 Empfohlene nächste Tools nach
-        <strong>{{ toolchain.placedTools.at(-1)?.name }}</strong>:
-      </p>
-      <div class="flex flex-wrap gap-2">
-        <button v-for="s in suggestions" :key="s.id"
-                @click="addToChain(s)"
-                class="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-indigo-300
-                       text-indigo-700 text-xs rounded-lg hover:bg-indigo-100 font-medium">
-          {{ s.icon }} {{ s.name }} <span class="text-indigo-400">+</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Leerer Zustand -->
-    <div v-if="filteredTools.length === 0"
-         class="text-center py-16 text-gray-400">
-      <div class="text-4xl mb-3">🔍</div>
-      <p class="text-sm">Keine Tools für diesen Filter gefunden.</p>
-    </div>
-
-    <!-- ── Toolchain-Vorschau (Fusszeile) ───────────────────────── -->
-    <div v-if="chainTools.length > 0"
-         class="fixed bottom-6 left-1/2 -translate-x-1/2
-                bg-gray-900 text-white rounded-2xl shadow-2xl px-5 py-3
-                flex items-center gap-3 z-40">
-      <span class="text-xs text-gray-400">Toolchain:</span>
-      <div class="flex items-center gap-1">
-        <span v-for="(t, i) in chainTools" :key="t.id" class="flex items-center gap-1">
-          <span class="text-sm">{{ t.icon }} {{ t.name }}</span>
-          <span v-if="i < chainTools.length - 1" class="text-gray-500 text-xs">→</span>
+      <!-- Fusszeile -->
+      <div class="bg-white border-t border-gray-200 px-5 py-3 flex items-center justify-between">
+        <span class="text-xs text-gray-500">
+          {{ placedTools.length }} Tools · {{ connections.length }} Verbindungen
         </span>
+        <div class="flex gap-2">
+          <button @click="runToolchain" :disabled="placedTools.length === 0"
+                  class="px-3 py-1.5 text-xs bg-emerald-600 text-white rounded-lg
+                         hover:bg-emerald-700 transition-colors font-medium
+                         disabled:opacity-40 disabled:cursor-not-allowed">
+            ▶ Toolchain ausführen
+          </button>
+          <router-link to="/library"
+                       class="px-3 py-1.5 text-xs bg-gray-100 text-gray-700 rounded-lg
+                              hover:bg-gray-200 transition-colors font-medium">
+            📚 Bibliothek
+          </router-link>
+
+        </div>
       </div>
-      <router-link to="/toolchain"
-                   class="ml-2 px-3 py-1 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700">
-        Builder →
-      </router-link>
-      <button @click="clearChain"
-              class="text-xs text-gray-400 hover:text-white">✕</button>
+
     </div>
 
+  <!-- Mapping-Dialog -->
+  <ConnectionMappingDialog
+    :visible="mappingDialogVisible"
+    :connection="mappingConnection"
+    :srcTool="mappingSrcTool"
+    :tgtTool="mappingTgtTool"
+    @close="mappingDialogVisible = false"
+    @save="onMappingSave"
+  />
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { useToolchainStore } from '../stores/toolchainStore.js'
-import { useToolsStore } from '../stores/toolsStore.js'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
+import { useCaseStore } from '@/stores/caseStore.js'
+import { useToolchainStore } from '@/stores/toolchainStore.js'
+import { useToolsStore } from '@/stores/toolsStore.js'
+import ConnectionMappingDialog from '@/components/ConnectionMappingDialog.vue'
 
-const toolchain = useToolchainStore()
+const router = useRouter()
+const caseStore  = useCaseStore()
+const toolchain  = useToolchainStore()
 const toolsStore = useToolsStore()
+const { placedTools, connections } = storeToRefs(toolchain)
 
 onMounted(() => toolsStore.loadTools())
 const tools = computed(() => toolsStore.tools)
+const activeCaseExists = computed(() => caseStore.activeCase !== null)
 
-// ── Filter & Sortierung ───────────────────────────────────────
-const activeType = ref('all')
-const sortBy     = ref('week')
-const viewMode   = ref('grid')
+// ── Drag & Drop (aus Bibliothek auf Canvas) ────────────────────
+const draggedTool = ref(null)
+const isDragOver  = ref(false)
+const canvasRef   = ref(null)
 
-const typeFilters = [
-  { value: 'all',        label: '🔎 Alle' },
-  { value: 'normative',  label: '🏛️ Normativ' },
-  { value: 'strategic',  label: '♟️ Strategisch' },
-  { value: 'operative',  label: '⚙️ Operativ' },
-]
+const onDragStart = (e, tool) => {
+  draggedTool.value = tool
+  e.dataTransfer.setData('text/plain', tool.id ?? '')
+  e.dataTransfer.effectAllowed = 'copy'
+}
 
-const filteredTools = computed(() => {
-  let list = activeType.value === 'all'
-    ? [...tools.value]
-    : tools.value.filter(t => t.type === activeType.value)
+const onDragOver = (e) => {
+  e.preventDefault()
+  e.dataTransfer.dropEffect = 'copy'
+  isDragOver.value = true
+}
+const onDragEnter = (e) => {
+  e.preventDefault()
+  isDragOver.value = true
+}
+const onDragLeave = (e) => {
+  if (!e.currentTarget.contains(e.relatedTarget)) {
+    isDragOver.value = false
+  }
+}
 
-  if (sortBy.value === 'week') list.sort((a, b) => a.week - b.week)
-  if (sortBy.value === 'name') list.sort((a, b) => a.name.localeCompare(b.name))
+const onDrop = (e) => {
+  e.preventDefault()
+  isDragOver.value = false
+  if (!draggedTool.value) return
+  const rect = canvasRef.value.getBoundingClientRect()
+  const x = Math.max(0, e.clientX - rect.left - 100)
+  const y = Math.max(0, e.clientY - rect.top - 20)
+  toolchain.addTool(draggedTool.value, x, y)
+  draggedTool.value = null
+}
 
-  return list
+// ── Tools auf Canvas verschieben ──────────────────────────────
+const movingTool = ref(null)
+const moveOffset = ref({ x: 0, y: 0 })
+const canvasToolZ = ref(20)
+
+const startMoveTool = (e, tool) => {
+  if (e.button !== 0) return
+  movingTool.value = tool
+  moveOffset.value = {
+    x: e.clientX - tool.x,
+    y: e.clientY - tool.y
+  }
+  canvasToolZ.value++
+}
+
+const onMouseMove = (e) => {
+  if (!movingTool.value) return
+  const rect = canvasRef.value.getBoundingClientRect()
+  const x = Math.max(0, e.clientX - moveOffset.value.x)
+  const y = Math.max(0, e.clientY - moveOffset.value.y)
+  toolchain.moveTool(movingTool.value.instanceId, x, y)
+}
+
+const onMouseUp = () => {
+  movingTool.value = null
+}
+
+onMounted(() => {
+  document.addEventListener('mousemove', onMouseMove)
+  document.addEventListener('mouseup', onMouseUp)
 })
 
-const sortBtnClass = (val) => [
-  'px-3 py-1.5 text-xs font-medium rounded-full border transition-colors',
-  sortBy.value === val
-    ? 'bg-gray-800 text-white border-gray-800'
-    : 'bg-white text-gray-600 border-gray-300 hover:border-gray-500'
-]
+onUnmounted(() => {
+  document.removeEventListener('mousemove', onMouseMove)
+  document.removeEventListener('mouseup', onMouseUp)
+})
 
-const viewBtnClass = (val) => [
-  'px-3 py-1.5 text-xs font-medium rounded-full border transition-colors',
-  viewMode.value === val
-    ? 'bg-gray-800 text-white border-gray-800'
-    : 'bg-white text-gray-600 border-gray-300 hover:border-gray-500'
-]
+// ── Verbindungen ──────────────────────────────────────────────
+const isConnecting      = ref(false)
+const connectionStart   = ref(null)
 
+const startConnection = (tool) => {
+  if (isConnecting.value && connectionStart.value) {
+    if (connectionStart.value.instanceId !== tool.instanceId) {
+      toolchain.addConnection(connectionStart.value, tool)
+    }
+    isConnecting.value = false
+    connectionStart.value = null
+  } else {
+    isConnecting.value = true
+    connectionStart.value = tool
+  }
+}
+
+const cancelConnection = () => {
+  isConnecting.value = false
+  connectionStart.value = null
+}
+
+const removeConnection = (id) => {
+  toolchain.removeConnection(id)
+}
+
+// ── Mapping-Dialog ───────────────────────────────────────────
+const mappingDialogVisible = ref(false)
+const mappingConnection    = ref(null)
+const mappingSrcTool       = ref(null)
+const mappingTgtTool       = ref(null)
+
+const openMappingDialog = (conn) => {
+  mappingConnection.value = conn
+  mappingSrcTool.value    = conn.startTool ?? null
+  mappingTgtTool.value    = conn.endTool ?? null
+  mappingDialogVisible.value = true
+}
+
+const onMappingSave = (connId, mapping) => {
+  toolchain.updateMapping(connId, mapping)
+  mappingDialogVisible.value = false
+}
+
+const removeTool = (instanceId) => {
+  toolchain.removeTool(instanceId)
+}
+
+// ── Toolchain ausführen ─────────────────────────────────────
+const runToolchain = () => {
+  if (toolchain.chainDoc) {
+    if (!confirm('Bereits vorhandene Feldverknüpfungen (in Verbindungen & Ausführen) gehen dabei verloren. Trotzdem fortfahren?')) return
+  }
+  const doc = toolchain.executeToolchain()
+  if (doc) router.push('/toolchain')
+}
+
+// ── Hilfsfunktionen ──────────────────────────────────────────
 const typeLabel = (type) =>
   ({ normative: 'Normativ', strategic: 'Strategisch', operative: 'Operativ' })[type] ?? type
 
@@ -269,24 +351,9 @@ const typeBadgeClass = (type) => ({
   operative:  'bg-green-100 text-green-700',
 })[type] ?? 'bg-gray-100 text-gray-600'
 
-// ── Toolchain-Schnellauswahl ─────────────────────────────────
-const inChain = (id) =>
-  toolchain.placedTools.some(t => t.id === id)
-
-const chainTools = computed(() =>
-  toolchain.placedTools
-    .map(p => tools.value.find(t => t.id === p.id))
-    .filter(Boolean)
-)
-
-const addToChain = (tool) => {
-  if (inChain(tool.id)) return
-  toolchain.addTool(tool)
+const toolBorderClass = (tool) => {
+  if (!isConnecting.value) return 'border-gray-300'
+  if (connectionStart.value?.instanceId === tool.instanceId) return 'border-yellow-400 shadow-lg shadow-yellow-100'
+  return 'border-blue-400 hover:border-blue-500'
 }
-
-const clearChain = () => {
-  toolchain.placedTools = []
-}
-
-const suggestions = computed(() => toolchain.getSuggestions(tools.value))
 </script>

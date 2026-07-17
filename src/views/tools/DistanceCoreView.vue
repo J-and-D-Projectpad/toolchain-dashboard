@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-6 px-6">
+  <div class="pt-6 pb-6 space-y-6 px-6">
     <div class="flex justify-between items-center">
       <h2 class="text-2xl font-bold text-gray-900">Distance-from-Core</h2>
       <button @click="toggleForm" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-all">
@@ -142,13 +142,13 @@ const editingId = ref(null)
 const documents = ref([])
 
 const emptyForm = () => ({
-  title: '',
-  customerSegments: '',
-  products: '',
-  geographies: '',
-  capabilities: '',
-  verticalIntegration: '',
-  channels: '',
+  title: 'PawCam Distance-from-Core Analysis',
+  customerSegments: 'CORE: Zurich urban dog owners aged 30-50, dual income, premium lifestyle. ADJACENT: Cat owners at pet hotels. DISTANT: Rural dog owners, commercial kennels.',
+  products: 'CORE: Smart collar + AI live stream for dog-sitting. ADJACENT: Activity tracker + health monitoring collar. DISTANT: General IoT pet products without care integration.',
+  geographies: 'CORE: Zurich city (Kreis 1-6). ADJACENT: Swiss metropolitan areas (Geneva, Basel, Bern). DISTANT: DACH region, international expansion.',
+  capabilities: 'CORE: AI dog recognition, IoT collar hardware, live video streaming. ADJACENT: Biometric health sensing, veterinary data integration. DISTANT: General AI surveillance technology.',
+  verticalIntegration: 'CORE: Software platform + hardware design + partner network. ADJACENT: Own dog-sitting facilities. DISTANT: Full vertical integration with own collar manufacturing.',
+  channels: 'CORE: Direct digital (app, website), dog-sitter partner referrals. ADJACENT: Pet insurance partnerships. DISTANT: Retail hardware distribution.',
   needs: '',
   opportunities: []
 })
@@ -168,10 +168,7 @@ const removeOpportunity = (idx) => form.value.opportunities.splice(idx, 1)
 
 const saveDocument_ = async () => {
   try {
-    const content = {
-      structureID: null,
-      structuredData: { ...form.value }
-    }
+    const content = { ...form.value }
     if (editingId.value) {
       await updateDocument(editingId.value, { title: form.value.title, content })
       editingId.value = null

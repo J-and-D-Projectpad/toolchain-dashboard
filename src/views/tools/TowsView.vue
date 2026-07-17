@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-6 px-6">
+  <div class="pt-6 pb-6 space-y-6 px-6">
     <div class="flex justify-between items-center">
       <h2 class="text-2xl font-bold text-gray-900">TOWS-Strategien</h2>
       <button @click="toggleForm" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-all">
@@ -131,11 +131,11 @@ const editingId = ref(null)
 const documents = ref([])
 
 const emptyForm = () => ({
-  title: '',
-  so_strategies: [],
-  st_strategies: [],
-  wo_strategies: [],
-  wt_strategies: []
+  title: 'PawCam TOWS Strategy Matrix',
+  so_strategies: ['SO1: Use AI recognition strength (S) to capture the growing premium pet market (O) before large competitors enter', 'SO2: Leverage privacy-by-design (S) to market directly into the pet-humanisation trend (O) as \'the trustworthy pet cam\''],
+  st_strategies: ['ST1: Use privacy-by-design strength (S) to pre-empt GDPR biometric-data risk (T) — turn compliance into a selling point', 'ST2: Use certified-partner network (S) to reduce hardware liability exposure (T) through contractual quality standards'],
+  wo_strategies: ['WO1: Use growing market demand (O) to attract VC funding and reduce hardware cost (W) through scale'],
+  wt_strategies: ['WT1: Diversify dog-sitter partner base (reduce W) to limit product-liability exposure per partner (T)']
 })
 
 const form = ref(emptyForm())
@@ -153,10 +153,7 @@ const removeItem = (key, idx) => form.value[key].splice(idx, 1)
 
 const saveDocument_ = async () => {
   try {
-    const content = {
-      structureID: null,
-      structuredData: { ...form.value }
-    }
+    const content = { ...form.value }
     if (editingId.value) {
       await updateDocument(editingId.value, { title: form.value.title, content })
       editingId.value = null

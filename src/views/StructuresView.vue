@@ -63,6 +63,22 @@
           Keine Strukturen gefunden.
         </p>
       </div>
+
+      <!-- Admin: PawCam-Beispieldaten laden -->
+      <div v-if="auth.isAdmin" class="border-t border-gray-200 px-4 py-3">
+        <button @click="runSeed" :disabled="seeding"
+                class="w-full px-3 py-1.5 text-xs bg-emerald-600 text-white rounded-lg
+                       hover:bg-emerald-700 transition-colors disabled:opacity-40">
+          {{ seeding ? '⏳ Lädt…' : '🌱 PawCam-Beispieldaten laden' }}
+        </button>
+        <ul v-if="seedResults" class="mt-2 space-y-0.5">
+          <li v-for="r in seedResults" :key="r.title" class="text-xs">
+            <span>{{ r.success ? '✅' : r.reason === 'exists' ? '⏭️' : '❌' }}</span>
+            <span class="text-gray-600 ml-1">{{ r.title }}</span>
+            <span v-if="r.error" class="text-red-500 ml-1">– {{ r.error.message ?? r.error }}</span>
+          </li>
+        </ul>
+      </div>
     </div>
 
     <!-- ══════════════════════════════════════════════════════════
@@ -274,9 +290,13 @@ import {
   updateStructure,
   deleteStructure as deleteStructureApi
 } from '@/services/docpouchService.js'
+import { loadPawcamSamples } from '@/services/sampleDataService.js'
 import { DOC_TYPES } from '@/services/setupDocPouch.js'
+import { useAuthStore } from '@/stores/auth.js'
 
 // ── State ──────────────────────────────────────────────────────
+const auth = useAuthStore()
+
 const structures        = ref([])
 const selected          = ref(null)
 const filter            = ref('')
@@ -441,6 +461,16 @@ const doDelete = async () => {
   } finally {
     saving.value = false
   }
+}
+
+// ── PawCam-Beispieldaten ─────────────────────────────────────
+const seeding     = ref(false)
+const seedResults = ref(null)
+
+const runSeed = async () => {
+  seeding.value = true
+  seedResults.value = await loadPawcamSamples()
+  seeding.value = false
 }
 
 // ── Feedback ───────────────────────────────────────────────────

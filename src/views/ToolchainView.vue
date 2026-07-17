@@ -355,73 +355,45 @@
             </div>
           </div>
 
-          <!-- ── Für jeden Input-Step eine eigene Tabelle ── -->
+          <!-- ── Für jeden Input-Step: Template-Mappings anzeigen ── -->
           <div v-for="inStep in currentInputSteps" :key="inStep.toolName"
                class="bg-white border border-gray-200 rounded-xl overflow-hidden">
 
-            <!-- Tabellen-Kopf -->
             <div class="flex items-center gap-2 px-4 py-2 bg-gray-50 border-b border-gray-100 text-xs">
               <span class="font-semibold text-orange-600">{{ inStep.toolName }}</span>
               <span class="text-gray-400">→</span>
               <span class="font-semibold text-blue-600">{{ currentStep.toolName }}</span>
             </div>
 
-            <div class="grid grid-cols-2 divide-x divide-gray-100 min-w-0">
-
-              <!-- Links: Input-Dokumente -->
-              <div class="p-3">
-                <p class="text-xs font-semibold text-orange-500 uppercase tracking-wide mb-2">
-                  ◀ {{ inStep.toolName }}
-                </p>
-                <div v-if="!(docsByTool[inStep.toolName] ?? []).length"
-                     class="text-xs text-gray-400 italic">Keine Dokumente</div>
-                <div v-for="doc in (docsByTool[inStep.toolName] ?? [])" :key="doc._id" class="mb-3">
-                  <p class="text-xs font-medium text-gray-500 mb-1 truncate">{{ doc.title }}</p>
-                  <div v-for="(val, key) in parseContent(doc)" :key="key"
-                       class="flex items-start gap-1 py-1 px-2 rounded cursor-pointer text-xs
-                              border border-transparent hover:bg-orange-50 hover:border-orange-200"
-                       :class="isPending('input', doc._id, key)  ? 'bg-orange-100 border-orange-300' :
-                               isLinked('input', doc._id, key)   ? 'bg-orange-50 border-orange-200' : ''"
-                       @click="toggleLink('input', doc._id, key, currentStep.toolName)">
-                    <span class="text-orange-400 flex-shrink-0">•</span>
-                    <span class="flex-1 min-w-0">
-                      <strong class="text-gray-600">{{ key }}:</strong>
-                      <span class="text-gray-500 ml-1">{{ formatVal(val) }}</span>
+            <div class="p-3 space-y-2">
+              <!-- Template-Einträge für diese Verbindung -->
+              <div v-if="templateEntriesFor(inStep.toolName).length" class="space-y-2">
+                <div v-for="te in templateEntriesFor(inStep.toolName)" :key="te.id"
+                     class="border border-indigo-100 rounded-lg p-3 bg-indigo-50/30">
+                  <div class="flex items-center gap-2 text-xs mb-1">
+                    <span class="font-semibold text-indigo-700">{{ te.targetField }}</span>
+                    <span class="text-gray-400">←</span>
+                    <span v-for="s in te.sources" :key="s.tool + s.field"
+                          class="font-mono text-orange-600 bg-orange-50 px-1.5 py-0.5 rounded">
+                      {{ s.tool }}/{{ s.field }}
                     </span>
-                    <span v-if="isPending('input', doc._id, key)" class="text-orange-400 ml-1">●</span>
-                    <span v-else-if="isLinked('input', doc._id, key)" class="text-orange-400 ml-1">🔗</span>
+                    <span class="ml-auto text-[10px] px-1.5 py-0.5 rounded-full font-medium"
+                          :class="mappingBadgeClass(te.mappingType)">
+                      {{ mappingLabel(te.mappingType) }}
+                    </span>
                   </div>
+                  <p v-if="te.hint" class="text-[10px] text-gray-500 italic ml-1">{{ te.hint }}</p>
                 </div>
               </div>
-
-              <!-- Rechts: Aktuelles Tool -->
-              <div class="p-3">
-                <p class="text-xs font-semibold text-blue-500 uppercase tracking-wide mb-2">
-                  ▶ {{ currentStep.toolName }}
-                </p>
-                <div v-if="!currentDocs.length" class="text-xs text-gray-400 italic">Keine Dokumente</div>
-                <div v-for="doc in currentDocs" :key="doc._id" class="mb-3">
-                  <p class="text-xs font-medium text-gray-500 mb-1 truncate">{{ doc.title }}</p>
-                  <div v-for="(val, key) in parseContent(doc)" :key="key"
-                       class="flex items-start gap-1 py-1 px-2 rounded cursor-pointer text-xs
-                              border border-transparent hover:bg-blue-50 hover:border-blue-200"
-                       :class="isPending('output', doc._id, key) ? 'bg-blue-100 border-blue-300' :
-                               isLinked('output', doc._id, key)  ? 'bg-blue-50 border-blue-200' : ''"
-                       @click="toggleLink('output', doc._id, key, currentStep.toolName)">
-                    <span class="text-blue-400 flex-shrink-0">•</span>
-                    <span class="flex-1 min-w-0">
-                      <strong class="text-gray-600">{{ key }}:</strong>
-                      <span class="text-gray-500 ml-1">{{ formatVal(val) }}</span>
-                    </span>
-                    <span v-if="isPending('output', doc._id, key)" class="text-blue-400 ml-1">●</span>
-                    <span v-else-if="isLinked('output', doc._id, key)" class="text-blue-400 ml-1">🔗</span>
-                  </div>
-                </div>
-              </div>
-
+              <p v-else class="text-xs text-gray-400 italic">
+                Keine Template-Mappings für {{ inStep.toolName }} → {{ currentStep.toolName }}.
+                <router-link to="/admin/mappings" class="text-indigo-500 hover:underline ml-1">
+                  Template bearbeiten
+                </router-link>
+              </p>
             </div>
 
-            <!-- Verknüpfungen für diesen Input-Step -->
+            <!-- Runtime-Links aus allLinks -->
             <div class="border-t border-gray-100 px-3 py-2 bg-gray-50">
               <div v-if="linksForInput(inStep.toolName).length" class="space-y-0.5">
                 <p class="text-xs font-semibold text-gray-400 uppercase mb-1">
@@ -437,7 +409,7 @@
                 </div>
               </div>
               <p v-else class="text-xs text-gray-400 italic">
-                Feld links wählen, dann rechts – Verknüpfung wird erstellt
+                Keine manuellen Verknüpfungen – Template-Definitionen gelten automatisch.
               </p>
             </div>
           </div>
@@ -487,11 +459,15 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useToolchainStore } from '@/stores/toolchainStore.js'
+import { useCaseStore } from '@/stores/caseStore.js'
+import { useMappingTemplateStore } from '@/stores/mappingTemplateStore.js'
 import { loadDocuments, saveDocument } from '@/services/docpouchService.js'
 import { DOC_TYPES } from '@/services/setupDocPouch.js'
 import { exportMarkdown, exportExcel, exportWord, exportPDF } from '@/services/exportService.js'
 
 const store = useToolchainStore()
+const caseStore = useCaseStore()
+const templateStore = useMappingTemplateStore()
 const { chainDoc } = storeToRefs(store)
 
 // ── Maps ─────────────────────────────────────────────────────
@@ -532,9 +508,9 @@ const activeChapter = ref(0)
 const saving        = ref(false)
 const saveMsg       = ref('')
 const saveMsgType   = ref('ok')
-const allLinks      = ref([])           // { toolName, inputTool, inputDocId, inputKey, outputDocId, outputKey }
-const pendingInput  = ref(null)         // { docId, key }
-const pendingOutput = ref(null)         // { docId, key }
+const allLinks      = computed(() => caseStore.activeCase?.allLinks ?? [])
+const pendingInput  = ref(null)
+const pendingOutput = ref(null)
 const showConsolidated = ref(false)     // Umschalter: Verbindungen ↔ Konsolidiertes Dokument
 const showExportMenu   = ref(false)     // Export-Dropdown
 const exporting        = ref('')        // aktuell laufender Export (für Ladeindikator)
@@ -730,6 +706,8 @@ watch(chainDoc, loadAllDocs)
 
 // ── Verknüpfungs-Logik ────────────────────────────────────────
 const toggleLink = (side, docId, key, toolName) => {
+  const ac = caseStore.activeCase
+  if (!ac) return
   if (side === 'input') {
     if (pendingInput.value?.docId === docId && pendingInput.value?.key === key) {
       pendingInput.value = null
@@ -743,13 +721,11 @@ const toggleLink = (side, docId, key, toolName) => {
       pendingOutput.value = { docId, key }
     }
   }
-  // Beide gewählt → Verknüpfung erstellen
   if (pendingInput.value && pendingOutput.value) {
-    // Input-Tool aus Dokument-ID ermitteln
     const inputTool = currentInputSteps.value.find(s =>
         (docsByTool.value[s.toolName] ?? []).some(d => d._id === pendingInput.value.docId)
     )?.toolName ?? ''
-    allLinks.value.push({
+    ac.allLinks.push({
       toolName,
       inputTool,
       inputDocId:  pendingInput.value.docId,
@@ -759,6 +735,7 @@ const toggleLink = (side, docId, key, toolName) => {
     })
     pendingInput.value  = null
     pendingOutput.value = null
+    caseStore.saveActiveCase()
   }
 }
 
@@ -857,8 +834,11 @@ const getFieldValue = (docId, key) => {
 }
 
 const removeLink = (link) => {
-  const i = allLinks.value.indexOf(link)
-  if (i !== -1) allLinks.value.splice(i, 1)
+  const ac = caseStore.activeCase
+  if (!ac) return
+  const i = ac.allLinks.indexOf(link)
+  if (i !== -1) ac.allLinks.splice(i, 1)
+  caseStore.saveActiveCase()
 }
 
 // Update = Delete + zur Verbindungsansicht wechseln
@@ -875,12 +855,12 @@ const editLink = (link) => {
 const saveToDocPouch = async () => {
   saving.value = true
   try {
-    const content = JSON.stringify({
+    const content = {
       orderedSteps: orderedSteps.value,
       connections:  chainDoc.value.connections,
       links:        allLinks.value,
       savedAt:      new Date().toISOString(),
-    })
+    }
     const title = `Toolchain-Konsolidiert-${new Date().toISOString().slice(0, 10)}`
     await saveDocument(title, 99, 1, content)
     showSaveMsg('✅ Gespeichert: ' + title, 'ok')
@@ -947,4 +927,31 @@ const downloadJson = () => {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob); a.download = `toolchain-${new Date().toISOString().slice(0,10)}.json`; a.click()
 }
+
+// ── Template-Mappings ─────────────────────────────────────────
+onMounted(() => templateStore.loadAll())
+
+function templateEntriesFor(inputToolName) {
+  if (!currentStep.value) return []
+  const entries = []
+  for (const tpl of templateStore.templates) {
+    for (const e of (tpl.content?.entries ?? [])) {
+      if (e.targetTool === currentStep.value.toolName &&
+          e.sources?.some(s => s.tool === inputToolName)) {
+        entries.push(e)
+      }
+    }
+  }
+  return entries
+}
+
+const mappingLabel = (type) =>
+  ({ direkt: 'direkt', basis: 'basis', hintergrund: 'hintergrund', ignoriert: 'ignoriert' })[type] ?? type
+
+const mappingBadgeClass = (type) => ({
+  direkt:     'bg-blue-100 text-blue-700',
+  basis:      'bg-indigo-100 text-indigo-700',
+  hintergrund: 'bg-gray-100 text-gray-600',
+  ignoriert:  'bg-red-100 text-red-600',
+}[type] ?? 'bg-gray-100 text-gray-600')
 </script>

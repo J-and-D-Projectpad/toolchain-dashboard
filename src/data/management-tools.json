@@ -1,88 +1,99 @@
 {
   "tools": [
     {
-      "id": 1,
-      "name": "SWOT",
-      "icon": "🔲",
-      "description": "Stärken, Schwächen, Chancen, Risiken",
-      "purpose": "Stärken, Schwächen, Chancen, Risiken",
-      "color": "#FFCDD2",
-      "link": "/swot",
-      "toolUrl": "https://tapassio.pantek.ch/Tools/SWOT/",
-      "type": "strategic",
-      "week": 3
+      "id": 6, "name": "Vision", "icon": "🏛️",
+      "description": "Vision, Mission & Values", "purpose": "Vision, Mission & Values",
+      "color": "#D7CCC8", "link": "/vision", "toolUrl": "https://tapassio.pantek.ch/Tools/VisionMissionValues/",
+      "type": "normative", "week": 1,
+      "outputFields": [
+        {"name":"company","label":"Firma","type":"text"},
+        {"name":"vision","label":"Vision","type":"text"},
+        {"name":"mission","label":"Mission","type":"text"},
+        {"name":"values","label":"Werte","type":"object"}
+      ]
     },
     {
-      "id": 2,
-      "name": "PESTEL",
-      "icon": "🌍",
-      "description": "Externe Einflussfaktoren",
-      "purpose": "Externe Einflussfaktoren",
-      "color": "#C8E6C9",
-      "link": "/pestel",
-      "toolUrl": "https://tapassio.pantek.ch/Tools/PESTEL/",
-      "type": "strategic",
-      "week": 2
+      "id": 2, "name": "PESTEL", "icon": "🌍",
+      "description": "Externe Einflussfaktoren", "purpose": "Externe Einflussfaktoren",
+      "color": "#C8E6C9", "link": "/pestel", "toolUrl": "https://tapassio.pantek.ch/Tools/PESTEL/",
+      "type": "strategic", "week": 2,
+      "outputFields": [
+        {"name":"title","label":"Titel","type":"text"},
+        {"name":"political","label":"Politisch","type":"list"},
+        {"name":"economic","label":"Wirtschaftlich","type":"list"},
+        {"name":"social","label":"Sozial","type":"list"},
+        {"name":"technological","label":"Technologisch","type":"list"},
+        {"name":"environmental","label":"Umwelt","type":"list"},
+        {"name":"legal","label":"Rechtlich","type":"list"}
+      ]
     },
     {
-      "id": 3,
-      "name": "TOWS",
-      "icon": "♟️",
-      "description": "Strategien aus SWOT ableiten",
-      "purpose": "Strategien aus SWOT ableiten",
-      "color": "#C5CAE9",
-      "link": "/tows",
-      "toolUrl": "https://tapassio.pantek.ch/Tools/TOWS/",
-      "type": "strategic",
-      "week": 4
+      "id": 1, "name": "SWOT", "icon": "🔲",
+      "description": "Stärken, Schwächen, Chancen, Risiken", "purpose": "Stärken, Schwächen, Chancen, Risiken",
+      "color": "#FFCDD2", "link": "/swot", "toolUrl": "https://tapassio.pantek.ch/Tools/SWOT/",
+      "type": "strategic", "week": 3,
+      "outputFields": [
+        {"name":"title","label":"Titel","type":"text"},
+        {"name":"strengths","label":"Stärken","type":"list"},
+        {"name":"weaknesses","label":"Schwächen","type":"list"},
+        {"name":"opportunities","label":"Chancen","type":"list"},
+        {"name":"threats","label":"Risiken","type":"list"}
+      ]
     },
     {
-      "id": 4,
-      "name": "Scoring",
-      "icon": "🎯",
-      "description": "Optionen nach Kriterien bewerten",
-      "purpose": "Optionen nach Kriterien bewerten",
-      "color": "#FFF9C4",
-      "link": "/scoring",
-      "toolUrl": "https://tapassio.pantek.ch/Tools/Scoring/",
-      "type": "operative",
-      "week": 6
+      "id": 3, "name": "TOWS", "icon": "♟️",
+      "description": "Strategien aus SWOT ableiten", "purpose": "Strategien aus SWOT ableiten",
+      "color": "#C5CAE9", "link": "/tows", "toolUrl": "https://tapassio.pantek.ch/Tools/TOWS/",
+      "type": "strategic", "week": 4,
+      "outputFields": [
+        {"name":"title","label":"Titel","type":"text"},
+        {"name":"so_strategies","label":"SO-Strategien","type":"list"},
+        {"name":"st_strategies","label":"ST-Strategien","type":"list"},
+        {"name":"wo_strategies","label":"WO-Strategien","type":"list"},
+        {"name":"wt_strategies","label":"WT-Strategien","type":"list"}
+      ]
     },
     {
-      "id": 5,
-      "name": "SysConsens",
-      "icon": "🤝",
-      "description": "Systemischer Konsens-Prozess",
-      "purpose": "Systemischer Konsens-Prozess",
-      "color": "#E1BEE7",
-      "link": "/sysconsens",
-      "toolUrl": "https://tapassio.pantek.ch/Tools/SysConsens/",
-      "type": "operative",
-      "week": 7
+      "id": 7, "name": "DistanceCore", "icon": "📐",
+      "description": "Kern-Distanz Analyse", "purpose": "Kern-Distanz Analyse",
+      "color": "#B2EBF2", "link": "/distancecore", "toolUrl": "https://tapassio.pantek.ch/Tools/DistanceCore/",
+      "type": "strategic", "week": 5,
+      "outputFields": [
+        {"name":"title","label":"Titel","type":"text"},
+        {"name":"customerSegments","label":"Kundensegmente","type":"text"},
+        {"name":"products","label":"Produkte","type":"text"},
+        {"name":"geographies","label":"Geografien","type":"text"},
+        {"name":"capabilities","label":"Fähigkeiten","type":"text"},
+        {"name":"verticalIntegration","label":"Vertikale Integration","type":"text"},
+        {"name":"channels","label":"Kanäle","type":"text"},
+        {"name":"needs","label":"Bedürfnisse","type":"text"},
+        {"name":"opportunities","label":"Chancen","type":"list"}
+      ]
     },
     {
-      "id": 6,
-      "name": "Vision",
-      "icon": "🏛️",
-      "description": "Vision, Mission & Values",
-      "purpose": "Vision, Mission & Values",
-      "color": "#D7CCC8",
-      "link": "/vision",
-      "toolUrl": "https://tapassio.pantek.ch/Tools/VisionMissionValues/",
-      "type": "normative",
-      "week": 1
+      "id": 4, "name": "Scoring", "icon": "🎯",
+      "description": "Optionen nach Kriterien bewerten", "purpose": "Optionen nach Kriterien bewerten",
+      "color": "#FFF9C4", "link": "/scoring", "toolUrl": "https://tapassio.pantek.ch/Tools/Scoring/",
+      "type": "operative", "week": 6,
+      "outputFields": [
+        {"name":"title","label":"Titel","type":"text"},
+        {"name":"alternatives","label":"Alternativen","type":"list"},
+        {"name":"criteria","label":"Kriterien","type":"list"},
+        {"name":"scores","label":"Bewertungen","type":"matrix"}
+      ]
     },
     {
-      "id": 7,
-      "name": "DistanceCore",
-      "icon": "📐",
-      "description": "Kern-Distanz Analyse",
-      "purpose": "Kern-Distanz Analyse",
-      "color": "#B2EBF2",
-      "link": "/distancecore",
-      "toolUrl": "https://tapassio.pantek.ch/Tools/DistanceCore/",
-      "type": "strategic",
-      "week": 5
+      "id": 5, "name": "SysConsens", "icon": "🤝",
+      "description": "Systemischer Konsens-Prozess", "purpose": "Systemischer Konsens-Prozess",
+      "color": "#E1BEE7", "link": "/sysconsens", "toolUrl": "https://tapassio.pantek.ch/Tools/SysConsens/",
+      "type": "operative", "week": 7,
+      "outputFields": [
+        {"name":"title","label":"Titel","type":"text"},
+        {"name":"question","label":"Fragestellung","type":"text"},
+        {"name":"options","label":"Optionen","type":"list"},
+        {"name":"participants","label":"Teilnehmer","type":"list"},
+        {"name":"votes","label":"Abstimmungen","type":"matrix"}
+      ]
     }
   ]
 }

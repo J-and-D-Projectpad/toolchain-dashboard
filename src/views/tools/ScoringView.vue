@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-6 px-6">
+  <div class="pt-6 pb-6 space-y-6 px-6">
     <div class="flex justify-between items-center">
       <h2 class="text-2xl font-bold text-gray-900">Scoring-Modell</h2>
       <button @click="toggleForm" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-all">
@@ -160,10 +160,20 @@ const editingId = ref(null)
 const documents = ref([])
 
 const emptyForm = () => ({
-  title: '',
-  alternatives: [],
-  criteria: [],
-  scoreMatrix: []   // 2D-Array: scoreMatrix[alternativeIdx][criterionIdx]
+  title: 'PawCam Strategy Prioritisation Scoring',
+  alternatives: [
+    'SO1: Capture premium market via AI strength before competitors',
+    'SO2: Market privacy-by-design into pet-humanisation trend',
+    'ST1: Turn GDPR compliance into a selling point',
+    'WO1: Attract VC funding to scale down hardware cost'
+  ],
+  criteria: [
+    'Erwarteter Umsatzeffekt',
+    'Umsetzbarkeit in 6 Monaten',
+    'Wettbewerbsvorteil-Dauer',
+    'Risiko (invertiert: hoch = wenig Risiko)'
+  ],
+  scoreMatrix: [[9,7,8,7],[8,8,9,9],[6,9,7,8],[7,5,6,5]]
 })
 
 const form = ref(emptyForm())
@@ -212,13 +222,10 @@ const saveDocument_ = async () => {
   try {
     const scores = form.value.scoreMatrix.map(row => row.join(','))
     const content = {
-      structureID: null,
-      structuredData: {
-        title: form.value.title,
-        alternatives: form.value.alternatives,
-        criteria: form.value.criteria,
-        scores
-      }
+      title: form.value.title,
+      alternatives: form.value.alternatives,
+      criteria: form.value.criteria,
+      scores
     }
     if (editingId.value) {
       await updateDocument(editingId.value, { title: form.value.title, content })

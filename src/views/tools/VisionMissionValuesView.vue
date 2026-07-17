@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-6 px-6">
+  <div class="pt-6 pb-6 space-y-6 px-6">
     <div class="flex justify-between items-center">
       <h2 class="text-2xl font-bold text-gray-900">Vision, Mission & Values</h2>
       <button @click="toggleForm" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-all">
@@ -182,10 +182,53 @@ const showForm = ref(false)
 const editingId = ref(null)
 
 const emptyForm = () => ({
-  company: '',
-  vision: '',
-  mission: '',
-  values: []
+  company: 'PawCam Ltd',
+  vision: 'A world where every dog owner can feel present — even when they\'re away.',
+  mission: 'PawCam connects dog owners with their pets through AI-powered live streaming and smart collar technology, delivered through certified dog-sitting facilities.',
+  values: [
+    {
+      issue: 'Animal Welfare',
+      goals: [
+        {
+          goal: 'Ensure physical and emotional wellbeing of every dog in care',
+          activities: [
+            { activity: 'Daily welfare checks by certified staff', norms: ['100% of dogs checked twice daily by end of Q1 2025', 'Zero welfare incidents reported per quarter'] },
+            { activity: 'Maximum group size limits per dog-sitter', norms: ['Max. 6 dogs per sitter at all times', 'Compliance audited monthly'] }
+          ]
+        },
+        {
+          goal: 'Provide certified, professional care at every location',
+          activities: [
+            { activity: 'Annual certification programme for all partner dog-sitters', norms: ['100% of partners certified before onboarding', 'Re-certification every 12 months'] }
+          ]
+        }
+      ]
+    },
+    {
+      issue: 'Radical Transparency',
+      goals: [
+        {
+          goal: 'Give owners real-time visibility into their dog\'s experience',
+          activities: [
+            { activity: 'AI-powered live stream available 24/7 via app', norms: ['99.5% uptime SLA per month', 'Max. 3 second stream latency at all times'] },
+            { activity: 'Automatic activity report sent after every care session', norms: ['Report delivered within 1 hour of session end', 'Minimum 5 data points per report'] }
+          ]
+        }
+      ]
+    },
+    {
+      issue: 'Privacy by Design',
+      goals: [
+        {
+          goal: 'Protect the privacy of all people captured on camera',
+          activities: [
+            { activity: 'Real-time AI anonymisation of all human faces before streaming', norms: ['100% of frames processed before delivery to owner', 'Annual GDPR compliance audit passed'] },
+            { activity: 'No storage of identifiable human footage', norms: ['Raw footage deleted within 24 hours', 'Zero data breach incidents per year'] }
+          ]
+        }
+      ]
+    }
+  ]
 })
 
 const form = ref(emptyForm())
@@ -223,10 +266,7 @@ const removeNorm = (iIdx, gIdx, aIdx, nIdx) =>
 // Speichern
 const saveDocument_ = async () => {
   try {
-    const content = {
-      structureID: null,
-      structuredData: { ...form.value }
-    }
+    const content = { ...form.value }
     if (editingId.value) {
       await updateDocument(editingId.value, { title: form.value.company, content })
       editingId.value = null

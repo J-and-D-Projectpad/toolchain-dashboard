@@ -1,6 +1,6 @@
-// src/stores/auth.js – OIDC mit JWT-Decoding für username/role
+// src/stores/auth.js – OIDC mit API-basierter Admin-Ermittlung
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import { OIDC_CONFIG, DOCPOUCH_URL } from '../utils/docpouch.js'
 import client from '../utils/docpouch.js'
 const setClientToken = (token) => client.setToken(token)
@@ -8,32 +8,57 @@ const setClientToken = (token) => client.setToken(token)
 const TOKEN_KEY  = 'oidc_access_token'
 const LOGOUT_KEY = 'oidc_just_logged_out'
 
-function decodeJwt(token) {
-    try {
-        return JSON.parse(atob(token.split('.')[1]))
-    } catch {
-        return null
-    }
-}
-
 export const useAuthStore = defineStore('auth', () => {
 
-    const initialized = ref(false)
+    const initialized  = ref(false)
     const loggedIn     = ref(false)
     const username     = ref(null)
-    const role         = ref('user')
+    const isAdmin      = ref(false)
     const errorMessage = ref(null)
     const loading      = ref(false)
 
-    const isAdmin      = computed(() => role.value === 'admin')
-    const isInstructor = computed(() => role.value === 'instructor' || role.value === 'admin')
-    const canEdit      = computed(() => role.value !== 'viewer')
+    function decodeJwtPayload(token) {
+        try { return JSON.parse(atob(token.split('.')[1])) }
+        catch { return null }
+    }
 
-    function _applyToken(token) {
-        setClientToken(token)
-        const payload = decodeJwt(token)
-        username.value = payload?.preferred_username ?? payload?.sub ?? payload?.name ?? 'User'
-        role.value     = payload?.role ?? payload?.roles?.[0] ?? 'user'
+    async function _tryRestoreSession(savedToken) {
+        setClientToken(savedToken)
+
+        // 1. JWT vorab dekodieren → exp-Prüfung
+        const payload = decodeJwtPayload(savedToken)
+        if (payload?.exp && payload.exp * 1000 < Date.now()) {
+            localStorage.removeItem(TOKEN_KEY)
+            setClientToken(null)
+            return false
+        }
+
+        // 2. JWT-Basisdaten merken (Fallback falls API fehlschlägt)
+        if (payload) {
+            username.value = payload?.preferred_username ?? payload?.sub ?? payload?.name ?? 'User'
+        }
+
+        // 3. API-basierte Admin-Prüfung
+        let apiFailed = false
+        try {
+            const me = await client.getCurrentUser()
+            if (!me) {
+                apiFailed = true  // null/undefined → Auth fehlgeschlagen
+            } else {
+                isAdmin.value = me?.isAdmin ?? false
+                username.value = me?.name ?? me?.username ?? username.value
+            }
+        } catch {
+            apiFailed = true
+        }
+        if (apiFailed) {
+            isAdmin.value = false
+            localStorage.removeItem(TOKEN_KEY)
+            setClientToken(null)
+            return false
+        }
+        loggedIn.value = true
+        return true
     }
 
     // =========================================================================
@@ -46,6 +71,10 @@ export const useAuthStore = defineStore('auth', () => {
                 await _handleCallback()
                 return
             }
+            // Kein aktiver Callback → veraltete Session-Daten bereinigen
+            ;['docpouch_oidc_state','docpouch_oidc_code_verifier',
+              'docpouch_oidc_issuer','docpouch_oidc_client_id',
+              'docpouch_oidc_redirect_uri'].forEach(k => sessionStorage.removeItem(k))
             if (sessionStorage.getItem(LOGOUT_KEY)) {
                 sessionStorage.removeItem(LOGOUT_KEY)
                 loggedIn.value = false
@@ -53,9 +82,8 @@ export const useAuthStore = defineStore('auth', () => {
             }
             const savedToken = localStorage.getItem(TOKEN_KEY)
             if (savedToken) {
-                _applyToken(savedToken)
-                loggedIn.value = true
-                return
+                const restored = await _tryRestoreSession(savedToken)
+                if (restored) return
             }
         } catch (e) {
             console.warn('OIDC-Init:', e.message)
@@ -76,8 +104,9 @@ export const useAuthStore = defineStore('auth', () => {
         const returnState  = params.get('state')
         const savedState   = sessionStorage.getItem('docpouch_oidc_state')
         const codeVerifier = sessionStorage.getItem('docpouch_oidc_code_verifier')
-        const redirectUri  = sessionStorage.getItem('docpouch_oidc_redirect_uri') ?? OIDC_CONFIG.redirectUri
-        const clientId     = sessionStorage.getItem('docpouch_oidc_client_id')    ?? OIDC_CONFIG.clientId
+        // clientId und redirectUri immer aus der aktuellen Config (nicht aus sessionStorage)
+        const clientId     = OIDC_CONFIG.clientId
+        const redirectUri  = OIDC_CONFIG.redirectUri
 
         if (!code || returnState !== savedState) {
             errorMessage.value = 'OIDC-Callback ungültig.'
@@ -108,13 +137,18 @@ export const useAuthStore = defineStore('auth', () => {
 
         const tokens = await resp.json()
         localStorage.setItem(TOKEN_KEY, tokens.access_token)
-        _applyToken(tokens.access_token)
+        const restored = await _tryRestoreSession(tokens.access_token)
 
         ;['docpouch_oidc_state','docpouch_oidc_code_verifier',
           'docpouch_oidc_issuer','docpouch_oidc_client_id',
           'docpouch_oidc_redirect_uri'].forEach(k => sessionStorage.removeItem(k))
         window.history.replaceState({}, '', window.location.pathname)
 
+        if (!restored) {
+            loggedIn.value = false
+            errorMessage.value = 'Sitzung konnte nicht hergestellt werden.'
+            return
+        }
         loggedIn.value = true
     }
 
@@ -166,12 +200,11 @@ export const useAuthStore = defineStore('auth', () => {
         setClientToken(null)
         loggedIn.value = false
         username.value = null
-        role.value     = 'user'
+        isAdmin.value  = false
     }
 
     return {
-        initialized, loggedIn, username, role, errorMessage, loading,
-        isAdmin, isInstructor, canEdit,
+        initialized, loggedIn, username, isAdmin, errorMessage, loading,
         initOidc, startLogin, logout
     }
 })
