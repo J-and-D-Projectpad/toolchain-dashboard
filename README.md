@@ -1,16 +1,16 @@
 # ToolChain Dashboard
 
-Vue.js-basiertes Dashboard zur Verwaltung und Verknüpfung digitaler Management-Tools für Business Schools. Die Anwendung kommuniziert mit [DocPouch](https://docpouch.ch) als zentralem Backend für Dokumente, Strukturen und Authentifizierung via OIDC.
+Vue.js dashboard for managing and linking digital management tools in a business school context. Communicates with [DocPouch](https://docpouch.ch) as its central backend for documents, structures, and OIDC-based authentication.
 
 ## Features
 
-- **Tool Library** – Übersicht über verfügbare Management-Tools (SWOT, PESTEL, TOWS, Scoring, SysConsens, Vision, DistanceCore)
-- **ToolChain Builder** – Drag-&-Drop-Canvas zum Erstellen von Tool-Workflows (Startseite)
-- **Tool-Formulare** – Strukturgetriebene Eingabeformulare für jedes Tool
-- **Struktur-Verwaltung** – Admin-Bereich zum Anlegen/Bearbeiten von Datenstrukturen und Dokumenten
-- **Tool-Verwaltung** – Tools registrieren, mit Manifest verknüpfen, Icons hochladen
-- **Data Import Templates (DIT)** – Definieren, welche Datenstrukturen ein Tool importieren kann
-- **DocPouch-Integration** – Authentifizierung, CRUD für Dokumente und Strukturen
+- **Tool Library** — browse available management tools (SWOT, PESTEL, TOWS, Scoring, SysConsens, Vision, DistanceCore)
+- **ToolChain Builder** — drag & drop canvas to compose tool workflows (homepage)
+- **Tool forms** — structure-driven input forms for each tool
+- **Structure management** — admin panel for creating / editing data structures and their documents
+- **Tool management** — register tools, link manifests, upload icons
+- **Data Import Templates (DIT)** — define which data structures a tool can import and how
+- **DocPouch integration** — authentication, document & structure CRUD
 
 ## Quick Start
 
@@ -19,29 +19,29 @@ npm install
 npm run dev
 ```
 
-## Projektstruktur
+## Project structure
 
 ```
 src/
-├── components/          # Vue-Komponenten (AppLayout, StructureManager, …)
-├── composables/         # Composable-Funktionen (useToolForm, …)
-├── data/                # Statische JSON-Daten (management-tools.json)
-├── services/            # API-Services (DocPouch, Manifest, Setup)
-├── stores/              # Pinia-Stores (auth, tools, toolchain, case, …)
-├── utils/               # Hilfsfunktionen und Client (docpouch.js)
-├── views/               # Seiten-Views
-│   ├── tools/           # Tool-spezifische Views (Swot, Pestel, …)
-│   └── toolchain/       # Builder-Komponenten
-├── router.js            # Vue-Router-Definition
-└── main.js              # App-Einstieg
+├── components/          # Vue components (AppLayout, StructureManager, …)
+├── composables/         # Composable functions (useToolForm, …)
+├── data/                # Static JSON data (management-tools.json)
+├── services/            # API services (DocPouch, Manifest, Setup)
+├── stores/              # Pinia stores (auth, tools, toolchain, case, …)
+├── utils/               # Helpers and client (docpouch.js)
+├── views/               # Route views
+│   ├── tools/           # Tool-specific views (Swot, Pestel, …)
+│   └── toolchain/       # Builder components
+├── router.js            # Vue Router config
+└── main.js              # App entry point
 ```
 
-## Technologien
+## Tech stack
 
 - **Frontend**: Vue.js 3 (Composition API), Vite, TailwindCSS, Pinia, Vue Router
-- **Backend**: [DocPouch](https://docpouch.ch) (Cloud-basiert, kein lokales Backend nötig)
+- **Backend**: [DocPouch](https://docpouch.ch) (cloud-based, no local backend required)
 - **Auth**: OIDC (OpenID Connect)
 
-## Lizenz
+## License
 
 MIT License
