@@ -1,176 +1,151 @@
 // src/stores/toolchainStore.js
-// Delegiert an caseStore – alle Toolchain-Daten leben in Case-Dokumenten (DocPouch).
+// Speichert die Toolchain pro Case (im localStorage + DocPouch via caseStore).
+
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
-import { useCaseStore } from './caseStore.js'
-import toolDefs from '@/data/management-tools.json'
-
-function fieldsOf(obj) {
-    const def = toolDefs.tools.find(t => t.name === obj?.name)
-    return def?.outputFields ?? obj?.outputFields ?? []
-}
-
-function buildDefaultMapping(startTool, endTool) {
-    if (!startTool || !endTool) return []
-    const src = fieldsOf(startTool)
-    const tgt = fieldsOf(endTool)
-    const entries = []
-    for (const srcField of src) {
-        const match = tgt.find(tf => tf.name === srcField.name)
-        if (match) {
-            entries.push({ sourceField: srcField.name, targetField: match.name, mode: 'direct' })
-        }
-    }
-    return entries
-}
+import { ref, watch } from 'vue'
 
 export const useToolchainStore = defineStore('toolchain', () => {
 
-    const caseStore = useCaseStore()
+    // ── State ────────────────────────────────────────────────
+    const placedTools   = ref([])
+    const connections   = ref([])
+    const nextId        = ref(1)
+    const nextConnId    = ref(1)
+    const chainDoc      = ref(null)   // Letztes ausgeführtes Gesamtdokument
+    let _currentCaseId  = null
+    let _saveTimer      = null
 
-    const placedTools = computed(() => caseStore.activeCase?.placedTools ?? [])
-    const connections = computed(() => caseStore.activeCase?.connections ?? [])
-    const chainDoc    = computed(() => caseStore.activeCase?.chainDoc ?? null)
-    const nextId      = computed(() => caseStore.activeCase?.nextId ?? 1)
-    const nextConnId  = computed(() => caseStore.activeCase?.nextConnId ?? 1)
+    function storageKey() {
+        return 'toolchain-workspace-' + (_currentCaseId || 'default')
+    }
 
-    function save() { caseStore.saveActiveCase() }
+    // ── Laden aus localStorage ───────────────────────────────
+    const loadForCase = (caseId) => {
+        _currentCaseId = caseId
+        const key = storageKey()
+        try {
+            const raw = localStorage.getItem(key)
+            if (raw) {
+                const saved = JSON.parse(raw)
+                placedTools.value  = saved.placedTools  || []
+                connections.value  = saved.connections  || []
+                nextId.value       = saved.nextId       || 1
+                nextConnId.value   = saved.nextConnId   || 1
+            } else {
+                placedTools.value  = []
+                connections.value  = []
+                nextId.value       = 1
+                nextConnId.value   = 1
+            }
+        } catch (e) {
+            console.warn('Toolchain konnte nicht geladen werden:', e)
+        }
+    }
 
-    // ── Actions ──────────────────────────────────────────────────
-    const addTool = (tool, x, y) => {
-        const ac = caseStore.activeCase
-        if (!ac) return null
-        const id = ac.nextId
-        ac.nextId = id + 1
+    // ── Speichern in localStorage ────────────────────────────
+    const save = () => {
+        if (!_currentCaseId) return
+        try {
+            localStorage.setItem(storageKey(), JSON.stringify({
+                placedTools:  placedTools.value,
+                connections:  connections.value,
+                nextId:       nextId.value,
+                nextConnId:   nextConnId.value,
+                savedAt:      new Date().toISOString()
+            }))
+        } catch (e) {
+            console.warn('Toolchain konnte nicht gespeichert werden:', e)
+        }
+    }
+
+    // Auto-save: bei jeder Änderung sofort speichern
+    watch([placedTools, connections], save, { deep: true })
+
+    // ── Actions ──────────────────────────────────────────────
+    const addTool = (tool) => {
         const newTool = {
             ...tool,
-            instanceId: id,
-            x: x ?? 40 + (ac.placedTools.length % 4) * 180,
-            y: y ?? 40 + Math.floor(ac.placedTools.length / 4) * 140
+            instanceId: nextId.value++,
+            x: 40 + (placedTools.value.length % 4) * 180,
+            y: 40 + Math.floor(placedTools.value.length / 4) * 140
         }
-        ac.placedTools.push(newTool)
-        save()
+        placedTools.value.push(newTool)
         return newTool
     }
 
-    const moveTool = (instanceId, x, y) => {
-        const ac = caseStore.activeCase
-        if (!ac) return
-        const tool = ac.placedTools.find(t => t.instanceId === instanceId)
-        if (tool) { tool.x = x; tool.y = y }
-        save()
-    }
-
     const removeTool = (instanceId) => {
-        const ac = caseStore.activeCase
-        if (!ac) return
-        ac.connections = ac.connections.filter(c => c.startId !== instanceId && c.endId !== instanceId)
-        ac.placedTools = ac.placedTools.filter(t => t.instanceId !== instanceId)
-        save()
+        connections.value = connections.value.filter(
+            c => c.startId !== instanceId && c.endId !== instanceId
+        )
+        placedTools.value = placedTools.value.filter(t => t.instanceId !== instanceId)
     }
 
     const clearAll = () => {
-        const ac = caseStore.activeCase
-        if (!ac) return
-        ac.placedTools = []
-        ac.connections = []
-        ac.nextId      = 1
-        ac.nextConnId  = 1
-        save()
+        placedTools.value = []
+        connections.value = []
+        nextId.value      = 1
+        nextConnId.value  = 1
     }
 
     const addConnection = (from, to) => {
-        const ac = caseStore.activeCase
-        if (!ac || !from || !to) return
-        if (from.instanceId === to.instanceId) return
-        if (ac.connections.some(c => (c.startId === from.instanceId && c.endId === to.instanceId) ||
-                                       (c.startId === to.instanceId && c.endId === from.instanceId))) return
-        const id = ac.nextConnId
-        ac.nextConnId = id + 1
-        const mapping = buildDefaultMapping(from, to)
-        ac.connections.push({ id, startId: from.instanceId, endId: to.instanceId, startTool: from, endTool: to, mapping })
-        save()
-    }
-
-    const updateMapping = (connId, mapping) => {
-        const ac = caseStore.activeCase
-        if (!ac) return
-        const conn = ac.connections.find(c => c.id === connId)
-        if (conn) { conn.mapping = mapping }
-        save()
+        console.log('[store.addConnection] from:', from?.name, from?.instanceId, '→ to:', to?.name, to?.instanceId)
+        if (!from || !to) { console.warn('[store.addConnection] ABBRUCH: from oder to ist undefined!'); return }
+        if (from.instanceId === to.instanceId) { console.warn('[store.addConnection] ABBRUCH: gleiche Kachel'); return }
+        const exists = connections.value.some(
+            c => (c.startId === from.instanceId && c.endId === to.instanceId) ||
+                (c.startId === to.instanceId   && c.endId === from.instanceId)
+        )
+        if (exists) { console.warn('[store.addConnection] ABBRUCH: Verbindung existiert bereits'); return }
+        connections.value.push({
+            id: nextConnId.value++,
+            startId:   from.instanceId,
+            endId:     to.instanceId,
+            startTool: from,
+            endTool:   to
+        })
+        console.log('[store.addConnection] ✅ Verbindung gespeichert, total:', connections.value.length)
     }
 
     const removeConnection = (id) => {
-        const ac = caseStore.activeCase
-        if (!ac) return
-        ac.connections = ac.connections.filter(c => c.id !== id)
-        save()
+        connections.value = connections.value.filter(c => c.id !== id)
     }
 
     const setChainDoc = (doc) => {
-        const ac = caseStore.activeCase
-        if (!ac) return
-        ac.chainDoc = doc
-        save()
+        chainDoc.value = doc
+        // Auch im localStorage persistieren
+        try { localStorage.setItem('toolchain-chaindoc', JSON.stringify(doc)) } catch {}
     }
 
-    const executeToolchain = () => {
-        const ac = caseStore.activeCase
-        if (!ac || ac.placedTools.length === 0) return null
-
-        const idToName = Object.fromEntries(ac.placedTools.map(t => [t.instanceId, t.name]))
-        const inDegree = Object.fromEntries(ac.placedTools.map(t => [t.instanceId, 0]))
-        const adjacency = Object.fromEntries(ac.placedTools.map(t => [t.instanceId, []]))
-
-        for (const c of ac.connections) {
-            inDegree[c.endId] = (inDegree[c.endId] ?? 0) + 1
-            adjacency[c.startId]?.push(c.endId)
-        }
-
-        const queue = ac.placedTools.filter(t => inDegree[t.instanceId] === 0).map(t => t.instanceId)
-        const visited = new Set()
-        const orderedIds = []
-
-        while (queue.length) {
-            const id = queue.shift()
-            if (visited.has(id)) continue
-            visited.add(id)
-            orderedIds.push(id)
-            for (const nextId of adjacency[id] ?? []) {
-                inDegree[nextId]--
-                if (inDegree[nextId] === 0) queue.push(nextId)
-            }
-        }
-
-        const remaining = ac.placedTools.map(t => t.instanceId).filter(id => !visited.has(id))
-        if (remaining.length) console.warn('⚠️ Zyklus:', remaining.map(id => idToName[id]))
-        const finalIds = [...orderedIds, ...remaining]
-
-        const steps = finalIds.map(id => {
-            const tool = ac.placedTools.find(t => t.instanceId === id)
-            return { instanceId: id, toolName: tool.name, description: tool.description ?? tool.purpose ?? '' }
-        })
-
-        const doc = { steps, connections: ac.connections.map(c => ({ from: idToName[c.startId], to: idToName[c.endId], mapping: c.mapping ?? [] })), createdAt: new Date().toISOString() }
-        ac.chainDoc = doc
-        save()
-        return doc
+    const loadChainDoc = () => {
+        try {
+            const raw = localStorage.getItem('toolchain-chaindoc')
+            if (raw) chainDoc.value = JSON.parse(raw)
+        } catch {}
     }
 
+    loadChainDoc()
+
+    // Empfiehlt die nächsten sinnvollen Tools nach dem zuletzt platzierten
+    // (einfache Heuristik: nächste Woche(n) laut Lehrplan, noch nicht in der Chain)
     const getSuggestions = (allTools, limit = 3) => {
-        const ac = caseStore.activeCase
-        if (!ac) return []
-        const last = ac.placedTools.at(-1)
+        const last = placedTools.value.at(-1)
         if (!last) return []
-        const placedIds = new Set(ac.placedTools.map(t => t.id))
-        return allTools.filter(t => !placedIds.has(t.id)).sort((a, b) => (a.week ?? 99) - (b.week ?? 99)).slice(0, limit)
+
+        const placedIds = new Set(placedTools.value.map(t => t.id))
+        const candidates = allTools
+            .filter(t => !placedIds.has(t.id))
+            .sort((a, b) => (a.week ?? 99) - (b.week ?? 99))
+
+        const afterLast = candidates.filter(t => (t.week ?? 0) > (last.week ?? 0))
+        return (afterLast.length ? afterLast : candidates).slice(0, limit)
     }
 
     return {
         placedTools, connections, nextId, nextConnId, chainDoc,
-        addTool, moveTool, removeTool, clearAll,
-        addConnection, updateMapping, removeConnection,
-        setChainDoc, executeToolchain,
-        getSuggestions
+        addTool, removeTool, clearAll,
+        addConnection, removeConnection,
+        setChainDoc, loadChainDoc,
+        getSuggestions,
+        save, loadForCase
     }
 })

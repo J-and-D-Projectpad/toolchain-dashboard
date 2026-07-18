@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-gradient-to-br from-purple-700 via-blue-600 to-blue-400 p-6">
+  <div class="h-screen bg-gradient-to-br from-purple-700 via-blue-600 to-blue-400">
 
     <!-- Lade-Anzeige während OIDC-Init -->
     <div v-if="!auth.initialized"
@@ -26,7 +26,7 @@
     </div>
 
     <!-- Schwebender Container -->
-    <div class="max-w-5xl mx-auto bg-white rounded-2xl shadow-2xl overflow-hidden">
+    <div class="max-w-5xl mx-auto bg-white rounded-2xl shadow-2xl h-full flex flex-col" style="max-height:100vh">
 
       <!-- Header -->
       <div class="bg-gray-900 text-white px-6 py-4 flex items-center justify-between">
@@ -44,36 +44,21 @@
         <div class="flex items-center gap-6">
           <div class="flex items-center gap-4 text-sm text-gray-300">
 
-            <router-link to="/" class="hover:text-white transition-colors">
+            <router-link to="/toolchain" class="hover:text-white transition-colors">
               🛠 {{ toolchain.placedTools.length }} Tools
             </router-link>
 
-            <div class="flex items-center gap-1">
-              <select v-model="caseStore.activeCaseId"
-                      @change="onCaseChange"
-                      class="bg-gray-800 text-white text-xs rounded-lg px-2 py-1 border border-gray-700
-                             focus:outline-none focus:border-indigo-500 cursor-pointer"
-                      title="Aktiven Case wechseln">
-                <option v-for="c in caseStore.cases" :key="c._id" :value="c._id">
-                  {{ c.content?.name ?? c.title }} ({{ c.content?.placedTools?.length ?? 0 }} Tools)
-                </option>
-              </select>
-              <button @click="showNewCase = true"
-                      class="text-xs bg-gray-700 hover:bg-gray-600 px-1.5 py-1 rounded-lg transition-colors"
-                      title="Neuen Case anlegen">+</button>
-            </div>
-
-            <router-link to="/docpouch" class="hover:text-white transition-colors">
-              📄 {{ totalDocs }} Dokumente
-            </router-link>
-
-            <router-link to="/structures" class="hover:text-white transition-colors">
-              📐 {{ totalStructures }} Strukturen
-            </router-link>
+            <a href="https://tapassio.pantek.ch/PawCam/index.html"
+               target="_blank" class="hover:text-white transition-colors">
+              📁 1 Case
+            </a>
 
             <router-link v-if="auth.isAdmin" to="/admin/tools" class="hover:text-white transition-colors">
-              ⚙️ Tool-Verwaltung
+              ⚙️ Verwaltung
             </router-link>
+            <a :href="docpouchUrl" target="_blank" class="hover:text-white transition-colors">
+              🗄️ DocPouch
+            </a>
 
           </div>
           <span v-if="auth.loggedIn" class="text-xs text-gray-400">👤 {{ auth.username }}</span>
@@ -86,88 +71,38 @@
       </div>
 
       <!-- Seiteninhalt -->
-      <slot />
-
-    </div>
-
-    <!-- Neuen Case anlegen (Dialog) -->
-    <div v-if="showNewCase"
-         class="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-      <div class="bg-white rounded-xl shadow-xl p-6 w-80 space-y-4">
-        <h3 class="font-bold text-gray-900">Neuen Case anlegen</h3>
-        <input v-model="newCaseName" @keyup.enter="createNewCase"
-               placeholder="z. B. PawCam Case"
-               class="form-input w-full text-sm"
-               autofocus />
-        <div class="flex gap-3 justify-end">
-          <button @click="showNewCase = false"
-                  class="px-4 py-2 text-sm bg-gray-100 rounded-lg hover:bg-gray-200">
-            Abbrechen
-          </button>
-          <button @click="createNewCase" :disabled="creatingCase || !newCaseName.trim()"
-                  class="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg
-                         hover:bg-indigo-700 disabled:opacity-50">
-            {{ creatingCase ? '⏳...' : 'Anlegen' }}
-          </button>
-        </div>
+      <div class="flex-1 overflow-y-auto">
+        <slot />
       </div>
+
     </div>
 
   </div>
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { watch } from 'vue'
 import { useAuthStore } from '../stores/auth.js'
 import { useToolchainStore } from '../stores/toolchainStore.js'
-import { useCaseStore } from '../stores/caseStore.js'
 import { useToolsStore } from '../stores/toolsStore.js'
-import { listDocuments, listStructures } from '../services/docpouchService.js'
 import { setupDocPouch } from '../services/setupDocPouch.js'
+import { useCaseStore } from '../stores/caseStore.js'
+
+import { DOCPOUCH_URL } from '../utils/docpouch.js'
 
 const toolchain  = useToolchainStore()
-const caseStore  = useCaseStore()
 const auth       = useAuthStore()
 const toolsStore = useToolsStore()
+const caseStore  = useCaseStore()
 
-const showNewCase   = ref(false)
-const newCaseName   = ref('')
-const creatingCase  = ref(false)
-
-const onCaseChange = () => {
-  caseStore.loadCase(caseStore.activeCaseId)
-}
-
-const createNewCase = async () => {
-  if (!newCaseName.value.trim()) return
-  creatingCase.value = true
-  await caseStore.createCase(newCaseName.value.trim())
-  newCaseName.value = ''
-  creatingCase.value = false
-  showNewCase.value = false
-}
-
-const totalDocs       = ref('…')
-const totalStructures = ref('…')
-
-const loadCounts = async () => {
-  try {
-    const docs = await listDocuments()
-    totalDocs.value = docs.filter(d => d.type === 0).length
-  } catch { totalDocs.value = '?' }
-  try {
-    const structs = await listStructures()
-    totalStructures.value = structs.length
-  } catch { totalStructures.value = '?' }
-}
+const docpouchUrl = DOCPOUCH_URL
 
 // Laden sobald eingeloggt
 watch(() => auth.loggedIn, async (loggedIn) => {
   if (loggedIn) {
     await setupDocPouch()         // Types anlegen + Tools seeden
     await toolsStore.loadTools()  // Tools dynamisch aus DocPouch laden
-    await caseStore.init()        // Cases laden
-    loadCounts()
+    await caseStore.loadCases()   // Cases laden (inkl. ggf. frisch geseedetem PawCam)
   }
 }, { immediate: true })
 </script>

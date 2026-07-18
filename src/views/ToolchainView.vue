@@ -1,453 +1,129 @@
 <template>
-  <div class="flex gap-0" style="height: calc(100vh - 64px)">
+  <div class="bg-gray-50 flex h-full">
 
-    <!-- ══════════════════════════════════════════════════════════
-         LINKE SPALTE: Reihenfolge + Inputs verwalten
-    ═══════════════════════════════════════════════════════════════ -->
-    <div class="w-80 flex-shrink-0 flex flex-col bg-white border-r border-gray-200">
-
-      <!-- Header -->
-      <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-        <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">🔗 Toolchain</h2>
-        <div class="flex gap-1">
-          <button @click="downloadJson"
-                  class="px-2 py-1 text-xs border border-gray-300 bg-white rounded hover:bg-gray-50">
-            ⬇ JSON
-          </button>
-          <router-link to="/"
-                       class="px-2 py-1 text-xs bg-indigo-600 text-white rounded hover:bg-indigo-700">
-            ← Workspace
-          </router-link>
-        </div>
-      </div>
-
-      <!-- Kein Dokument -->
-      <div v-if="!chainDoc" class="flex-1 flex flex-col items-center justify-center text-gray-400 p-6 text-center">
-        <div class="text-4xl mb-3">🔗</div>
-        <p class="text-sm font-medium">Noch keine Toolchain ausgeführt</p>
-        <router-link to="/" class="mt-3 px-3 py-1.5 text-xs bg-indigo-600 text-white rounded-lg">
-          Zum Workspace
-        </router-link>
-      </div>
-
-      <template v-else>
-
-        <!-- Meta -->
-        <div class="px-4 py-2 text-xs text-indigo-600 bg-indigo-50 border-b border-indigo-100">
-          {{ formatDate(chainDoc.createdAt) }} · {{ orderedSteps.length }} Tools
-        </div>
-
-        <!-- ── SVG Flussdiagramm ── -->
-        <div class="flex-1 overflow-y-auto">
-          <svg :width="svgWidth" :height="svgLayout.totalHeight"
-               :viewBox="`0 0 ${svgWidth} ${svgLayout.totalHeight}`"
-               style="display:block">
-
-            <defs>
-              <marker id="tc-arrow" viewBox="0 0 10 10" refX="8" refY="5"
-                      markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                <path d="M2 1L8 5L2 9" fill="none" stroke="#94a3b8"
-                      stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-              </marker>
-            </defs>
-
-            <!-- Verbindungslinien -->
-            <g v-for="conn in svgLayout.connections" :key="conn.key">
-              <path :d="conn.path" fill="none" stroke="#94a3b8"
-                    stroke-width="1.5"
-                    :marker-end="conn.noArrow ? '' : 'url(#tc-arrow)'"/>
-            </g>
-
-            <!-- Tool-Blöcke -->
-            <g v-for="node in svgLayout.nodes" :key="node.instanceId"
-               style="cursor:pointer"
-               @click="activeChapter = node.idx">
-
-              <!-- Block -->
-              <rect :x="node.x" :y="node.y" :width="node.w" height="42" rx="8"
-                    :fill="activeChapter === node.idx ? '#1e3a5f' : '#1e4976'"
-                    :stroke="activeChapter === node.idx ? '#60a5fa' : '#2563a8'"
-                    stroke-width="1.5"/>
-
-              <!-- Tool-Name -->
-              <text :x="node.x + node.w/2" :y="node.y + 22"
-                    text-anchor="middle" dominant-baseline="central"
-                    font-family="inherit" font-size="13" font-weight="500"
-                    fill="white">{{ node.toolName }}</text>
-
-              <!-- ↑↓ Buttons -->
-              <text v-if="node.idx > 0"
-                    :x="node.x + node.w - 14" :y="node.y + 13"
-                    text-anchor="middle" font-size="9" fill="#93c5fd"
-                    style="cursor:pointer; user-select:none"
-                    @click.stop="moveStep(node.idx, -1)">▲</text>
-              <text v-if="node.idx < orderedSteps.length - 1"
-                    :x="node.x + node.w - 14" :y="node.y + 31"
-                    text-anchor="middle" font-size="9" fill="#93c5fd"
-                    style="cursor:pointer; user-select:none"
-                    @click.stop="moveStep(node.idx, 1)">▼</text>
-            </g>
-          </svg>
-        </div>
-
-        <!-- Dokumente je Tool -->
-        <div class="border-t border-gray-100 px-4 py-3">
-          <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">📂 Dokumente</p>
-          <div v-if="loadingDocs" class="text-xs text-gray-400 italic">Lade…</div>
-          <div v-else>
-            <div v-for="step in orderedSteps" :key="step.instanceId" class="flex items-start gap-2 py-0.5">
-              <span class="text-xs font-medium text-indigo-600 w-24 flex-shrink-0 truncate">
-                {{ step.toolName }}
-              </span>
-              <div class="flex-1">
-                <div v-if="!docsByTool[step.toolName]?.length"
-                     class="text-xs text-gray-300 italic">–</div>
-                <div v-for="doc in docsByTool[step.toolName]" :key="doc._id"
-                     class="text-xs text-blue-500 truncate">• {{ doc.title }}</div>
-              </div>
-            </div>
+    <!-- LINKE SPALTE: Tool-Bibliothek -->
+    <div class="w-64 bg-white border-r border-gray-200 p-3 flex flex-col flex-shrink-0">
+      <h2 class="text-sm font-semibold text-gray-600 uppercase tracking-wide mb-3">
+        Tool-Bibliothek
+      </h2>
+      <div class="space-y-2 overflow-y-auto flex-1">
+        <div v-for="tool in toolLibrary" :key="tool.id"
+             class="p-2 border border-gray-200 rounded-lg cursor-move hover:shadow-md transition-shadow"
+             :style="{ backgroundColor: tool.color }"
+             draggable="true"
+             @dragstart="startDrag(tool)">
+          <h3 class="font-semibold text-xs">{{ tool.icon }} {{ tool.name }}</h3>
+          <p class="text-xs text-gray-600 mt-0.5 leading-tight">{{ tool.purpose || tool.description }}</p>
+          <div class="flex gap-1 mt-2">
+            <button @click="addToolToWorkspace(tool)"
+                    class="flex-1 py-0.5 bg-blue-600 text-white text-xs rounded hover:bg-blue-700"
+                    title="Ins Workspace hinzufügen">
+              + Add
+            </button>
           </div>
         </div>
-
-      </template>
+      </div>
     </div>
 
-    <!-- ══════════════════════════════════════════════════════════
-         RECHTE SPALTE: Konsolidiertes Dokument (Wiedergabe)
-    ═══════════════════════════════════════════════════════════════ -->
-    <div class="flex-1 flex flex-col bg-gray-50">
+    <!-- MITTE: Workspace Canvas -->
+    <div class="flex-1 flex flex-col">
 
       <!-- Header -->
-      <div class="flex items-center justify-between px-5 py-3 bg-white border-b border-gray-200">
-        <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">
-          {{ showConsolidated ? '📋 Konsolidiertes Dokument' : '🔗 Verbindungen' }}
-        </h2>
-        <div class="flex gap-2 items-center">
-          <button v-if="!showConsolidated" @click="showConsolidated = true" :disabled="!chainDoc"
-                  class="px-3 py-1.5 text-xs bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-40">
-            📋 Konsolidiertes Dokument
+      <div class="bg-white border-b border-gray-200 px-4 py-2 flex justify-between items-center">
+        <div class="flex items-center gap-3">
+          <h1 class="text-base font-semibold">ToolChain Workspace</h1>
+          <span v-if="isConnecting"
+                class="text-xs bg-yellow-100 border border-yellow-400 text-yellow-800 px-2 py-1 rounded">
+            🔗 Verbindungsmodus: Klicke Ziel-Tool
+          </span>
+        </div>
+        <div class="flex gap-2">
+          <button v-if="isConnecting" @click="cancelConnection"
+                  class="px-3 py-1.5 bg-gray-500 text-white text-xs rounded hover:bg-gray-600">
+            Abbrechen
           </button>
-          <button v-else @click="showConsolidated = false"
-                  class="px-3 py-1.5 text-xs bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300">
-            🔗 Verbindungen
+          <button @click="clearWorkspace"
+                  class="px-3 py-1.5 bg-red-500 text-white text-xs rounded hover:bg-red-600">
+            Leeren
           </button>
+        </div>
+      </div>
 
-          <!-- Export Dropdown -->
-          <div class="relative">
-            <button @click="showExportMenu = !showExportMenu"
-                    :disabled="!linkChains.length"
-                    class="px-3 py-1.5 text-xs bg-emerald-600 text-white rounded-lg hover:bg-emerald-700
-                           disabled:opacity-40 flex items-center gap-1">
-              {{ exporting ? '⏳ ' + exporting + '…' : '⬇ Export' }}
-              <span class="text-xs">▾</span>
+      <!-- Canvas -->
+      <div ref="canvasRef"
+           class="flex-1 relative overflow-hidden transition-colors duration-200"
+           :class="{ 'bg-blue-50': isDragging, 'bg-yellow-50': isConnecting, 'bg-gray-100': !isDragging && !isConnecting }"
+           @drop="handleDrop" @dragover="handleDragOver">
+
+        <!-- Leer-Zustand -->
+        <div v-if="placedTools.length === 0 && !isDragging"
+             class="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div class="text-center text-gray-400">
+            <div class="text-5xl mb-3">🔗</div>
+            <p class="text-sm font-medium">Tools hierher ziehen</p>
+            <p class="text-xs mt-1">oder "Add" klicken</p>
+          </div>
+        </div>
+
+        <!-- SVG Verbindungen -->
+        <svg class="absolute inset-0 w-full h-full pointer-events-none" style="z-index:1">
+          <defs>
+            <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+              <polygon points="0 0, 10 3.5, 0 7" fill="#7C3AED" />
+            </marker>
+          </defs>
+          <g v-for="conn in connections" :key="conn.id">
+            <path :d="bezierPath(conn)" fill="none" stroke="#7C3AED" stroke-width="2.5"
+                  stroke-linecap="round" marker-end="url(#arrow)" />
+            <circle :cx="bezierMid(conn).x" :cy="bezierMid(conn).y + 8" r="8"
+                    fill="#EF4444" class="cursor-pointer" style="pointer-events:all"
+                    @click="removeConnection(conn.id)" />
+            <text :x="bezierMid(conn).x" :y="bezierMid(conn).y + 13"
+                  text-anchor="middle" fill="white" font-size="11" font-weight="bold"
+                  class="cursor-pointer" style="pointer-events:all"
+                  @click="removeConnection(conn.id)">×</text>
+          </g>
+        </svg>
+
+        <!-- Tool-Kacheln -->
+        <div v-for="tool in placedTools" :key="tool.instanceId"
+             class="absolute rounded-lg shadow-md border-2 transition-shadow hover:shadow-lg"
+             :class="{
+               'border-yellow-400 ring-2 ring-yellow-300': isConnecting && connectionStart?.instanceId === tool.instanceId,
+               'border-purple-400 cursor-crosshair': isConnecting && connectionStart?.instanceId !== tool.instanceId,
+               'border-gray-300 cursor-grab': !isConnecting,
+               'cursor-grabbing': draggedWorkspaceTool?.instanceId === tool.instanceId
+             }"
+             :style="{ left: tool.x + 'px', top: tool.y + 'px', width: TOOL_W + 'px', backgroundColor: tool.color, zIndex: 10, userSelect: 'none' }"
+             @mousedown="startToolDrag($event, tool)"
+             @click.stop="isConnecting && connectionStart?.instanceId !== tool.instanceId ? finishConnection(tool) : null">
+          <button @click.stop="removeTool(tool.instanceId)"
+                  class="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white rounded-full text-xs font-bold hover:bg-red-600 leading-none">×</button>
+          <div class="p-3 pr-6">
+            <div class="text-lg leading-none">{{ tool.icon }}</div>
+            <h3 class="font-bold text-xs mt-1">{{ tool.name }}</h3>
+            <p class="text-xs text-gray-600 mt-0.5 leading-tight">{{ tool.purpose || tool.description }}</p>
+          </div>
+          <div class="px-3 pb-2 flex gap-1">
+            <button @click.stop="startConnection(tool)"
+                    class="flex-1 py-0.5 text-white text-xs rounded transition-colors"
+                    :class="isConnecting && connectionStart?.instanceId === tool.instanceId
+                      ? 'bg-yellow-500 hover:bg-yellow-600'
+                      : 'bg-purple-600 hover:bg-purple-700'">
+              {{ isConnecting && connectionStart?.instanceId === tool.instanceId ? '⏹ Stop' : '🔗 Link' }}
             </button>
-            <!-- Dropdown-Menü -->
-            <div v-if="showExportMenu"
-                 class="absolute right-0 top-8 bg-white border border-gray-200 rounded-xl shadow-lg
-                        z-50 w-48 py-1 overflow-hidden">
-              <button @click="doExport('docx')"
-                      class="w-full flex items-center gap-2 px-4 py-2.5 text-xs text-left
-                             hover:bg-gray-50 text-gray-700">
-                <span class="text-blue-500 text-base">📝</span>
-                <div>
-                  <p class="font-medium">Word (.docx)</p>
-                  <p class="text-gray-400">Formatiertes Dokument</p>
-                </div>
-              </button>
-              <button @click="doExport('xlsx')"
-                      class="w-full flex items-center gap-2 px-4 py-2.5 text-xs text-left
-                             hover:bg-gray-50 text-gray-700">
-                <span class="text-green-500 text-base">📊</span>
-                <div>
-                  <p class="font-medium">Excel (.xlsx)</p>
-                  <p class="text-gray-400">Tabelle</p>
-                </div>
-              </button>
-              <button @click="doExport('pdf')"
-                      class="w-full flex items-center gap-2 px-4 py-2.5 text-xs text-left
-                             hover:bg-gray-50 text-gray-700">
-                <span class="text-red-500 text-base">📄</span>
-                <div>
-                  <p class="font-medium">PDF</p>
-                  <p class="text-gray-400">Druckfertig, A4</p>
-                </div>
-              </button>
-              <button @click="doExport('md')"
-                      class="w-full flex items-center gap-2 px-4 py-2.5 text-xs text-left
-                             hover:bg-gray-50 text-gray-700">
-                <span class="text-gray-500 text-base">📋</span>
-                <div>
-                  <p class="font-medium">Markdown (.md)</p>
-                  <p class="text-gray-400">Für Notion, Obsidian etc.</p>
-                </div>
-              </button>
-            </div>
-            <!-- Klick ausserhalb schliesst Menü -->
-            <div v-if="showExportMenu"
-                 class="fixed inset-0 z-40"
-                 @click="showExportMenu = false"></div>
+            <button @click.stop="openTool(tool)"
+                    class="flex-1 py-0.5 bg-blue-600 text-white text-xs rounded hover:bg-blue-700">Open</button>
           </div>
-
-          <button @click="saveToDocPouch" :disabled="saving || !chainDoc"
-                  class="px-3 py-1.5 text-xs bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-40">
-            {{ saving ? '⏳ Speichern…' : '💾 In DocPouch speichern' }}
-          </button>
         </div>
       </div>
 
-      <!-- Feedback -->
-      <div v-if="saveMsg"
-           :class="saveMsgType === 'ok' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'"
-           class="text-xs px-5 py-2 border-b border-gray-200">
-        {{ saveMsg }}
-      </div>
-
-      <!-- Kein Dokument -->
-      <div v-if="!chainDoc" class="flex-1 flex items-center justify-center text-gray-400 text-sm">
-        Toolchain ausführen um das Dokument zu sehen
-      </div>
-
-      <!-- Konsolidiertes Dokument: Verbindungsketten -->
-      <div v-else-if="showConsolidated" class="flex-1 overflow-y-auto p-5 space-y-3">
-        <div v-if="!allLinks.length" class="flex flex-col items-center justify-center mt-12 gap-3">
-          <p class="text-sm text-gray-400 italic text-center">
-            Noch keine Verbindungen erstellt.
-          </p>
-          <button @click="showConsolidated = false"
-                  class="px-4 py-2 text-xs bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">
-            🔗 Zu Verbindungen wechseln
-          </button>
-        </div>
-        <template v-else>
-          <!-- Verbindungsketten als Tabellen -->
-          <div v-for="(chain, ci) in linkChains" :key="ci"
-               class="bg-white border border-gray-200 rounded-xl overflow-hidden">
-
-            <!-- Kettenkopf -->
-            <div class="px-4 py-2 bg-indigo-50 border-b border-indigo-100 flex items-center justify-between">
-              <span class="text-xs font-semibold text-indigo-700">Verbindungskette {{ ci + 1 }}</span>
-              <button @click="showConsolidated = false"
-                      class="text-xs text-indigo-400 hover:text-indigo-700 px-2 py-0.5 rounded hover:bg-indigo-100"
-                      title="Verbindung hinzufügen oder bearbeiten">
-                + Bearbeiten
-              </button>
-            </div>
-
-            <!-- Tabelle -->
-            <table class="w-full text-xs">
-              <thead>
-              <tr class="bg-gray-50 border-b border-gray-100">
-                <th class="text-left px-4 py-2 text-gray-500 font-semibold w-32">Tool</th>
-                <th class="text-left px-4 py-2 text-gray-500 font-semibold w-28">Feld</th>
-                <th class="text-left px-4 py-2 text-gray-500 font-semibold">Inhalt</th>
-                <th class="w-16"></th>
-              </tr>
-              </thead>
-              <tbody>
-
-              <!-- Startknoten: erster Input -->
-              <tr class="border-b border-gray-50 hover:bg-orange-50 transition-colors">
-                <td class="px-4 py-2.5 align-top">
-                  <router-link
-                      v-if="toolLink(chain[0].inputTool, chain[0].inputDocId)"
-                      :to="toolLink(chain[0].inputTool, chain[0].inputDocId)"
-                      class="font-semibold text-orange-600 hover:text-orange-800 hover:underline">
-                    {{ chain[0].inputTool }}
-                  </router-link>
-                  <span v-else class="font-semibold text-orange-600">{{ chain[0].inputTool }}</span>
-                  <div v-if="firstDoc(chain[0].inputTool)" class="text-gray-400 truncate max-w-28 mt-0.5">
-                    {{ firstDoc(chain[0].inputTool).title }}
-                  </div>
-                </td>
-                <td class="px-4 py-2.5 align-top font-medium text-gray-600">
-                  {{ chain[0].inputKey }}
-                </td>
-                <td class="px-4 py-2.5 align-top text-gray-500 break-words">
-                  {{ getFieldValue(chain[0].inputDocId, chain[0].inputKey) }}
-                </td>
-                <td class="px-4 py-2.5 align-top text-right"></td>
-              </tr>
-
-              <!-- Folgeknoten: Output jedes Links -->
-              <template v-for="(link, li) in chain" :key="li">
-                <!-- Output-Zeile (Pfeil-Info als Tooltip auf Feld-Zelle) -->
-                <tr class="border-b border-gray-50 hover:bg-blue-50 transition-colors group">
-                  <td class="px-4 py-2.5 align-top">
-                    <router-link
-                        v-if="toolLink(link.toolName, link.outputDocId)"
-                        :to="toolLink(link.toolName, link.outputDocId)"
-                        class="font-semibold text-blue-600 hover:text-blue-800 hover:underline">
-                      {{ link.toolName }}
-                    </router-link>
-                    <span v-else class="font-semibold text-blue-600">{{ link.toolName }}</span>
-                    <div v-if="firstDoc(link.toolName)" class="text-gray-400 truncate max-w-28 mt-0.5">
-                      {{ firstDoc(link.toolName).title }}
-                    </div>
-                  </td>
-                  <td class="px-4 py-2.5 align-top font-medium text-gray-600"
-                      :title="`↓ ${link.inputKey} → ${link.outputKey}`">
-                    {{ link.outputKey }}
-                    <span class="text-indigo-300 text-xs ml-1">ℹ</span>
-                  </td>
-                  <td class="px-4 py-2.5 align-top text-gray-500 break-words">
-                    {{ getFieldValue(link.outputDocId, link.outputKey) }}
-                  </td>
-                  <!-- Aktionen: Delete + Update -->
-                  <td class="px-2 py-2.5 align-top text-right">
-                    <div class="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
-                      <!-- Update = löschen + Verbindungsansicht öffnen -->
-                      <button @click="editLink(link)"
-                              title="Verknüpfung bearbeiten (löschen und neu erstellen)"
-                              class="px-1.5 py-0.5 text-xs text-yellow-600 hover:text-yellow-800
-                                       bg-yellow-50 hover:bg-yellow-100 rounded border border-yellow-200">
-                        ✏️
-                      </button>
-                      <!-- Delete -->
-                      <button @click="removeLink(link)"
-                              title="Verknüpfung löschen"
-                              class="px-1.5 py-0.5 text-xs text-red-500 hover:text-red-700
-                                       bg-red-50 hover:bg-red-100 rounded border border-red-200">
-                        ✕
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              </template>
-
-              </tbody>
-            </table>
-
-          </div>
-        </template>
-      </div>
-
-      <!-- Verbindungen: Kapitel-Tabs + Input-Output-Tabellen -->
-      <div v-else class="flex-1 flex flex-col overflow-hidden">
-
-        <!-- Kapitel-Tabs (nur Anzeige, Reihenfolge kommt von links) -->
-        <div class="flex gap-0 px-4 pt-3 flex-wrap border-b border-gray-200 bg-white">
-          <button v-for="(step, idx) in orderedSteps" :key="step.instanceId"
-                  @click="activeChapter = idx"
-                  class="px-3 py-1.5 text-xs border border-b-0 rounded-t-lg mr-1 transition-colors"
-                  :class="activeChapter === idx
-                    ? 'bg-white border-gray-300 text-indigo-700 font-semibold'
-                    : 'bg-gray-100 border-transparent text-gray-500 hover:bg-gray-200'">
-            {{ idx + 1 }}. {{ step.toolName }}
-          </button>
-        </div>
-
-        <!-- Kapitel-Inhalt -->
-        <div v-if="currentStep" class="flex-1 overflow-y-auto overflow-x-hidden p-5 space-y-4">
-
-          <!-- Kapitel-Kopf -->
-          <div class="flex items-center gap-3">
-            <h3 class="text-lg font-bold text-gray-900">{{ currentStep.toolName }}</h3>
-            <span class="text-xs text-gray-400">{{ currentStep.description }}</span>
-            <div class="ml-auto flex gap-1">
-              <button @click="activeChapter--" :disabled="activeChapter === 0"
-                      class="px-2 py-1 text-xs bg-gray-100 rounded hover:bg-gray-200 disabled:opacity-30">
-                ← Vorher
-              </button>
-              <button @click="activeChapter++" :disabled="activeChapter >= orderedSteps.length - 1"
-                      class="px-2 py-1 text-xs bg-gray-100 rounded hover:bg-gray-200 disabled:opacity-30">
-                Nachher →
-              </button>
-            </div>
-          </div>
-
-          <!-- ── Für jeden Input-Step: Template-Mappings anzeigen ── -->
-          <div v-for="inStep in currentInputSteps" :key="inStep.toolName"
-               class="bg-white border border-gray-200 rounded-xl overflow-hidden">
-
-            <div class="flex items-center gap-2 px-4 py-2 bg-gray-50 border-b border-gray-100 text-xs">
-              <span class="font-semibold text-orange-600">{{ inStep.toolName }}</span>
-              <span class="text-gray-400">→</span>
-              <span class="font-semibold text-blue-600">{{ currentStep.toolName }}</span>
-            </div>
-
-            <div class="p-3 space-y-2">
-              <!-- Template-Einträge für diese Verbindung -->
-              <div v-if="templateEntriesFor(inStep.toolName).length" class="space-y-2">
-                <div v-for="te in templateEntriesFor(inStep.toolName)" :key="te.id"
-                     class="border border-indigo-100 rounded-lg p-3 bg-indigo-50/30">
-                  <div class="flex items-center gap-2 text-xs mb-1">
-                    <span class="font-semibold text-indigo-700">{{ te.targetField }}</span>
-                    <span class="text-gray-400">←</span>
-                    <span v-for="s in te.sources" :key="s.tool + s.field"
-                          class="font-mono text-orange-600 bg-orange-50 px-1.5 py-0.5 rounded">
-                      {{ s.tool }}/{{ s.field }}
-                    </span>
-                    <span class="ml-auto text-[10px] px-1.5 py-0.5 rounded-full font-medium"
-                          :class="mappingBadgeClass(te.mappingType)">
-                      {{ mappingLabel(te.mappingType) }}
-                    </span>
-                  </div>
-                  <p v-if="te.hint" class="text-[10px] text-gray-500 italic ml-1">{{ te.hint }}</p>
-                </div>
-              </div>
-              <p v-else class="text-xs text-gray-400 italic">
-                Keine Template-Mappings für {{ inStep.toolName }} → {{ currentStep.toolName }}.
-                <router-link to="/admin/mappings" class="text-indigo-500 hover:underline ml-1">
-                  Template bearbeiten
-                </router-link>
-              </p>
-            </div>
-
-            <!-- Runtime-Links aus allLinks -->
-            <div class="border-t border-gray-100 px-3 py-2 bg-gray-50">
-              <div v-if="linksForInput(inStep.toolName).length" class="space-y-0.5">
-                <p class="text-xs font-semibold text-gray-400 uppercase mb-1">
-                  🔗 {{ linksForInput(inStep.toolName).length }} Verknüpfung(en)
-                </p>
-                <div v-for="(link, i) in linksForInput(inStep.toolName)" :key="i"
-                     class="flex items-center gap-2 text-xs">
-                  <span class="text-orange-600 font-medium">{{ link.inputKey }}</span>
-                  <span class="text-gray-300">→</span>
-                  <span class="text-blue-600 font-medium">{{ link.outputKey }}</span>
-                  <button @click="removeLink(link)"
-                          class="ml-auto text-red-300 hover:text-red-500">✕</button>
-                </div>
-              </div>
-              <p v-else class="text-xs text-gray-400 italic">
-                Keine manuellen Verknüpfungen – Template-Definitionen gelten automatisch.
-              </p>
-            </div>
-          </div>
-
-          <!-- Startpunkt: kein Input -->
-          <div v-if="!currentInputSteps.length"
-               class="bg-white border border-gray-200 rounded-xl p-4">
-            <p class="text-xs text-gray-400 italic mb-3">Startpunkt – kein Input aus vorherigem Tool</p>
-            <p class="text-xs font-semibold text-blue-500 uppercase tracking-wide mb-2">
-              ▶ {{ currentStep.toolName }} – Dokumente
-            </p>
-            <div v-if="!currentDocs.length" class="text-xs text-gray-400 italic">Keine Dokumente</div>
-            <div v-for="doc in currentDocs" :key="doc._id" class="mb-2">
-              <p class="text-xs font-medium text-gray-500 mb-1">{{ doc.title }}</p>
-              <div v-for="(val, key) in parseContent(doc)" :key="key"
-                   class="flex items-start gap-1 py-0.5 px-2 text-xs">
-                <span class="text-blue-400">•</span>
-                <span>
-                  <strong class="text-gray-600">{{ key }}:</strong>
-                  <span class="text-gray-500 ml-1">{{ formatVal(val) }}</span>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Nächster Übergang -->
-          <div v-if="nextStep"
-               class="flex items-center gap-3 px-4 py-2 bg-indigo-50 border border-indigo-100 rounded-xl text-sm">
-            <span class="text-gray-500 text-xs">Nächster Übergang:</span>
-            <span class="font-semibold text-indigo-700">{{ currentStep.toolName }}</span>
-            <span class="text-indigo-400 font-bold">→</span>
-            <span class="font-semibold text-indigo-700">{{ nextStep.toolName }}</span>
-            <button @click="activeChapter++"
-                    class="ml-auto px-3 py-1 text-xs bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">
-              Weiter →
-            </button>
-          </div>
-
+      <!-- Status -->
+      <div class="bg-white border-t border-gray-100 px-4 py-2 flex justify-between items-center">
+        <span class="text-xs text-gray-500">{{ toolCount }} Tools · {{ connectionCount }} Verbindungen</span>
+        <div class="flex gap-2">
+          <span v-if="saveMsg" :class="saveMsgType === 'ok' ? 'text-emerald-600' : 'text-red-600'" class="text-xs">{{ saveMsg }}</span>
+          <button @click="saveChain" class="px-4 py-1.5 bg-indigo-600 text-white text-xs rounded hover:bg-indigo-700">💾 Speichern</button>
         </div>
       </div>
     </div>
@@ -458,500 +134,166 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useToolchainStore } from '@/stores/toolchainStore.js'
-import { useCaseStore } from '@/stores/caseStore.js'
-import { useMappingTemplateStore } from '@/stores/mappingTemplateStore.js'
-import { loadDocuments, saveDocument } from '@/services/docpouchService.js'
-import { DOC_TYPES } from '@/services/setupDocPouch.js'
-import { exportMarkdown, exportExcel, exportWord, exportPDF } from '@/services/exportService.js'
+import { useRouter } from 'vue-router'
+import { useToolchainStore } from '../stores/toolchainStore.js'
+import { useToolsStore } from '../stores/toolsStore.js'
+import { useCaseStore } from '../stores/caseStore.js'
 
+const router = useRouter()
 const store = useToolchainStore()
+const toolsStore = useToolsStore()
 const caseStore = useCaseStore()
-const templateStore = useMappingTemplateStore()
-const { chainDoc } = storeToRefs(store)
 
-// ── Maps ─────────────────────────────────────────────────────
-const docTypeMap = {
-  'Vision':       DOC_TYPES.VISION_MISSION_VALUES,
-  'SWOT':         DOC_TYPES.SWOT,
-  'PESTEL':       DOC_TYPES.PESTEL,
-  'TOWS':         DOC_TYPES.TOWS,
-  'Scoring':      DOC_TYPES.SCORING,
-  'DistanceCore': DOC_TYPES.DISTANCE_CORE,
-  'SysConsens':   DOC_TYPES.SYS_CONSENS,
+const TOOL_W = 160
+const TOOL_H = 110
+
+const placedTools   = storeToRefs(store).placedTools
+const connections   = storeToRefs(store).connections
+
+const canvasRef = ref(null)
+const toolLibrary = ref([])
+const isDragging = ref(false)
+const draggedTool = ref(null)
+const draggedWorkspaceTool = ref(null)
+const dragOffset = ref({ x: 0, y: 0 })
+const isConnecting = ref(false)
+const connectionStart = ref(null)
+const saveMsg = ref('')
+const saveMsgType = ref('ok')
+
+const toolCount = computed(() => placedTools.value.length)
+const connectionCount = computed(() => connections.value.length)
+
+// ── Tools laden ──
+async function loadTools() {
+  await toolsStore.loadTools()
+  toolLibrary.value = toolsStore.tools.length ? [...toolsStore.tools] : []
 }
 
-const toolRouteMap = {
-  'Vision':       '/vision',
-  'SWOT':         '/swot',
-  'PESTEL':       '/pestel',
-  'TOWS':         '/tows',
-  'Scoring':      '/scoring',
-  'DistanceCore': '/distancecore',
-  'SysConsens':   '/sysconsens',
-}
-
-// Gibt Route für Tool zurück, mit optionaler docId als Query-Parameter
-const toolLink = (toolName, docId = null) => {
-  const route = toolRouteMap[toolName]
-  if (!route) return null
-  return docId ? { path: route, query: { docId } } : { path: route }
-}
-
-// Erstes Dokument eines Tools (für den Link)
-const firstDoc = (toolName) => (docsByTool.value[toolName] ?? [])[0] ?? null
-
-// ── State ─────────────────────────────────────────────────────
-const docsByTool    = ref({})
-const loadingDocs   = ref(false)
-const activeChapter = ref(0)
-const saving        = ref(false)
-const saveMsg       = ref('')
-const saveMsgType   = ref('ok')
-const allLinks      = computed(() => caseStore.activeCase?.allLinks ?? [])
-const pendingInput  = ref(null)
-const pendingOutput = ref(null)
-const showConsolidated = ref(false)     // Umschalter: Verbindungen ↔ Konsolidiertes Dokument
-const showExportMenu   = ref(false)     // Export-Dropdown
-const exporting        = ref('')        // aktuell laufender Export (für Ladeindikator)
-
-// ── SVG Layout ────────────────────────────────────────────────
-// Alle Tools untereinander, rechtsbündig.
-// Ein Tool das mehrere Inputs hat → seine QUELLEN werden schmaler
-// (damit links Platz für eine durchgehende vertikale Linie bleibt).
-// Alle Verbindungslinien sind vertikal.
-const svgWidth = 260
-
-const svgLayout = computed(() => {
-  const steps = orderedSteps.value
-  const conns = chainDoc.value?.connections ?? []
-  if (!steps.length) return { nodes: [], connections: [], totalHeight: 60 }
-
-  const BH       = 42    // Block-Höhe
-  const GAP      = 44    // Abstand zwischen Blöcken
-  const RIGHT    = svgWidth - 16   // rechter Rand
-  const LEFT     = 16    // linker Rand volle Blöcke
-  const LINE_GAP = 20    // Abstand zwischen gestaffelten Seitenlinien
-
-  const idxOf = {}
-  steps.forEach((s, i) => idxOf[s.toolName] = i)
-
-  // Überspringende vs. direkte Verbindungen trennen
-  const skipConns   = []
-  const normalConns = []
-  for (const c of conns) {
-    const fi = idxOf[c.from]
-    const ti = idxOf[c.to]
-    if (fi === undefined || ti === undefined) continue
-    if (ti - fi > 1) skipConns.push({ ...c, fi, ti })
-    else             normalConns.push({ ...c, fi, ti })
-  }
-
-  // Längste Linien ganz links (überspringen die meisten Steps)
-  skipConns.sort((a, b) => (b.ti - b.fi) - (a.ti - a.fi))
-
-  // Jeder überspringenden Verbindung eine x-Position zuweisen
-  const lineXOf = {}
-  skipConns.forEach((c, i) => {
-    lineXOf[`${c.from}->${c.to}`] = LEFT + 8 + i * LINE_GAP
-  })
-
-  // Für jeden Step: wie viele Seitenlinien laufen links daran vorbei?
-  const linesLeft = new Array(steps.length).fill(0)
-  for (const c of skipConns) {
-    for (let k = c.fi + 1; k < c.ti; k++) linesLeft[k]++
-  }
-
-  // Nodes: linker Rand = LEFT + (Anzahl Linien links × LINE_GAP)
-  const nodes = []
-  let y = 16
-  for (let i = 0; i < steps.length; i++) {
-    const leftX = LEFT + linesLeft[i] * LINE_GAP
-    nodes.push({
-      instanceId: steps[i].instanceId,
-      toolName:   steps[i].toolName,
-      idx: i,
-      x: leftX, y,
-      w: RIGHT - leftX,
-    })
-    y += BH + GAP
-  }
-
-  // Verbindungslinien aufbauen
-  const connections = []
-  const drawnFrom   = new Set()
-
-  // 1) Überspringende Verbindungen: eigene vertikale Seitenlinie
-  for (const c of skipConns) {
-    const fn = nodes[c.fi]
-    const tn = nodes[c.ti]
-    if (!fn || !tn) continue
-    drawnFrom.add(c.from)
-    const lx = lineXOf[`${c.from}->${c.to}`]
-    // Senkrechte Linie
-    connections.push({
-      key:  `skip-${c.from}->${c.to}`,
-      path: `M ${lx} ${fn.y + BH} L ${lx} ${tn.y - 6}`,
-    })
-    // Horizontaler Abzweig vom From-Block zur Linie
-    connections.push({
-      key:      `skip-h1-${c.from}`,
-      path:     `M ${fn.x} ${fn.y + BH/2} L ${lx} ${fn.y + BH/2}`,
-      noArrow:  true,
-    })
-    // Horizontaler Abzweig von der Linie zum To-Block
-    connections.push({
-      key:      `skip-h2-${c.to}`,
-      path:     `M ${lx} ${tn.y + BH/2} L ${tn.x} ${tn.y + BH/2}`,
-      noArrow:  true,
-    })
-  }
-
-  // 2) Direkte Verbindungen: vertikal durch Mitte des Ziel-Blocks
-  for (const c of normalConns) {
-    const fn = nodes[c.fi]
-    const tn = nodes[c.ti]
-    if (!fn || !tn) continue
-    drawnFrom.add(c.from)
-    const x = tn.x + tn.w / 2
-    connections.push({
-      key:  `norm-${c.from}->${c.to}`,
-      path: `M ${x} ${fn.y + BH} L ${x} ${tn.y - 6}`,
-    })
-  }
-
-  // 3) Sequentielle Verbindungen (keine explizite Conn vorhanden)
-  for (let i = 0; i < nodes.length - 1; i++) {
-    const cur  = nodes[i]
-    const next = nodes[i + 1]
-    if (drawnFrom.has(cur.toolName)) continue
-    if (conns.some(c => c.from === cur.toolName)) continue
-    const x = next.x + next.w / 2
-    connections.push({
-      key:  `seq-${i}`,
-      path: `M ${x} ${cur.y + BH} L ${x} ${next.y - 6}`,
-    })
-  }
-
-  const totalHeight = Math.max(...nodes.map(n => n.y + BH)) + 24
-  return { nodes, connections, totalHeight }
+onMounted(async () => {
+  await loadTools()
+  if (caseStore.activeCaseId) store.loadForCase(caseStore.activeCaseId)
 })
 
-// ── Reihenfolge ───────────────────────────────────────────────
-const orderedSteps = ref([])
-watch(chainDoc, (doc) => {
-  if (doc) orderedSteps.value = [...doc.steps]
-}, { immediate: true })
+watch(() => caseStore.activeCaseId, (id) => {
+  if (id) store.loadForCase(id)
+})
 
-const moveStep = (idx, dir) => {
-  const arr = [...orderedSteps.value]
-  const t = idx + dir
-  if (t < 0 || t >= arr.length) return
-      ;[arr[idx], arr[t]] = [arr[t], arr[idx]]
-  orderedSteps.value = arr
-  activeChapter.value = t
+// ── Tool Aktionen ──
+const addToolToWorkspace = (tool) => store.addTool(tool)
+
+const openTool = (tool) => {
+  if (tool.link) router.push(tool.link)
 }
 
-// ── Computed ──────────────────────────────────────────────────
-const currentStep = computed(() => orderedSteps.value[activeChapter.value] ?? null)
-const nextStep    = computed(() => orderedSteps.value[activeChapter.value + 1] ?? null)
-
-// Alle Input-Steps für ein Tool aus den Verbindungen im chainDoc
-const getInputSteps = (toolName) => {
-  if (!chainDoc.value) return []
-  const incomingNames = chainDoc.value.connections
-      .filter(c => c.to === toolName)
-      .map(c => c.from)
-  return incomingNames
-      .map(name => chainDoc.value.steps.find(s => s.toolName === name))
-      .filter(Boolean)
-}
-
-// Input-Steps für das aktive Kapitel
-const currentInputSteps = computed(() =>
-    currentStep.value ? getInputSteps(currentStep.value.toolName) : []
-)
-
-const currentDocs = computed(() =>
-    docsByTool.value[currentStep.value?.toolName] ?? []
-)
-
-// Verknüpfungen gefiltert nach aktuellem Tool + Input-Tool
-const linksForInput = (inputToolName) =>
-    allLinks.value.filter(
-        l => l.toolName === currentStep.value?.toolName && l.inputTool === inputToolName
-    )
-
-// ── Dokumente laden ───────────────────────────────────────────
-const loadAllDocs = async () => {
-  if (!chainDoc.value) return
-  loadingDocs.value = true
-  for (const step of chainDoc.value.steps) {
-    const dt = docTypeMap[step.toolName]
-    if (dt) {
-      try {
-        docsByTool.value[step.toolName] = await loadDocuments(dt.type, dt.subType)
-      } catch {
-        docsByTool.value[step.toolName] = []
-      }
-    } else {
-      docsByTool.value[step.toolName] = []
-    }
-  }
-  loadingDocs.value = false
-}
-
-onMounted(loadAllDocs)
-watch(chainDoc, loadAllDocs)
-
-// ── Verknüpfungs-Logik ────────────────────────────────────────
-const toggleLink = (side, docId, key, toolName) => {
-  const ac = caseStore.activeCase
-  if (!ac) return
-  if (side === 'input') {
-    if (pendingInput.value?.docId === docId && pendingInput.value?.key === key) {
-      pendingInput.value = null
-    } else {
-      pendingInput.value = { docId, key }
-    }
+// ── Verbindungen ──
+const startConnection = (tool) => {
+  if (isConnecting.value && connectionStart.value?.instanceId === tool.instanceId) {
+    cancelConnection()
   } else {
-    if (pendingOutput.value?.docId === docId && pendingOutput.value?.key === key) {
-      pendingOutput.value = null
-    } else {
-      pendingOutput.value = { docId, key }
-    }
-  }
-  if (pendingInput.value && pendingOutput.value) {
-    const inputTool = currentInputSteps.value.find(s =>
-        (docsByTool.value[s.toolName] ?? []).some(d => d._id === pendingInput.value.docId)
-    )?.toolName ?? ''
-    ac.allLinks.push({
-      toolName,
-      inputTool,
-      inputDocId:  pendingInput.value.docId,
-      inputKey:    pendingInput.value.key,
-      outputDocId: pendingOutput.value.docId,
-      outputKey:   pendingOutput.value.key,
-    })
-    pendingInput.value  = null
-    pendingOutput.value = null
-    caseStore.saveActiveCase()
+    isConnecting.value = true
+    connectionStart.value = tool
   }
 }
 
-const isPending = (side, docId, key) => {
-  if (side === 'input')  return pendingInput.value?.docId  === docId && pendingInput.value?.key  === key
-  if (side === 'output') return pendingOutput.value?.docId === docId && pendingOutput.value?.key === key
-  return false
+const finishConnection = (targetTool) => {
+  if (!connectionStart.value) return
+  store.addConnection(connectionStart.value, targetTool)
+  isConnecting.value = false
+  connectionStart.value = null
 }
 
-const isLinked = (side, docId, key) => {
-  if (side === 'input')  return allLinks.value.some(l => l.inputDocId  === docId && l.inputKey  === key)
-  if (side === 'output') return allLinks.value.some(l => l.outputDocId === docId && l.outputKey === key)
-  return false
+const cancelConnection = () => {
+  isConnecting.value = false
+  connectionStart.value = null
 }
 
-// Verbindungsketten: alle Pfade durch den Link-Graphen (DFS)
-// Ein Knoten (toolName + outputDocId + outputKey) kann in mehreren Ketten vorkommen.
-// Startpunkte: Links die von keinem anderen Link als Output verwendet werden.
-const linkChains = computed(() => {
-  const links = allLinks.value
-  if (!links.length) return []
+const removeConnection = (id) => store.removeConnection(id)
 
-  // Hilfsfunktion: Finde alle Links die an einem Output-Punkt weiterführen
-  // "Weiterführen" = nächster Link hat inputTool === current.toolName
-  //                  UND inputDocId === current.outputDocId
-  //                  UND inputKey   === current.outputKey
-  const findNext = (link) =>
-      links.filter(l =>
-          l.inputTool   === link.toolName   &&
-          l.inputDocId  === link.outputDocId &&
-          l.inputKey    === link.outputKey
-      )
+const removeTool = (instanceId) => store.removeTool(instanceId)
 
-  // Startpunkte: Links die selbst kein Folgeglied eines anderen sind
-  const isFollower = (link) =>
-      links.some(l =>
-          l.toolName   === link.inputTool   &&
-          l.outputDocId === link.inputDocId  &&
-          l.outputKey   === link.inputKey
-      )
-
-  const startLinks = links.filter(l => !isFollower(l))
-
-  // DFS: von jedem Startpunkt alle möglichen Pfade aufbauen
-  const chains = []
-
-  const dfs = (link, path) => {
-    const next = findNext(link)
-    if (next.length === 0) {
-      // Endpunkt → Kette abgeschlossen
-      chains.push([...path])
-    } else {
-      for (const n of next) {
-        dfs(n, [...path, n])
-      }
-    }
+const clearWorkspace = () => {
+  if (placedTools.value.length > 0 && confirm('Workspace wirklich leeren?')) {
+    store.clearAll()
   }
-
-  for (const start of startLinks) {
-    dfs(start, [start])
-  }
-
-  // Falls keine Startpunkte gefunden (Zyklen): alle Links als eigene Kette
-  if (!chains.length) {
-    links.forEach(l => chains.push([l]))
-  }
-
-  return chains
-})
-
-// Feldwert aus docsByTool anhand docId + key ermitteln
-const getFieldValue = (docId, key) => {
-  for (const docs of Object.values(docsByTool.value)) {
-    const doc = docs.find(d => d._id === docId)
-    if (doc) {
-      const parsed = (() => {
-        try {
-          const c = typeof doc.content === 'string' ? JSON.parse(doc.content) : doc.content
-          const r = {}
-          for (const [k, v] of Object.entries(c)) {
-            if (k === 'structureID') continue
-            if (k === 'structuredData' && typeof v === 'object' && !Array.isArray(v)) Object.assign(r, v)
-            else r[k] = v
-          }
-          return r
-        } catch { return {} }
-      })()
-      const val = parsed[key]
-      if (val === undefined) return '—'
-      return Array.isArray(val)
-          ? val.slice(0, 2).join(', ') + (val.length > 2 ? ` +${val.length - 2}` : '')
-          : String(val).slice(0, 80)
-    }
-  }
-  return '—'
 }
 
-const removeLink = (link) => {
-  const ac = caseStore.activeCase
-  if (!ac) return
-  const i = ac.allLinks.indexOf(link)
-  if (i !== -1) ac.allLinks.splice(i, 1)
-  caseStore.saveActiveCase()
+// ── Bezier Kurven ──
+const bezierPath = (conn) => {
+  const x1 = conn.startTool.x + TOOL_W / 2, y1 = conn.startTool.y + TOOL_H / 2
+  const x2 = conn.endTool.x   + TOOL_W / 2, y2 = conn.endTool.y   + TOOL_H / 2
+  const offset = Math.max(80, Math.abs(x2 - x1) * 0.5)
+  return `M ${x1} ${y1} C ${x1+offset} ${y1}, ${x2-offset} ${y2}, ${x2} ${y2}`
 }
 
-// Update = Delete + zur Verbindungsansicht wechseln
-// Der Benutzer sieht die gelöschte Verknüpfung und erstellt sie neu
-const editLink = (link) => {
-  removeLink(link)
-  showConsolidated.value = false
-  // Aktives Kapitel auf das Tool setzen das bearbeitet wird
-  const idx = orderedSteps.value.findIndex(s => s.toolName === link.toolName)
-  if (idx !== -1) activeChapter.value = idx
+const bezierMid = (conn) => {
+  const x1 = conn.startTool.x + TOOL_W / 2, y1 = conn.startTool.y + TOOL_H / 2
+  const x2 = conn.endTool.x   + TOOL_W / 2, y2 = conn.endTool.y   + TOOL_H / 2
+  const offset = Math.max(80, Math.abs(x2 - x1) * 0.5)
+  const cx1 = x1 + offset, cx2 = x2 - offset
+  return {
+    x: 0.125*x1 + 0.375*cx1 + 0.375*cx2 + 0.125*x2,
+    y: 0.125*y1 + 0.375*y1  + 0.375*y2  + 0.125*y2
+  }
 }
 
-// ── Speichern ─────────────────────────────────────────────────
-const saveToDocPouch = async () => {
-  saving.value = true
+// ── Drag & Drop aus Bibliothek ──
+const startDrag = (tool) => { draggedTool.value = tool; isDragging.value = true }
+
+const handleDrop = (event) => {
+  event.preventDefault()
+  if (draggedTool.value) {
+    addToolToWorkspace(draggedTool.value)
+    draggedTool.value = null
+    isDragging.value = false
+  }
+}
+
+const handleDragOver = (event) => event.preventDefault()
+
+// ── Tool im Canvas verschieben (document-level für flüssiges Drag) ──
+function _onMove(e) {
+  if (!draggedWorkspaceTool.value || !canvasRef.value) return
+  const rect = canvasRef.value.getBoundingClientRect()
+  draggedWorkspaceTool.value.x = Math.max(0, Math.min(e.clientX - rect.left - dragOffset.value.x, rect.width - TOOL_W))
+  draggedWorkspaceTool.value.y = Math.max(0, Math.min(e.clientY - rect.top - dragOffset.value.y, rect.height - TOOL_H))
+}
+
+function _onUp() {
+  draggedWorkspaceTool.value = null
+  document.removeEventListener('mousemove', _onMove)
+  document.removeEventListener('mouseup', _onUp)
+}
+
+const startToolDrag = (event, tool) => {
+  if (event.target.tagName === 'BUTTON') return
+  if (isConnecting.value) return
+  draggedWorkspaceTool.value = tool
+  const rect = canvasRef.value?.getBoundingClientRect()
+  if (!rect) return
+  dragOffset.value = { x: event.clientX - rect.left - tool.x, y: event.clientY - rect.top - tool.y }
+  document.addEventListener('mousemove', _onMove)
+  document.addEventListener('mouseup', _onUp)
+  event.preventDefault()
+}
+
+// ── Speichern ──
+async function saveChain() {
   try {
+    saveMsg.value = 'Speichere…'
+    saveMsgType.value = 'ok'
     const content = {
-      orderedSteps: orderedSteps.value,
-      connections:  chainDoc.value.connections,
-      links:        allLinks.value,
-      savedAt:      new Date().toISOString(),
+      placedTools: JSON.parse(JSON.stringify(placedTools.value)),
+      connections: JSON.parse(JSON.stringify(connections.value)),
+      createdAt: new Date().toISOString()
     }
-    const title = `Toolchain-Konsolidiert-${new Date().toISOString().slice(0, 10)}`
-    await saveDocument(title, 99, 1, content)
-    showSaveMsg('✅ Gespeichert: ' + title, 'ok')
+    store.setChainDoc(content)
+    await caseStore.saveToolchain(content)
+    saveMsg.value = '✅ Gespeichert'
   } catch (e) {
-    showSaveMsg('❌ Fehler: ' + e.message, 'error')
-  } finally {
-    saving.value = false
+    saveMsg.value = '❌ ' + e.message
+    saveMsgType.value = 'error'
   }
+  setTimeout(() => saveMsg.value = '', 2000)
 }
-
-const showSaveMsg = (text, type) => {
-  saveMsg.value = text; saveMsgType.value = type
-  setTimeout(() => { saveMsg.value = '' }, 4000)
-}
-
-// ── Export ────────────────────────────────────────────────────
-const filename = () => `toolchain-${new Date().toISOString().slice(0, 10)}`
-
-const doExport = async (format) => {
-  showExportMenu.value = false
-  exporting.value = format
-  try {
-    const gfv = (docId, key) => getFieldValue(docId, key)
-    if (format === 'md')   await exportMarkdown(linkChains.value, gfv, filename())
-    if (format === 'xlsx') await exportExcel(linkChains.value, gfv, filename())
-    if (format === 'docx') await exportWord(linkChains.value, gfv, filename())
-    if (format === 'pdf')  await exportPDF(linkChains.value, gfv, filename())
-  } catch (e) {
-    console.error('Export fehlgeschlagen:', e)
-    showSaveMsg('❌ Export fehlgeschlagen: ' + (e.message ?? e), 'error')
-  } finally {
-    exporting.value = ''
-  }
-}
-
-// ── Hilfsfunktionen ───────────────────────────────────────────
-const parseContent = (doc) => {
-  if (!doc?.content) return {}
-  try {
-    const c = typeof doc.content === 'string' ? JSON.parse(doc.content) : doc.content
-    const result = {}
-    for (const [k, v] of Object.entries(c)) {
-      if (k === 'structureID') continue
-      if (k === 'structuredData' && typeof v === 'object' && !Array.isArray(v))
-        Object.assign(result, v)
-      else result[k] = v
-    }
-    return result
-  } catch { return {} }
-}
-
-const formatVal = (val) => {
-  if (Array.isArray(val)) return val.slice(0, 2).join(', ') + (val.length > 2 ? ` +${val.length - 2}` : '')
-  if (typeof val === 'string') return val.length > 60 ? val.slice(0, 60) + '…' : val
-  return String(val ?? '—')
-}
-
-const formatDate = (iso) => iso
-    ? new Date(iso).toLocaleString('de-CH', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' })
-    : ''
-
-const downloadJson = () => {
-  const blob = new Blob([JSON.stringify({ orderedSteps: orderedSteps.value, links: allLinks.value }, null, 2)], { type: 'application/json' })
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob); a.download = `toolchain-${new Date().toISOString().slice(0,10)}.json`; a.click()
-}
-
-// ── Template-Mappings ─────────────────────────────────────────
-onMounted(() => templateStore.loadAll())
-
-function templateEntriesFor(inputToolName) {
-  if (!currentStep.value) return []
-  const entries = []
-  for (const tpl of templateStore.templates) {
-    for (const e of (tpl.content?.entries ?? [])) {
-      if (e.targetTool === currentStep.value.toolName &&
-          e.sources?.some(s => s.tool === inputToolName)) {
-        entries.push(e)
-      }
-    }
-  }
-  return entries
-}
-
-const mappingLabel = (type) =>
-  ({ direkt: 'direkt', basis: 'basis', hintergrund: 'hintergrund', ignoriert: 'ignoriert' })[type] ?? type
-
-const mappingBadgeClass = (type) => ({
-  direkt:     'bg-blue-100 text-blue-700',
-  basis:      'bg-indigo-100 text-indigo-700',
-  hintergrund: 'bg-gray-100 text-gray-600',
-  ignoriert:  'bg-red-100 text-red-600',
-}[type] ?? 'bg-gray-100 text-gray-600')
 </script>

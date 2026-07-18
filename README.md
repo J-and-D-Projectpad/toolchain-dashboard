@@ -1,52 +1,47 @@
-# ðŸŒ ToolChain Dashboard
+# ToolChain Dashboard
 
-Ein zentrales Dashboard zur Verwaltung und VerknÃ¼pfung von digitalen Management-Tools fÃ¼r Business Schools.
+Vue.js dashboard for managing and linking digital management tools in a business school context. Communicates with [DocPouch](https://docpouch.ch) as its central backend for documents, structures, and OIDC-based authentication.
 
-## ðŸ“‹ Features
+## Features
 
-- **Tool Library**: Ãœbersicht Ã¼ber verfÃ¼gbare Management-Tools
-- **ToolChain Builder**: Drag & Drop Interface zum Erstellen von Workflows
-- **Document Viewer**: Import/Export von JSON, Excel und PDF Dateien
-- **Portfolio**: Dokumentation des Lernfortschritts
+- **Tool Library** — browse available management tools (SWOT, PESTEL, TOWS, Scoring, SysConsens, Vision, DistanceCore)
+- **ToolChain Builder** — drag & drop canvas to compose tool workflows (homepage)
+- **Tool forms** — structure-driven input forms for each tool
+- **Structure management** — admin panel for creating / editing data structures and their documents
+- **Tool management** — register tools, link manifests, upload icons
+- **Data Import Templates (DIT)** — define which data structures a tool can import and how
+- **DocPouch integration** — authentication, document & structure CRUD
 
-## ðŸš€ Quick Start
+## Quick Start
 
-### Frontend (Vue.js)
 ```bash
-cd frontend
 npm install
 npm run dev
 ```
 
-### Backend (Python FastAPI)
-```bash
-cd backend
-pip install -r requirements.txt
-python src/main.py
-```
-
-## ðŸ“ Projektstruktur
+## Project structure
 
 ```
-ðŸ“¦ ToolChain-Dashboard/
-â”œâ”€â”€ ðŸ“ frontend/          # Vue.js Frontend
-â”œâ”€â”€ ðŸ“ backend/           # Python FastAPI Backend
-â”œâ”€â”€ ðŸ“ data/              # JSON Dateien & Uploads
-â””â”€â”€ ðŸ“ docs/              # Dokumentation
+src/
+├── components/          # Vue components (AppLayout, StructureManager, …)
+├── composables/         # Composable functions (useToolForm, …)
+├── data/                # Static JSON data (management-tools.json)
+├── services/            # API services (DocPouch, Manifest, Setup)
+├── stores/              # Pinia stores (auth, tools, toolchain, case, …)
+├── utils/               # Helpers and client (docpouch.js)
+├── views/               # Route views
+│   ├── tools/           # Tool-specific views (Swot, Pestel, …)
+│   └── toolchain/       # Builder components
+├── router.js            # Vue Router config
+└── main.js              # App entry point
 ```
 
-## ðŸ›  Technologien
+## Tech stack
 
-- **Frontend**: Vue.js 3, Vite, TailwindCSS, Pinia
-- **Backend**: Python FastAPI, Uvicorn
-- **Data**: JSON, Excel, PDF
+- **Frontend**: Vue.js 3 (Composition API), Vite, TailwindCSS, Pinia, Vue Router
+- **Backend**: [DocPouch](https://docpouch.ch) (cloud-based, no local backend required)
+- **Auth**: OIDC (OpenID Connect)
 
-## ðŸ“– Entwicklung
-
-1. Repository klonen
-2. Setup-Skript ausfÃ¼hren: `.\Setup-ToolChain-Dashboard.ps1`
-3. Frontend und Backend separat starten (siehe Quick Start)
-
-## ðŸ“„ Lizenz
+## License
 
 MIT License

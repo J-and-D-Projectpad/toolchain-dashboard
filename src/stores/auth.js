@@ -1,6 +1,5 @@
-// src/stores/auth.js – OIDC mit API-basierter Admin-Ermittlung
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { OIDC_CONFIG, DOCPOUCH_URL } from '../utils/docpouch.js'
 import client from '../utils/docpouch.js'
 const setClientToken = (token) => client.setToken(token)
@@ -8,62 +7,66 @@ const setClientToken = (token) => client.setToken(token)
 const TOKEN_KEY  = 'oidc_access_token'
 const LOGOUT_KEY = 'oidc_just_logged_out'
 
+function decodeJwt(token) {
+    try {
+        const payload = JSON.parse(atob(token.split('.')[1]))
+        console.log('JWT Payload:', JSON.stringify(payload, null, 2))
+        return payload
+    } catch {
+        return null
+    }
+}
+
 export const useAuthStore = defineStore('auth', () => {
 
-    const initialized  = ref(false)
+    const initialized = ref(false)
     const loggedIn     = ref(false)
     const username     = ref(null)
-    const isAdmin      = ref(false)
+    const role         = ref('user')
     const errorMessage = ref(null)
     const loading      = ref(false)
 
-    function decodeJwtPayload(token) {
-        try { return JSON.parse(atob(token.split('.')[1])) }
-        catch { return null }
-    }
+    const isAdmin      = computed(() => role.value === 'admin')
+    const isInstructor = computed(() => role.value === 'instructor' || role.value === 'admin')
+    const canEdit      = computed(() => role.value !== 'viewer')
 
-    async function _tryRestoreSession(savedToken) {
-        setClientToken(savedToken)
-
-        // 1. JWT vorab dekodieren → exp-Prüfung
-        const payload = decodeJwtPayload(savedToken)
-        if (payload?.exp && payload.exp * 1000 < Date.now()) {
-            localStorage.removeItem(TOKEN_KEY)
-            setClientToken(null)
-            return false
-        }
-
-        // 2. JWT-Basisdaten merken (Fallback falls API fehlschlägt)
-        if (payload) {
-            username.value = payload?.preferred_username ?? payload?.sub ?? payload?.name ?? 'User'
-        }
-
-        // 3. API-basierte Admin-Prüfung
-        let apiFailed = false
+    async function _fetchWhoami() {
         try {
-            const me = await client.getCurrentUser()
-            if (!me) {
-                apiFailed = true  // null/undefined → Auth fehlgeschlagen
-            } else {
-                isAdmin.value = me?.isAdmin ?? false
-                username.value = me?.name ?? me?.username ?? username.value
-            }
-        } catch {
-            apiFailed = true
+            const resp = await fetch(`${DOCPOUCH_URL}/users/whoami`, {
+                headers: client.authToken
+                    ? { 'Authorization': `Bearer ${client.authToken}` }
+                    : {}
+            })
+            if (!resp.ok) return null
+            const data = await resp.json()
+            console.log('whoami:', JSON.stringify(data, null, 2))
+            return data
+        } catch (e) {
+            console.warn('whoami fehlgeschlagen:', e.message)
+            return null
         }
-        if (apiFailed) {
-            isAdmin.value = false
-            localStorage.removeItem(TOKEN_KEY)
-            setClientToken(null)
-            return false
-        }
-        loggedIn.value = true
-        return true
     }
 
-    // =========================================================================
-    // initOidc – beim Seitenload (main.js)
-    // =========================================================================
+    function _applyToken(token, idToken) {
+        setClientToken(token)
+        const payload = decodeJwt(idToken || token)
+        username.value = payload?.preferred_username ?? payload?.name ?? payload?.email ?? 'User'
+        role.value     = payload?.role ?? payload?.roles?.[0] ?? payload?.realm_access?.roles?.[0] ?? payload?.groups?.[0] ?? 'user'
+        console.log('User:', username.value, '| Rolle:', role.value)
+    }
+
+    async function _updateRoleFromWhoami() {
+        const whoami = await _fetchWhoami()
+        if (whoami) {
+            if (whoami.isAdmin) role.value = 'admin'
+            else if (whoami.role) role.value = whoami.role
+            else if (whoami.roles?.[0]) role.value = whoami.roles[0]
+            console.log('Rolle aktualisiert via whoami:', role.value)
+            const n = whoami.name || whoami.username || whoami.displayName
+            if (n) username.value = n
+        }
+    }
+
     async function initOidc() {
         loading.value = true
         try {
@@ -71,10 +74,6 @@ export const useAuthStore = defineStore('auth', () => {
                 await _handleCallback()
                 return
             }
-            // Kein aktiver Callback → veraltete Session-Daten bereinigen
-            ;['docpouch_oidc_state','docpouch_oidc_code_verifier',
-              'docpouch_oidc_issuer','docpouch_oidc_client_id',
-              'docpouch_oidc_redirect_uri'].forEach(k => sessionStorage.removeItem(k))
             if (sessionStorage.getItem(LOGOUT_KEY)) {
                 sessionStorage.removeItem(LOGOUT_KEY)
                 loggedIn.value = false
@@ -82,8 +81,11 @@ export const useAuthStore = defineStore('auth', () => {
             }
             const savedToken = localStorage.getItem(TOKEN_KEY)
             if (savedToken) {
-                const restored = await _tryRestoreSession(savedToken)
-                if (restored) return
+                const savedIdToken = localStorage.getItem('oidc_id_token')
+                _applyToken(savedToken, savedIdToken)
+                await _updateRoleFromWhoami()
+                loggedIn.value = true
+                return
             }
         } catch (e) {
             console.warn('OIDC-Init:', e.message)
@@ -95,20 +97,25 @@ export const useAuthStore = defineStore('auth', () => {
         loggedIn.value = false
     }
 
-    // =========================================================================
-    // Callback: ?code= gegen Token tauschen
-    // =========================================================================
+    function cleanUrl() {
+        window.history.replaceState({}, '', window.location.pathname)
+    }
+
     async function _handleCallback() {
         const params       = new URLSearchParams(window.location.search)
         const code         = params.get('code')
         const returnState  = params.get('state')
         const savedState   = sessionStorage.getItem('docpouch_oidc_state')
         const codeVerifier = sessionStorage.getItem('docpouch_oidc_code_verifier')
-        // clientId und redirectUri immer aus der aktuellen Config (nicht aus sessionStorage)
-        const clientId     = OIDC_CONFIG.clientId
-        const redirectUri  = OIDC_CONFIG.redirectUri
+        const redirectUri  = sessionStorage.getItem('docpouch_oidc_redirect_uri') ?? OIDC_CONFIG.redirectUri
+        const clientId     = sessionStorage.getItem('docpouch_oidc_client_id')    ?? OIDC_CONFIG.clientId
+
+        cleanUrl()
 
         if (!code || returnState !== savedState) {
+            ;['docpouch_oidc_state','docpouch_oidc_code_verifier',
+              'docpouch_oidc_issuer','docpouch_oidc_client_id',
+              'docpouch_oidc_redirect_uri'].forEach(k => sessionStorage.removeItem(k))
             errorMessage.value = 'OIDC-Callback ungültig.'
             loggedIn.value = false
             return
@@ -137,24 +144,17 @@ export const useAuthStore = defineStore('auth', () => {
 
         const tokens = await resp.json()
         localStorage.setItem(TOKEN_KEY, tokens.access_token)
-        const restored = await _tryRestoreSession(tokens.access_token)
+        if (tokens.id_token) localStorage.setItem('oidc_id_token', tokens.id_token)
+        _applyToken(tokens.access_token, tokens.id_token)
+        await _updateRoleFromWhoami()
 
         ;['docpouch_oidc_state','docpouch_oidc_code_verifier',
           'docpouch_oidc_issuer','docpouch_oidc_client_id',
           'docpouch_oidc_redirect_uri'].forEach(k => sessionStorage.removeItem(k))
-        window.history.replaceState({}, '', window.location.pathname)
 
-        if (!restored) {
-            loggedIn.value = false
-            errorMessage.value = 'Sitzung konnte nicht hergestellt werden.'
-            return
-        }
         loggedIn.value = true
     }
 
-    // =========================================================================
-    // startLogin – weiterleiten zu DocPouch OIDC
-    // =========================================================================
     async function startLogin() {
         loading.value = true
         errorMessage.value = null
@@ -182,7 +182,6 @@ export const useAuthStore = defineStore('auth', () => {
                 response_type: 'code', client_id: OIDC_CONFIG.clientId,
                 redirect_uri: OIDC_CONFIG.redirectUri, scope: OIDC_CONFIG.scope,
                 state, code_challenge: codeChallenge, code_challenge_method: 'S256',
-                prompt: 'login',
             })
             window.location.href = `${discovery.authorization_endpoint}?${loginParams}`
         } catch (e) {
@@ -191,20 +190,19 @@ export const useAuthStore = defineStore('auth', () => {
         }
     }
 
-    // =========================================================================
-    // logout
-    // =========================================================================
     function logout() {
         localStorage.removeItem(TOKEN_KEY)
+        localStorage.removeItem('oidc_id_token')
         sessionStorage.setItem(LOGOUT_KEY, '1')
         setClientToken(null)
         loggedIn.value = false
         username.value = null
-        isAdmin.value  = false
+        role.value     = 'user'
     }
 
     return {
-        initialized, loggedIn, username, isAdmin, errorMessage, loading,
+        initialized, loggedIn, username, role, errorMessage, loading,
+        isAdmin, isInstructor, canEdit,
         initOidc, startLogin, logout
     }
 })
