@@ -1,10 +1,8 @@
 <template>
-  <div class="flex gap-0" style="height: calc(100vh - 64px)">
+  <div class="flex gap-0 border border-gray-200 rounded-xl overflow-hidden bg-white" style="min-height: 500px">
 
-    <!-- ══════════════════════════════════════════════════════════
-         LINKE SPALTE: Strukturen + ihre Dokumente
-    ═══════════════════════════════════════════════════════════════ -->
-    <div class="w-72 bg-white border-r border-gray-200 flex flex-col">
+    <!-- LINKE SPALTE: Strukturen + ihre Dokumente -->
+    <div class="w-64 bg-white border-r border-gray-200 flex flex-col flex-shrink-0">
 
       <!-- Header mit + Button -->
       <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
@@ -41,9 +39,16 @@
               Lade Dokumente...
             </div>
             <div v-else-if="documents.length === 0"
-                 class="px-8 py-2 text-xs text-gray-400 italic">
+                 class="px-8 pt-2 pb-1 text-xs text-gray-400 italic">
               Keine Dokumente vorhanden.
             </div>
+            <button v-if="DOC_TYPE_MAP[s.name]"
+                    @click="selectStructure(s); openNewDoc()"
+                    class="w-full flex items-center gap-2 px-8 py-1.5 text-left text-xs
+                           transition-colors text-blue-600 hover:text-blue-800 hover:bg-blue-50">
+              <span class="text-base leading-none">+</span>
+              <span class="flex-1">{{ isDIT ? 'Neues DIT-Dokument' : 'Neues Dokument' }}</span>
+            </button>
             <button v-for="doc in documents" :key="doc._id"
                     @click="selectDoc(doc)"
                     class="w-full flex items-center gap-2 px-8 py-1.5 text-left text-xs
@@ -65,9 +70,7 @@
       </div>
     </div>
 
-    <!-- ══════════════════════════════════════════════════════════
-         RECHTE SPALTE: Detail / Edit
-    ═══════════════════════════════════════════════════════════════ -->
+    <!-- RECHTE SPALTE: Detail / Edit -->
     <div class="flex-1 p-6 overflow-y-auto bg-gray-50">
 
       <div v-if="!selected && !isCreating"
@@ -77,7 +80,7 @@
 
       <div v-else class="space-y-4 max-w-2xl">
 
-        <!-- ── Kopfzeile: Titel + Buttons ────────────────────────── -->
+        <!-- Kopfzeile: Titel + Buttons -->
         <div class="flex items-start justify-between gap-4">
           <div class="flex-1">
             <input v-if="isEditing || isCreating"
@@ -91,7 +94,6 @@
           </div>
 
           <div class="flex gap-2 flex-shrink-0 pt-1">
-            <!-- Ansicht -->
             <template v-if="!isEditing && !isCreating && selected">
               <button @click="startEdit"
                       class="px-3 py-1.5 text-xs bg-yellow-50 text-yellow-700
@@ -104,7 +106,6 @@
                 🗑 Löschen
               </button>
             </template>
-            <!-- Edit / Neu -->
             <template v-if="isEditing || isCreating">
               <button @click="save" :disabled="saving"
                       class="px-3 py-1.5 text-xs bg-blue-600 text-white rounded-lg
@@ -129,12 +130,26 @@
           {{ message }}
         </div>
 
-        <!-- ── Dokument-Inhalt (wenn Dokument gewählt) ────────────── -->
-        <div v-if="!isEditing && !isCreating && selectedDoc && selected"
+        <!-- Dokument-Inhalt / Bearbeiten -->
+        <div v-if="!isEditing && !isCreating && !isEditingDoc && !isCreatingDoc && selectedDoc && selected"
              class="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
-          <h3 class="text-sm font-semibold text-gray-600 uppercase tracking-wide">
-            📄 {{ selectedDoc.title ?? selectedDoc.name }}
-          </h3>
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-gray-600 uppercase tracking-wide">
+              📄 {{ selectedDoc.title ?? selectedDoc.name }}
+            </h3>
+            <div class="flex gap-2">
+              <button @click="startEditDoc"
+                      class="px-3 py-1 text-xs bg-yellow-50 text-yellow-700
+                             border border-yellow-200 rounded-lg hover:bg-yellow-100">
+                ✏️ Bearbeiten
+              </button>
+              <button @click="deleteSelectedDoc"
+                      class="px-3 py-1 text-xs bg-red-50 text-red-700
+                             border border-red-200 rounded-lg hover:bg-red-100">
+                🗑 Löschen
+              </button>
+            </div>
+          </div>
           <div class="border border-gray-200 rounded-lg overflow-hidden">
             <table class="w-full text-sm">
               <thead class="bg-gray-50">
@@ -147,7 +162,7 @@
               <tr v-for="field in selected.fields" :key="field.name"
                   class="border-t border-gray-100">
                 <td class="px-4 py-2 font-medium text-gray-700 align-top">
-                  {{ field.name }}
+                  {{ field.displayName || field.name }}
                   <span class="ml-1 text-xs font-normal" :class="typeColor(field.type)">
                       {{ field.type }}<span v-if="field.items"> ({{ field.items }})</span>
                     </span>
@@ -167,7 +182,60 @@
           </div>
         </div>
 
-        <!-- ── Felder: Ansicht ───────────────────────────────────── -->
+        <!-- Dokument-Formular (bearbeiten/neu) -->
+        <div v-if="!isEditing && !isCreating && (isEditingDoc || isCreatingDoc) && selected"
+             class="bg-white border border-gray-200 rounded-xl p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-gray-600 uppercase tracking-wide">
+              {{ isCreatingDoc ? '➕ Neues Dokument' : '✏️ Dokument bearbeiten' }}
+            </h3>
+            <span class="text-xs text-gray-400 font-mono">{{ selected.name }}</span>
+          </div>
+
+          <div v-for="field in selected.fields" :key="field.name" class="space-y-1">
+            <label class="text-xs font-medium text-gray-600">{{ field.displayName || field.name }}</label>
+
+            <input v-if="field.type === 'string' || field.type === 'number'"
+                   v-model="docEditData[field.name]"
+                   :type="field.type === 'number' ? 'number' : 'text'"
+                   :placeholder="field.displayName || field.name"
+                   class="form-input text-sm w-full" />
+
+            <label v-else-if="field.type === 'boolean'" class="flex items-center gap-2 text-sm">
+              <input type="checkbox" v-model="docEditData[field.name]" class="form-checkbox" />
+              {{ field.displayName || field.name }}
+            </label>
+
+            <div v-else-if="field.type === 'array'" class="space-y-1">
+              <div v-for="(item, idx) in docEditData[field.name] || []" :key="idx"
+                   class="flex items-center gap-2">
+                <input v-model="docEditData[field.name][idx]"
+                       placeholder="Wert"
+                       class="form-input text-sm flex-1" />
+                <button @click="removeArrayItem(field.name, idx)"
+                        class="text-red-400 hover:text-red-600 text-sm px-1">✕</button>
+              </div>
+              <button @click="addArrayItem(field.name)"
+                      class="text-xs text-blue-600 hover:text-blue-800">
+                + Eintrag hinzufügen
+              </button>
+            </div>
+          </div>
+
+          <div class="flex gap-2 pt-2">
+            <button @click="saveDocument_" :disabled="saving"
+                    class="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg
+                           hover:bg-blue-700 disabled:opacity-50">
+              {{ saving ? '⏳ ...' : '💾 Speichern' }}
+            </button>
+            <button @click="cancelDocEdit"
+                    class="px-4 py-2 text-sm bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200">
+              ✕ Abbrechen
+            </button>
+          </div>
+        </div>
+
+        <!-- Felder: Ansicht -->
         <div v-if="!isEditing && !isCreating && selected"
              class="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
           <div class="flex items-center">
@@ -196,7 +264,32 @@
           </div>
         </div>
 
-        <!-- ── Felder: Bearbeiten / Neu ──────────────────────────── -->
+        <!-- DIT-Hilfetext -->
+        <div v-if="!isEditing && !isCreating && isDIT && selected"
+             class="bg-blue-50 border border-blue-200 rounded-xl p-4 space-y-2">
+          <h3 class="text-sm font-bold text-blue-800">📖 Über Data Import Templates (DIT)</h3>
+          <p class="text-xs text-blue-700 leading-relaxed">
+            <strong>Data Import Templates</strong> definieren, welche Datenstrukturen ein Tool importieren kann
+            und wie diese importiert werden.
+          </p>
+          <ul class="text-xs text-blue-700 space-y-1 list-disc list-inside">
+            <li><strong>toolID:</strong> ID des Tools, das dieses Template verwendet (z.B. <code>tows</code>, <code>pestel</code>)</li>
+            <li><strong>structures:</strong> Liste von <em>Data Import String</em>-Referenzen</li>
+          </ul>
+          <p class="text-xs text-blue-700 leading-relaxed pt-1">
+            Ein <strong>Data Import String</strong> beschreibt eine einzelne Importregel:
+          </p>
+          <ul class="text-xs text-blue-700 space-y-1 list-disc list-inside">
+            <li><strong>templateName:</strong> Name dieser Importregel</li>
+            <li><strong>incomingStructureId:</strong> ID der Datenstruktur, die importiert wird (z.B. <code>SWOT</code>)</li>
+            <li><strong>importString:</strong> Das Mapping / der Importausdruck</li>
+          </ul>
+          <p class="text-xs text-blue-600 mt-1">
+            👉 Lege ein neues DIT-Dokument an, indem du auf <strong>"+ Neues DIT-Dokument"</strong> klickst.
+          </p>
+        </div>
+
+        <!-- Felder: Bearbeiten / Neu -->
         <div v-if="isEditing || isCreating"
              class="bg-white border border-gray-200 rounded-xl p-4 space-y-4">
           <div class="flex items-center justify-between">
@@ -238,9 +331,7 @@
       </div>
     </div>
 
-    <!-- ══════════════════════════════════════════════════════════
-         Löschen-Bestätigung (Modal)
-    ═══════════════════════════════════════════════════════════════ -->
+    <!-- Löschen-Bestätigung (Modal) -->
     <div v-if="showDeleteConfirm"
          class="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
       <div class="bg-white rounded-xl shadow-xl p-6 w-80 space-y-4">
@@ -272,11 +363,13 @@ import {
   listStructures,
   createStructure,
   updateStructure,
-  deleteStructure as deleteStructureApi
+  deleteStructure as deleteStructureApi,
+  saveDocument,
+  updateDocument,
+  removeDocument
 } from '@/services/docpouchService.js'
 import { DOC_TYPES } from '@/services/setupDocPouch.js'
 
-// ── State ──────────────────────────────────────────────────────
 const structures        = ref([])
 const selected          = ref(null)
 const filter            = ref('')
@@ -285,14 +378,16 @@ const selectedDoc       = ref(null)
 const loadingDocs       = ref(false)
 const isEditing         = ref(false)
 const isCreating        = ref(false)
+const isEditingDoc      = ref(false)
+const isCreatingDoc     = ref(false)
 const saving            = ref(false)
 const showDeleteConfirm = ref(false)
 const message           = ref('')
 const messageType       = ref('ok')
 const editTitle         = ref('')
 const editFields        = ref([])
+const docEditData       = ref({})
 
-// Mapping: Struktur-Titel → docType (für Dokument-Laden)
 const DOC_TYPE_MAP = {
   VisionMissionValues: DOC_TYPES.VISION_MISSION_VALUES,
   SWOT:                DOC_TYPES.SWOT,
@@ -301,9 +396,10 @@ const DOC_TYPE_MAP = {
   Scoring:             DOC_TYPES.SCORING,
   DistanceCore:        DOC_TYPES.DISTANCE_CORE,
   SysConsens:          DOC_TYPES.SYS_CONSENS,
+  'Data Import Template': { type: 0, subType: 1 },
+  'Data Import String':   { type: 0, subType: 2 },
 }
 
-// ── Computed ───────────────────────────────────────────────────
 const filteredStructures = computed(() =>
     structures.value.filter(s =>
         s.name.toLowerCase().includes(filter.value.toLowerCase())
@@ -316,38 +412,117 @@ const docContent = computed(() => {
   catch { return {} }
 })
 
-// ── Laden ──────────────────────────────────────────────────────
-const loadAll = async () => {
-  console.log('🏗 StructuresView: loadAll() gestartet')
-  console.log('🏗 listStructures Funktion:', typeof listStructures)
+const isDIT = computed(() =>
+  selected.value?.name === 'Data Import Template' || selected.value?.name === 'Data Import String'
+)
+
+async function loadAll() {
   try {
-    const result = await listStructures()
-    console.log('🏗 listStructures Ergebnis:', result)
-    console.log('🏗 Typ:', typeof result, Array.isArray(result) ? `Array(${result.length})` : '')
-    if (Array.isArray(result) && result.length > 0) {
-      console.log('🏗 Erstes Element:', JSON.stringify(result[0]))
-    }
-    structures.value = result
-    console.log('🏗 structures.value gesetzt:', structures.value.length)
+    structures.value = await listStructures()
   } catch (e) {
-    console.error('🏗 loadAll FEHLER:', e)
-    console.error('🏗 Fehlermeldung:', e.message)
     showMsg('Fehler: ' + e.message, 'error')
   }
 }
 
-// ── Struktur auswählen → Dokumente laden ──────────────────────
 const selectStructure = async (s) => {
   selected.value    = s
   selectedDoc.value = null
   documents.value   = []
   isEditing.value   = false
   isCreating.value  = false
+  isEditingDoc.value = false
+  isCreatingDoc.value = false
   message.value     = ''
 
-  const docType = DOC_TYPE_MAP[s.name]
-  if (!docType) return
+  await loadDocsForStructure(s)
+}
 
+const selectDoc = (doc) => {
+  selectedDoc.value = doc
+  isEditingDoc.value = false
+  isCreatingDoc.value = false
+  message.value = ''
+}
+
+function startEditDoc() {
+  isEditingDoc.value = true
+  isCreatingDoc.value = false
+  docEditData.value = JSON.parse(JSON.stringify(docContent.value))
+}
+
+function openNewDoc() {
+  isCreatingDoc.value = true
+  isEditingDoc.value = false
+  selectedDoc.value = null
+  const initial = {}
+  if (selected.value?.fields) {
+    for (const f of selected.value.fields) {
+      if (f.type === 'array') initial[f.name] = []
+      else if (f.type === 'boolean') initial[f.name] = false
+      else initial[f.name] = ''
+    }
+  }
+  docEditData.value = initial
+}
+
+function cancelDocEdit() {
+  isEditingDoc.value = false
+  isCreatingDoc.value = false
+  docEditData.value = {}
+  message.value = ''
+}
+
+async function saveDocument_() {
+  if (!selected.value) return
+  const docType = DOC_TYPE_MAP[selected.value.name]
+  if (!docType) return
+  saving.value = true
+  try {
+    const content = JSON.parse(JSON.stringify(docEditData.value))
+    const title = `${
+      isCreatingDoc.value ? 'Neu' : selectedDoc.value?.title ?? 'Dokument'
+    } — ${selected.value.name}`
+    if (isCreatingDoc.value) {
+      await saveDocument(title, docType.type, docType.subType, content)
+      showMsg('✅ Dokument erstellt.', 'ok')
+    } else if (selectedDoc.value) {
+      await updateDocument(selectedDoc.value._id, {
+        _id: selectedDoc.value._id,
+        title: selectedDoc.value.title,
+        content, type: docType.type, subType: docType.subType, public: true
+      })
+      showMsg('✅ Dokument gespeichert.', 'ok')
+    }
+    isEditingDoc.value = false
+    isCreatingDoc.value = false
+    docEditData.value = {}
+    await loadDocsForStructure(selected.value)
+  } catch (e) {
+    showMsg('❌ Fehler: ' + (e.message ?? e), 'error')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function deleteSelectedDoc() {
+  if (!selectedDoc.value) return
+  if (!confirm(`«${selectedDoc.value.title}» wirklich löschen?`)) return
+  saving.value = true
+  try {
+    await removeDocument(selectedDoc.value._id)
+    showMsg('✅ Dokument gelöscht.', 'ok')
+    selectedDoc.value = null
+    await loadDocsForStructure(selected.value)
+  } catch (e) {
+    showMsg('❌ Fehler: ' + (e.message ?? e), 'error')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function loadDocsForStructure(s) {
+  const docType = DOC_TYPE_MAP[s.name]
+  if (!docType) { documents.value = []; return }
   loadingDocs.value = true
   try {
     documents.value = await loadDocuments(docType.type, docType.subType)
@@ -356,10 +531,16 @@ const selectStructure = async (s) => {
   }
 }
 
-const selectDoc = (doc) => { selectedDoc.value = doc }
+function addArrayItem(fieldName) {
+  if (!docEditData.value[fieldName]) docEditData.value[fieldName] = []
+  docEditData.value[fieldName].push('')
+}
 
-// ── Neue Struktur ──────────────────────────────────────────────
-const openNew = () => {
+function removeArrayItem(fieldName, index) {
+  docEditData.value[fieldName]?.splice(index, 1)
+}
+
+function openNew() {
   selected.value   = null
   selectedDoc.value = null
   isCreating.value = true
@@ -369,15 +550,14 @@ const openNew = () => {
   message.value    = ''
 }
 
-// ── Bearbeiten ─────────────────────────────────────────────────
-const startEdit = () => {
+function startEdit() {
   editTitle.value  = selected.value.name
   editFields.value = selected.value.fields.map(f => ({ ...f, items: f.items ?? '' }))
   isEditing.value  = true
   message.value    = ''
 }
 
-const cancelEdit = () => {
+function cancelEdit() {
   isEditing.value  = false
   isCreating.value = false
   message.value    = ''
@@ -386,7 +566,6 @@ const cancelEdit = () => {
 const addField    = () => editFields.value.push({ name: '', type: 'string', items: '' })
 const removeField = (i) => editFields.value.splice(i, 1)
 
-// ── Speichern ──────────────────────────────────────────────────
 const save = async () => {
   if (!editTitle.value.trim()) {
     showMsg('Bitte einen Namen eingeben.', 'error'); return
@@ -396,9 +575,8 @@ const save = async () => {
   }
 
   const cleanFields = editFields.value.map(f => {
-    const field = { name: f.name.trim(), type: f.type }
-    if ((f.type === 'array' || f.type === 'structure') && f.items?.trim())
-      field.items = f.items.trim()
+    const field = { ...f, name: f.name.trim() }
+    if (f.type !== 'array' && f.type !== 'structure') delete field.items
     return field
   })
 
@@ -426,7 +604,6 @@ const save = async () => {
   }
 }
 
-// ── Löschen ────────────────────────────────────────────────────
 const doDelete = async () => {
   saving.value = true
   try {
@@ -443,14 +620,12 @@ const doDelete = async () => {
   }
 }
 
-// ── Feedback ───────────────────────────────────────────────────
 const showMsg = (text, type = 'ok') => {
   message.value     = text
   messageType.value = type
   setTimeout(() => { message.value = '' }, 4000)
 }
 
-// ── Styling ────────────────────────────────────────────────────
 const typeColor = (type) => ({
   string: 'text-green-600', number: 'text-blue-600',
   boolean: 'text-purple-600', array: 'text-orange-500',

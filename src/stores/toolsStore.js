@@ -1,12 +1,8 @@
-// src/stores/toolsStore.js
-// Lädt Tool-Definitionen dynamisch aus DocPouch (type=0, subType=0).
-// Kein Hardcoding – neue Tools = neues Dokument in DocPouch.
-
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { loadDocuments } from '../services/docpouchService.js'
+import toolsData from '../data/management-tools.json'
 
-// DocPouch-Typ für Tool-Konfigurationen
 export const TOOL_DOC_TYPE    = 0
 export const TOOL_DOC_SUBTYPE = 0
 
@@ -21,21 +17,31 @@ export const useToolsStore = defineStore('tools', () => {
         error.value   = null
         try {
             const docs = await loadDocuments(TOOL_DOC_TYPE, TOOL_DOC_SUBTYPE)
-            tools.value = docs.map(doc => {
-                const content = typeof doc.content === 'string'
-                    ? JSON.parse(doc.content)
-                    : doc.content
-                return {
-                    docId: doc._id,   // DocPouch-ID für spätere Updates
-                    ...content        // id, name, icon, link, type, week, ...
-                }
-            })
+            if (docs.length) {
+                tools.value = docs.map(doc => {
+                    const content = typeof doc.content === 'string'
+                        ? JSON.parse(doc.content)
+                        : doc.content
+                    return {
+                        docId: doc._id,
+                        ...content
+                    }
+                })
+            } else {
+                fallbackToJson()
+            }
         } catch (e) {
             error.value = e.message
-            console.error('toolsStore: Fehler beim Laden:', e)
+            console.warn('toolsStore: DocPouch nicht erreichbar, lade lokal:', e.message)
+            fallbackToJson()
         } finally {
             loading.value = false
         }
+    }
+
+    function fallbackToJson() {
+        tools.value = toolsData.tools.map(t => ({ ...t }))
+        console.log('toolsStore: ' + tools.value.length + ' Tools aus management-tools.json geladen')
     }
 
     return { tools, loading, error, loadTools }

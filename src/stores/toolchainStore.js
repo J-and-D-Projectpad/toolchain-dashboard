@@ -1,11 +1,8 @@
 // src/stores/toolchainStore.js
-// Speichert die Toolchain permanent im localStorage.
-// Wird bei jeder Änderung automatisch gespeichert (auto-save).
+// Speichert die Toolchain pro Case (im localStorage + DocPouch via caseStore).
 
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
-
-const STORAGE_KEY = 'toolchain-workspace'
 
 export const useToolchainStore = defineStore('toolchain', () => {
 
@@ -15,18 +12,30 @@ export const useToolchainStore = defineStore('toolchain', () => {
     const nextId        = ref(1)
     const nextConnId    = ref(1)
     const chainDoc      = ref(null)   // Letztes ausgeführtes Gesamtdokument
+    let _currentCaseId  = null
+    let _saveTimer      = null
 
-    // ── Laden aus localStorage beim Start ───────────────────
-    const load = () => {
+    function storageKey() {
+        return 'toolchain-workspace-' + (_currentCaseId || 'default')
+    }
+
+    // ── Laden aus localStorage ───────────────────────────────
+    const loadForCase = (caseId) => {
+        _currentCaseId = caseId
+        const key = storageKey()
         try {
-            const raw = localStorage.getItem(STORAGE_KEY)
+            const raw = localStorage.getItem(key)
             if (raw) {
                 const saved = JSON.parse(raw)
                 placedTools.value  = saved.placedTools  || []
                 connections.value  = saved.connections  || []
                 nextId.value       = saved.nextId       || 1
                 nextConnId.value   = saved.nextConnId   || 1
-                console.log('✅ Toolchain geladen:', placedTools.value.length, 'Tools')
+            } else {
+                placedTools.value  = []
+                connections.value  = []
+                nextId.value       = 1
+                nextConnId.value   = 1
             }
         } catch (e) {
             console.warn('Toolchain konnte nicht geladen werden:', e)
@@ -35,8 +44,9 @@ export const useToolchainStore = defineStore('toolchain', () => {
 
     // ── Speichern in localStorage ────────────────────────────
     const save = () => {
+        if (!_currentCaseId) return
         try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            localStorage.setItem(storageKey(), JSON.stringify({
                 placedTools:  placedTools.value,
                 connections:  connections.value,
                 nextId:       nextId.value,
@@ -115,9 +125,6 @@ export const useToolchainStore = defineStore('toolchain', () => {
 
     loadChainDoc()
 
-    // Beim Store-Init laden
-    load()
-
     // Empfiehlt die nächsten sinnvollen Tools nach dem zuletzt platzierten
     // (einfache Heuristik: nächste Woche(n) laut Lehrplan, noch nicht in der Chain)
     const getSuggestions = (allTools, limit = 3) => {
@@ -139,6 +146,6 @@ export const useToolchainStore = defineStore('toolchain', () => {
         addConnection, removeConnection,
         setChainDoc, loadChainDoc,
         getSuggestions,
-        save, load
+        save, loadForCase
     }
 })

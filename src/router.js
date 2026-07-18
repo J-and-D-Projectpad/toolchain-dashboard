@@ -1,10 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import HomeView from './views/HomeView.vue'
+import ToolchainView from './views/ToolchainView.vue'
 
 const routes = [
-    { path: '/',             name: 'home',         component: HomeView },
-    { path: '/docpouch',     name: 'docpouch',     component: () => import('./views/DocPouchView.vue') },
-    { path: '/toolchain',    name: 'toolchain',    component: () => import('./views/ToolchainView.vue') },
+    { path: '/',             name: 'home',         component: ToolchainView },
+    { path: '/toolchain',    name: 'toolchain',    component: ToolchainView },
     { path: '/distancecore', name: 'distancecore', component: () => import('./views/tools/DistanceCoreView.vue') },
     { path: '/pestel',       name: 'pestel',       component: () => import('./views/tools/PestelView.vue') },
     { path: '/scoring',      name: 'scoring',      component: () => import('./views/tools/ScoringView.vue') },
@@ -12,7 +11,6 @@ const routes = [
     { path: '/sysconsens',   name: 'sysconsens',   component: () => import('./views/tools/SysConsensView.vue') },
     { path: '/tows',         name: 'tows',         component: () => import('./views/tools/TowsView.vue') },
     { path: '/vision',       name: 'vision',       component: () => import('./views/tools/VisionMissionValuesView.vue') },
-    { path: '/structures',   name: 'structures',   component: () => import('./views/StructuresView.vue') },
     { path: '/logbook',      name: 'logbook',      component: () => import('./views/LogbookView.vue') },
     { path: '/admin/tools',  name: 'toolManager',  component: () => import('./views/ToolManagerView.vue'), meta: { requiresAdmin: true } },
 ]

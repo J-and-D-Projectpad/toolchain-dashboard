@@ -3,9 +3,26 @@
 
     <!-- ── Header ──────────────────────────────────────────────── -->
     <div class="flex items-center justify-between mb-6">
-      <div>
-        <h1 class="text-2xl font-bold text-gray-900">🧩 Tool-Bibliothek</h1>
-        <p class="text-sm text-gray-500 mt-0.5">{{ tools.length }} Tools verfügbar</p>
+      <div class="flex items-center gap-4">
+        <div>
+          <h1 class="text-2xl font-bold text-gray-900">🧩 Tool-Bibliothek</h1>
+          <p class="text-sm text-gray-500 mt-0.5">{{ tools.length }} Tools verfügbar</p>
+        </div>
+        <!-- Case-Auswahl -->
+        <div class="flex items-center gap-2 pl-4 border-l border-gray-200">
+          <label class="text-xs text-gray-400 font-medium">Case:</label>
+          <select v-model="caseStore.activeCaseId" @change="onCaseChange"
+                  class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white font-medium text-gray-700">
+            <option v-for="c in caseStore.cases" :key="c.id" :value="c.id">{{ c.name }}</option>
+          </select>
+          <button @click="showNewCaseInput = !showNewCaseInput" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">+ Neu</button>
+        </div>
+        <!-- Neuer Case (inline) -->
+        <div v-if="showNewCaseInput" class="flex items-center gap-2">
+          <input v-model="newCaseName" @keyup.enter="createNewCase" placeholder="Case-Name" class="text-sm border border-gray-300 rounded-lg px-3 py-1.5" />
+          <button @click="createNewCase" class="text-xs bg-indigo-600 text-white px-3 py-1.5 rounded-lg hover:bg-indigo-700">Anlegen</button>
+          <button @click="showNewCaseInput = false; newCaseName = ''" class="text-xs text-gray-400">✕</button>
+        </div>
       </div>
       <router-link to="/toolchain"
                    class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white
@@ -216,11 +233,36 @@
 import { ref, computed, onMounted } from 'vue'
 import { useToolchainStore } from '../stores/toolchainStore.js'
 import { useToolsStore } from '../stores/toolsStore.js'
+import { useCaseStore } from '../stores/caseStore.js'
 
 const toolchain = useToolchainStore()
 const toolsStore = useToolsStore()
+const caseStore = useCaseStore()
 
-onMounted(() => toolsStore.loadTools())
+onMounted(async () => {
+    await toolsStore.loadTools()
+    if (!caseStore.cases.length) await caseStore.loadCases()
+    if (caseStore.activeCaseId) {
+        toolchain.loadForCase(caseStore.activeCaseId)
+    }
+})
+
+function onCaseChange() {
+    toolchain.loadForCase(caseStore.activeCaseId)
+}
+
+const showNewCaseInput = ref(false)
+const newCaseName = ref('')
+
+async function createNewCase() {
+    const name = newCaseName.value.trim()
+    if (!name) return
+    await caseStore.createCase(name)
+    newCaseName.value = ''
+    showNewCaseInput.value = false
+    toolchain.loadForCase(caseStore.activeCaseId)
+}
+
 const tools = computed(() => toolsStore.tools)
 
 // ── Filter & Sortierung ───────────────────────────────────────

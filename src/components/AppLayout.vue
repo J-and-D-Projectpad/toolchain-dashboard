@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-gradient-to-br from-purple-700 via-blue-600 to-blue-400 p-6">
+  <div class="h-screen bg-gradient-to-br from-purple-700 via-blue-600 to-blue-400">
 
     <!-- Lade-Anzeige während OIDC-Init -->
     <div v-if="!auth.initialized"
@@ -26,7 +26,7 @@
     </div>
 
     <!-- Schwebender Container -->
-    <div class="max-w-5xl mx-auto bg-white rounded-2xl shadow-2xl overflow-hidden">
+    <div class="max-w-5xl mx-auto bg-white rounded-2xl shadow-2xl h-full flex flex-col" style="max-height:100vh">
 
       <!-- Header -->
       <div class="bg-gray-900 text-white px-6 py-4 flex items-center justify-between">
@@ -44,7 +44,7 @@
         <div class="flex items-center gap-6">
           <div class="flex items-center gap-4 text-sm text-gray-300">
 
-            <router-link to="/" class="hover:text-white transition-colors">
+            <router-link to="/toolchain" class="hover:text-white transition-colors">
               🛠 {{ toolchain.placedTools.length }} Tools
             </router-link>
 
@@ -53,17 +53,12 @@
               📁 1 Case
             </a>
 
-            <router-link to="/docpouch" class="hover:text-white transition-colors">
-              📄 {{ totalDocs }} Dokumente
-            </router-link>
-
-            <router-link to="/structures" class="hover:text-white transition-colors">
-              📐 {{ totalStructures }} Strukturen
-            </router-link>
-
             <router-link v-if="auth.isAdmin" to="/admin/tools" class="hover:text-white transition-colors">
-              ⚙️ Tool-Verwaltung
+              ⚙️ Verwaltung
             </router-link>
+            <a :href="docpouchUrl" target="_blank" class="hover:text-white transition-colors">
+              🗄️ DocPouch
+            </a>
 
           </div>
           <span v-if="auth.loggedIn" class="text-xs text-gray-400">👤 {{ auth.username }}</span>
@@ -76,7 +71,9 @@
       </div>
 
       <!-- Seiteninhalt -->
-      <slot />
+      <div class="flex-1 overflow-y-auto">
+        <slot />
+      </div>
 
     </div>
 
@@ -84,37 +81,28 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { watch } from 'vue'
 import { useAuthStore } from '../stores/auth.js'
 import { useToolchainStore } from '../stores/toolchainStore.js'
 import { useToolsStore } from '../stores/toolsStore.js'
-import { listDocuments, listStructures } from '../services/docpouchService.js'
 import { setupDocPouch } from '../services/setupDocPouch.js'
+import { useCaseStore } from '../stores/caseStore.js'
+
+import { DOCPOUCH_URL } from '../utils/docpouch.js'
 
 const toolchain  = useToolchainStore()
 const auth       = useAuthStore()
 const toolsStore = useToolsStore()
+const caseStore  = useCaseStore()
 
-const totalDocs       = ref('…')
-const totalStructures = ref('…')
-
-const loadCounts = async () => {
-  try {
-    const docs = await listDocuments()
-    totalDocs.value = docs.filter(d => d.subType === 1).length
-  } catch { totalDocs.value = '?' }
-  try {
-    const structs = await listStructures()
-    totalStructures.value = structs.length
-  } catch { totalStructures.value = '?' }
-}
+const docpouchUrl = DOCPOUCH_URL
 
 // Laden sobald eingeloggt
 watch(() => auth.loggedIn, async (loggedIn) => {
   if (loggedIn) {
     await setupDocPouch()         // Types anlegen + Tools seeden
     await toolsStore.loadTools()  // Tools dynamisch aus DocPouch laden
-    loadCounts()
+    await caseStore.loadCases()   // Cases laden (inkl. ggf. frisch geseedetem PawCam)
   }
 }, { immediate: true })
 </script>

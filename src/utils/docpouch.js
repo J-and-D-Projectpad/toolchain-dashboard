@@ -17,7 +17,8 @@ const client = new DocPouchClient(DOCPOUCH_URL)
 // =============================================================================
 export const OIDC_CONFIG = {
     issuer:      `${DOCPOUCH_URL}/oidc`,
-    clientId:    'tTwflFjYsI8E4-vN6bG3wH29bKa9YpzVkJJFv2ExzVy',   // ← nach register.mjs ersetzen
+    clientId:    'tKzxHjHwGVZQby_LYItBGEdse77YVv8Od01W8UNHBp_',
+
     redirectUri: window.location.origin + '/Dashboard/',
     scope:       'openid profile email offline_access',
 }
@@ -28,7 +29,7 @@ export const OIDC_CONFIG = {
 
 /** Gibt true zurück wenn ein gültiges Token vorhanden ist */
 export function isLoggedIn() {
-    return !!client.getToken()
+    return !!client.authToken
 }
 
 /** Bestehende OIDC-Session wiederherstellen (z.B. nach Seitenreload) */
@@ -62,7 +63,7 @@ export async function logout() {
 
 /** Liefert den aktuellen Bearer-Token */
 export function getToken() {
-    return client.getToken()
+    return client.authToken
 }
 
 // Legacy JWT-Login (nicht mehr verwendet, bleibt für Kompatibilität)
@@ -95,7 +96,8 @@ export async function saveDocument(title, type, subType, content) {
         subType: Number(subType),
         content,
         shareWithGroup: false,
-        shareWithDepartment: false
+        shareWithDepartment: false,
+        public: true
     })
 }
 
@@ -110,13 +112,28 @@ export async function updateStructure(id, title, fields)      { return client.up
 export async function deleteStructure(id)                     { return client.removeStructure(id) }
 
 // =============================================================================
-// DOCUMENT TYPES
-// client-Methoden: createType, getTypes, updateType, removeType
+// DOCUMENT TYPES (v1.2.1: kein eigener Client-Methoden – direkt via request)
 // =============================================================================
-export async function getTypes()           { return client.getTypes() }
-export async function createType(data)     { return client.createType(data) }
-export async function updateType(data)     { return client.updateType(data) }
-export async function removeType(id)       { return client.removeType(id) }
+export async function getTypes() {
+    const base = client.baseUrl || ''
+    const resp = await fetch(`${base}/types/list`, {
+        headers: client.authToken ? { 'Authorization': `Bearer ${client.authToken}` } : {}
+    })
+    if (!resp.ok) throw new Error(`getTypes HTTP ${resp.status}`)
+    return resp.json()
+}
+export async function createType(data) {
+    const base = client.baseUrl || ''
+    const resp = await fetch(`${base}/types/write`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(client.authToken ? { 'Authorization': `Bearer ${client.authToken}` } : {}) },
+        body: JSON.stringify(data)
+    })
+    if (!resp.ok) throw new Error(`createType HTTP ${resp.status}`)
+    return resp.json()
+}
+export async function updateType(data)     { return createType(data) }
+export async function removeType(id)       { /* nicht mehr unterstützt */ }
 
 // =============================================================================
 // JSON EXPORT / IMPORT (lokal)
