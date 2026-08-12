@@ -17,7 +17,7 @@ const client = new DocPouchClient(DOCPOUCH_URL)
 // =============================================================================
 export const OIDC_CONFIG = {
     issuer:      `${DOCPOUCH_URL}/oidc`,
-    clientId:    'tKzxHjHwGVZQby_LYItBGEdse77YVv8Od01W8UNHBp_',
+    clientId:    'rVHNHcdx1WwYy5BGNLh1hY1Ylls0YgfYAfcDxuFWGqT',
 
     redirectUri: window.location.origin + '/Dashboard/',
     scope:       'openid profile email offline_access',
