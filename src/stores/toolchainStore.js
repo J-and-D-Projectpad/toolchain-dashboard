@@ -13,7 +13,6 @@ export const useToolchainStore = defineStore('toolchain', () => {
     const nextConnId    = ref(1)
     const chainDoc      = ref(null)   // Letztes ausgeführtes Gesamtdokument
     let _currentCaseId  = null
-    let _saveTimer      = null
 
     function storageKey() {
         return 'toolchain-workspace-' + (_currentCaseId || 'default')

@@ -343,14 +343,12 @@ import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '../stores/auth.js'
 import { useToolsStore } from '../stores/toolsStore.js'
 import { fetchManifest } from '../services/manifestService.js'
-import { listStructures, createStructure, updateStructure, loadDocuments, saveDocument, updateDocument, removeDocument } from '../services/docpouchService.js'
+import { listStructures, createStructure, updateStructure, saveDocument, updateDocument, removeDocument } from '../services/docpouchService.js'
 import StructureManager from '../components/StructureManager.vue'
 import {
   findMatchesForRoles, findTopMatchesForRoles, normalizeManifestRoles,
-  countUnassignedRoles, manifestFieldTypeToStructureType,
-  manifestRoleToFields, referencesOfRole, buildReferenceGraph,
-  topologicalOrder, nextFreeType, buildRoleScoring,
-  readRoleKey, readFieldKey, readFieldDisplay
+  countUnassignedRoles, manifestRoleToFields, referencesOfRole, buildReferenceGraph,
+  topologicalOrder, nextFreeType, readRoleKey
 } from '../utils/structureMatching.js'
 
 const auth = useAuthStore()
@@ -431,10 +429,6 @@ async function loadDataStructures() {
   } catch (e) {
     console.error('Strukturen laden fehlgeschlagen:', e)
   }
-}
-
-async function loadDataStructuresAndTools() {
-  await Promise.all([toolsStore.loadTools(), loadDataStructures()])
 }
 
 function openAddTool() {

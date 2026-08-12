@@ -5,7 +5,7 @@
 // =============================================================================
 
 import DocPouchClient from 'docpouch-client'
-import { resolveDocPouchUrl, getCachedUrl } from './docpouchUrl.js'
+import { resolveDocPouchUrl } from './docpouchUrl.js'
 
 // URL einmalig beim Start ermitteln (lokal oder remote)
 export const DOCPOUCH_URL = await resolveDocPouchUrl()
@@ -133,7 +133,7 @@ export async function createType(data) {
     return resp.json()
 }
 export async function updateType(data)     { return createType(data) }
-export async function removeType(id)       { /* nicht mehr unterstützt */ }
+export async function removeType() { /* nicht mehr unterstützt */ }
 
 // =============================================================================
 // JSON EXPORT / IMPORT (lokal)

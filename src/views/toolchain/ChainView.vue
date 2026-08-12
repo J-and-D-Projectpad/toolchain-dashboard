@@ -29,13 +29,13 @@
 </template>
 
 <script setup>
-defineProps({
+const props = defineProps({
   chainDoc: { type: Object, default: null }
 })
 function getToolName(t) { return t?.name || t?.toolName || 'Tool' }
 function findToolName(id) {
-  if (!chainDoc?.placedTools) return '?'
-  const t = chainDoc.placedTools.find(p => p.instanceId === id)
+  if (!props.chainDoc?.placedTools) return '?'
+  const t = props.chainDoc.placedTools.find(p => p.instanceId === id)
   return getToolName(t)
 }
 </script>

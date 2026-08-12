@@ -113,7 +113,7 @@ export const useAuthStore = defineStore('auth', () => {
         cleanUrl()
 
         if (!code || returnState !== savedState) {
-            ;['docpouch_oidc_state','docpouch_oidc_code_verifier',
+            ['docpouch_oidc_state','docpouch_oidc_code_verifier',
               'docpouch_oidc_issuer','docpouch_oidc_client_id',
               'docpouch_oidc_redirect_uri'].forEach(k => sessionStorage.removeItem(k))
             errorMessage.value = 'OIDC-Callback ungültig.'
