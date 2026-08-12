@@ -10,12 +10,17 @@ import DocPouchClient from 'docpouch-client'
 import { readFileSync } from 'fs'
 
 // --- Konfiguration -----------------------------------------------------------
-const SERVER   = 'https://docpouch.pantek.app'
+const SERVER   = process.env.DOCPOUCH_SERVER ?? 'https://docpouch.pantek.app'
 const PORT     = 443
-const USERNAME = 'admin'       // ← anpassen
-const PASSWORD = 'adminSecret'    // ← anpassen
+const USERNAME = process.env.DOCPOUCH_USER ?? 'admin'
+const PASSWORD = process.env.DOCPOUCH_PASSWORD // Zugangsdaten über ENV bereitstellen
 const JSON_FILE = './management-tools.json'
 // -----------------------------------------------------------------------------
+
+if (!PASSWORD) {
+    console.error('❌ DOCPOUCH_PASSWORD nicht gesetzt (Umgebungsvariable)')
+    process.exit(1)
+}
 
 const client = new DocPouchClient(SERVER, PORT)
 
