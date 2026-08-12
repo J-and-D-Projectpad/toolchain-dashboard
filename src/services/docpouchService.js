@@ -3,6 +3,7 @@ export {
     loadDocuments,
     saveDocument,
     updateDocument,
+    removeDocument,
     deleteDocument,
     listStructures,
     createStructure,
