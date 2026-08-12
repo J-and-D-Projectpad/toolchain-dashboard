@@ -23,7 +23,7 @@ async function register() {
             'Authorization': `Bearer ${REGISTRATION_TOKEN}`
         },
         body: JSON.stringify({
-            client_name:                'ToolChain-Dashboard',
+            client_name:                'toolchain-dashboard',
             redirect_uris:              [REDIRECT_URI, REDIRECT_URI_PROD],
             post_logout_redirect_uris:  [REDIRECT_URI, REDIRECT_URI_PROD],
             grant_types:                ['authorization_code'],

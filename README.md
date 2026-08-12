@@ -1,4 +1,4 @@
-# ToolChain Dashboard
+# toolchain-dashboard
 
 Vue.js dashboard for managing and linking digital management tools in a business school context. Communicates with [DocPouch](https://docpouch.ch) as its central backend for documents, structures, and OIDC-based authentication.
 

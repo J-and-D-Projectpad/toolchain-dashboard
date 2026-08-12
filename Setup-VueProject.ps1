@@ -1,5 +1,5 @@
 # =============================================================================
-# ToolChain Dashboard Setup Script
+# toolchain-dashboard Setup Script
 # Automatische Erstellung der kompletten Projektstruktur (Frontend + Backend)
 # =============================================================================
 
@@ -9,7 +9,7 @@ param(
 )
 
 Write-Host ""
-Write-Host "🌐 ToolChain Dashboard - Projekt Setup" -ForegroundColor Cyan
+Write-Host "🌐 toolchain-dashboard - Projekt Setup" -ForegroundColor Cyan
 Write-Host "=============================================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -127,7 +127,7 @@ $frontendPackageJson = @'
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "ToolChain Dashboard Frontend - Vue.js Application",
+  "description": "toolchain-dashboard Frontend - Vue.js Application",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -173,7 +173,7 @@ $backendPackageJson = @'
 {
   "name": "toolchain-dashboard-backend",
   "version": "1.0.0",
-  "description": "ToolChain Dashboard Backend - Python FastAPI",
+  "description": "toolchain-dashboard Backend - Python FastAPI",
   "main": "src/main.py",
   "scripts": {
     "start": "python src/main.py",
@@ -294,8 +294,8 @@ from api.toolchains import router as toolchains_router
 from api.documents import router as documents_router
 
 app = FastAPI(
-    title="ToolChain Dashboard API",
-    description="Backend API für das ToolChain Dashboard",
+    title="toolchain-dashboard API",
+    description="Backend API für das toolchain-dashboard",
     version="1.0.0"
 )
 
@@ -319,7 +319,7 @@ if os.path.exists("../dist"):
 
 @app.get("/api/health")
 async def health_check():
-    return {"status": "healthy", "message": "ToolChain Dashboard API is running"}
+    return {"status": "healthy", "message": "toolchain-dashboard API is running"}
 
 if __name__ == "__main__":
     uvicorn.run(
@@ -871,7 +871,7 @@ Write-Host "  [OK] .gitignore erstellt" -ForegroundColor Green
 
 # README.md
 $readme = @'
-# 🌐 ToolChain Dashboard
+# 🌐 toolchain-dashboard
 
 Ein zentrales Dashboard zur Verwaltung und Verknüpfung von digitalen Management-Tools für Business Schools.
 
@@ -901,7 +901,7 @@ python src/main.py
 ## 📁 Projektstruktur
 
 ```
-📦 ToolChain-Dashboard/
+📦 toolchain-dashboard/
 ├── 📁 frontend/          # Vue.js Frontend
 ├── 📁 backend/           # Python FastAPI Backend
 ├── 📁 data/              # JSON Dateien & Uploads
@@ -917,7 +917,7 @@ python src/main.py
 ## 📖 Entwicklung
 
 1. Repository klonen
-2. Setup-Skript ausführen: `.\Setup-ToolChain-Dashboard.ps1`
+2. Setup-Skript ausführen: `.\Setup-toolchain-dashboard.ps1`
 3. Frontend und Backend separat starten (siehe Quick Start)
 
 ## 📄 Lizenz
@@ -1057,7 +1057,7 @@ $indexHtml = @'
     <meta charset="UTF-8">
     <link rel="icon" href="/favicon.ico">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🌐 ToolChain Dashboard</title>
+    <title>🌐 toolchain-dashboard</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -1287,7 +1287,7 @@ $appLayoutVue = @'
         <div class="flex justify-between h-16 items-center">
           <div class="flex items-center">
             <h1 class="text-xl font-semibold text-gray-900">
-              🌐 ToolChain Dashboard
+              🌐 toolchain-dashboard
             </h1>
           </div>
           <nav class="flex space-x-6">
@@ -1369,7 +1369,7 @@ $dashboardViewVue = @'
   <div class="space-y-8">
     <!-- Hero Section -->
     <div class="text-center">
-      <h2 class="text-4xl font-bold text-gray-900 mb-4">🌐 ToolChain Dashboard</h2>
+      <h2 class="text-4xl font-bold text-gray-900 mb-4">🌐 toolchain-dashboard</h2>
       <p class="text-xl text-gray-600 max-w-3xl mx-auto">
         Verwalten Sie Ihre Management-Tools, erstellen Sie individuelle Workflows und dokumentieren Sie Ihren Lernfortschritt
       </p>

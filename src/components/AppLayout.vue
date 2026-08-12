@@ -15,7 +15,7 @@
          class="fixed inset-0 bg-gray-900 bg-opacity-60 flex items-center justify-center z-50">
       <div class="bg-white rounded-xl shadow-lg p-8 w-full max-w-sm text-center">
         <div class="text-4xl mb-4">🔐</div>
-        <h2 class="text-xl font-semibold text-gray-900 mb-2">ToolChain-Dashboard</h2>
+        <h2 class="text-xl font-semibold text-gray-900 mb-2">toolchain-dashboard</h2>
         <p class="text-gray-500 text-sm mb-6">Bitte melde dich mit deinem DocPouch-Account an.</p>
         <p v-if="auth.errorMessage" class="text-red-600 text-sm mb-4">{{ auth.errorMessage }}</p>
         <button @click="auth.startLogin()" :disabled="auth.loading"
@@ -35,7 +35,7 @@
         <router-link to="/" class="flex items-center gap-3 hover:opacity-80 transition-opacity">
           <div class="w-9 h-9 bg-blue-500 rounded-lg flex items-center justify-center text-lg">🔗</div>
           <div>
-            <h1 class="text-xl font-bold leading-tight">ToolChain-Dashboard</h1>
+            <h1 class="text-xl font-bold leading-tight">toolchain-dashboard</h1>
             <p class="text-gray-400 text-xs">{{ toolchain.companyName }}</p>
           </div>
         </router-link>

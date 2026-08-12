@@ -1,5 +1,5 @@
 {
-  "tool": "ToolChain-Dashboard",
+  "tool": "toolchain-dashboard",
   "version": "1.1.0",
   "description": "Tool-Manager & Dashboard für die Toolchain: verwaltet Management-Tools, deren Strukturen, Datenimport-Vorlagen und verknüpfte Workflows (ToolChain Builder).",
   "roles": [
