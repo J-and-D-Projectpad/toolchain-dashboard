@@ -46,6 +46,7 @@
         <div class="flex items-center gap-2">
           <router-link v-if="route.path !== '/library'" to="/library" class="dash-btn" style="background:#4a5568; text-decoration:none;" title="Library">📚 Library</router-link>
           <router-link v-if="route.path !== '/' && route.path !== '/toolchain'" to="/" class="dash-btn" style="background:#4a5568; text-decoration:none;" title="Workspace">🧩 Workspace</router-link>
+          <router-link v-if="route.path !== '/dataflow'" to="/dataflow" class="dash-btn" style="background:#2b6cb0; text-decoration:none;" title="Data Flow">🔀 Data Flow</router-link>
           <a :href="TOOL_MANAGER_URL" target="_blank" rel="noopener noreferrer" class="dash-btn" style="background:#6f42c1; text-decoration:none;" title="ToolManager">🛠️ ToolManager</a>
         </div>
         <div class="flex items-center gap-3">
@@ -99,6 +100,8 @@ async function saveChain() {
   const content = {
     placedTools: JSON.parse(JSON.stringify(toolchain.placedTools.value)),
     connections: JSON.parse(JSON.stringify(toolchain.connections.value)),
+    dataFlow: JSON.parse(JSON.stringify(toolchain.dataFlow.value)),
+    documentsUsed: JSON.parse(JSON.stringify(toolchain.documentsUsed.value)),
     createdAt: new Date().toISOString(),
   }
   toolchain.setChainDoc(content)

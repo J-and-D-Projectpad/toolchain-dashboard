@@ -287,6 +287,8 @@ async function saveChain() {
     const content = {
       placedTools: JSON.parse(JSON.stringify(placedTools.value)),
       connections: JSON.parse(JSON.stringify(connections.value)),
+      dataFlow: JSON.parse(JSON.stringify(store.dataFlow)),
+      documentsUsed: JSON.parse(JSON.stringify(store.documentsUsed)),
       createdAt: new Date().toISOString()
     }
     store.setChainDoc(content)
