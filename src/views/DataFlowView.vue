@@ -115,20 +115,11 @@
 <script setup>
 import { reactive, ref, onMounted } from 'vue'
 import { useToolchainStore } from '../stores/toolchainStore.js'
+import { useToolsStore } from '../stores/toolsStore.js'
 import { listStructures } from '../services/docpouchService.js'
 
-// Kleine Zuordnung Struktur-Name → Tool-Name (nur zur Präsentation der Strukturen,
-// NICHT für den Datenfluss selbst — der bleibt komplett dynamisch).
-const STRUCTURE_KEYWORDS = {
-  PESTEL: ['PESTLE', 'PESTEL'],
-  Vision: ['VMCV'],
-  TAMSAMSOM: ['TAM-SAM-SOM'],
-  SysConsens: ['Systemic Consensing'],
-  Scoring: ['Utility Value'],
-  Ranker: ['Ranker'],
-}
-
 const toolchain = useToolchainStore()
+const toolsStore = useToolsStore()
 const structures = ref([])
 const structuresError = ref('')
 
@@ -149,15 +140,25 @@ const toolName = (instanceId) => {
   return t ? t.name : ('#' + instanceId)
 }
 
-// Strukturen eines Tools (Name-basierte Zuordnung)
+// Strukturen eines Tools über dessen Tool-Manager-assignments (Rolle -> type/subType).
+// Keine Namens-Zuordnung im Code - alles kommt aus den registrierten Daten.
+function toolForName(name) {
+  return toolchain.placedTools.find(x => x.name === name)
+      || toolsStore.tools.find(x => x.name === name)
+}
+
 function toolStructures(name) {
-  if (!name) return []
-  const keys = STRUCTURE_KEYWORDS[name] || [name]
-  const lower = name.toLowerCase()
-  return structures.value.filter(s => {
-    const n = (s.name || '').toLowerCase()
-    return keys.some(k => n.includes(k.toLowerCase())) || n.includes(lower)
+  const t = toolForName(name)
+  if (!t || !t.assignments) return []
+  const entries = Object.values(t.assignments || {})
+  const matched = []
+  entries.forEach(a => {
+    if (a && typeof a.type === 'number') {
+      const s = structures.value.find(st => st.type === a.type && st.subType === a.subType)
+      if (s && !matched.some(m => m._id === s._id)) matched.push(s)
+    }
   })
+  return matched
 }
 
 // Für ein Tool: vereinigte Feldnamen seiner Strukturen (fürs Zielfeld-Dropdown)
