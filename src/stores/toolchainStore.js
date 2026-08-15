@@ -9,6 +9,8 @@ export const useToolchainStore = defineStore('toolchain', () => {
     // ── State ────────────────────────────────────────────────
     const placedTools   = ref([])
     const connections   = ref([])
+    const dataFlow      = ref([])    // Datenfluss-Mappings je Verbindung
+    const documentsUsed = ref({})    // Nachvollziehbarkeit: [instanceId] -> {docId, importedFrom:[...]}
     const runs          = ref([])         // Run-Reports (chainRunner)
     const nextId        = ref(1)
     const nextConnId    = ref(1)
@@ -34,12 +36,16 @@ export const useToolchainStore = defineStore('toolchain', () => {
                     const { startTool, endTool, ...rest } = c
                     return rest
                 })
+                dataFlow.value     = saved.dataFlow     || []
+                documentsUsed.value= saved.documentsUsed || {}
                 runs.value         = saved.runs        || []
                 nextId.value       = saved.nextId       || 1
                 nextConnId.value   = saved.nextConnId   || 1
             } else {
                 placedTools.value  = []
                 connections.value  = []
+                dataFlow.value     = []
+                documentsUsed.value= {}
                 nextId.value       = 1
                 nextConnId.value   = 1
             }
@@ -56,6 +62,8 @@ export const useToolchainStore = defineStore('toolchain', () => {
                 placedTools:  placedTools.value,
                 connections:  connections.value,
                 runs:         runs.value,
+                dataFlow:     dataFlow.value,
+                documentsUsed: documentsUsed.value,
                 nextId:       nextId.value,
                 nextConnId:   nextConnId.value,
                 savedAt:      new Date().toISOString()
@@ -66,7 +74,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
     }
 
     // Auto-save: bei jeder Änderung sofort speichern
-    watch([placedTools, connections], save, { deep: true })
+    watch([placedTools, connections, dataFlow, documentsUsed], save, { deep: true })
 
     // ── Actions ──────────────────────────────────────────────
     const addTool = (tool) => {
@@ -90,8 +98,30 @@ export const useToolchainStore = defineStore('toolchain', () => {
     const clearAll = () => {
         placedTools.value = []
         connections.value = []
+        dataFlow.value    = []
+        documentsUsed.value = {}
         nextId.value      = 1
         nextConnId.value  = 1
+    }
+
+    // ── Data Flow ────────────────────────────────────────────
+    // mapping: { id, sourceInstanceId, targetInstanceId,
+    //            mappings: [ { sourceStructure, targetField, fieldMappings:[{source,target}], forwarded } ] }
+    const addDataFlowMapping = (mapping) => {
+        dataFlow.value.push({ id: 'df-' + (dataFlow.value.length + 1) + '-' + Date.now(), ...mapping })
+    }
+    const removeDataFlowMapping = (id) => {
+        dataFlow.value = dataFlow.value.filter(m => m.id !== id)
+    }
+    const setDataFlow = (mappings) => { dataFlow.value = mappings }
+
+    // ── Nachvollziehbarkeit ──────────────────────────────────
+    // info: { toolName, docId, importedFrom: [{sourceInstanceId, sourceDocId, sourceToolName, at}] }
+    const recordDocumentsUsed = (instanceId, info) => {
+        documentsUsed.value = {
+            ...documentsUsed.value,
+            [instanceId]: { ...(documentsUsed.value[instanceId] || {}), ...info }
+        }
     }
 
     const addConnection = (from, to) => {
@@ -151,9 +181,14 @@ export const useToolchainStore = defineStore('toolchain', () => {
     }
 
     return {
+<<<<<<< HEAD
         placedTools, connections, runs, setRuns, nextId, nextConnId, chainDoc,
+=======
+        placedTools, connections, dataFlow, documentsUsed, nextId, nextConnId, chainDoc,
+>>>>>>> 63d9c9c6 (feat(phase1): dataFlow + documentsUsed model in toolchain doc, Data Flow button + view)
         addTool, removeTool, clearAll,
         addConnection, removeConnection,
+        addDataFlowMapping, removeDataFlowMapping, setDataFlow, recordDocumentsUsed,
         setChainDoc, loadChainDoc,
         getSuggestions,
         save, loadForCase

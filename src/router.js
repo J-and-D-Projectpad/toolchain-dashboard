@@ -5,6 +5,7 @@ const routes = [
     { path: '/',             name: 'home',         component: ToolchainView },
     { path: '/toolchain',    name: 'toolchain',    component: ToolchainView },
     { path: '/library',      name: 'library',      component: () => import('./views/HomeView.vue') },
+    { path: '/dataflow',     name: 'dataflow',     component: () => import('./views/DataFlowView.vue') },
     { path: '/distancecore', name: 'distancecore', component: () => import('./views/tools/DistanceCoreView.vue') },
     { path: '/pestel',       name: 'pestel',       component: () => import('./views/tools/PestelView.vue') },
     { path: '/scoring',      name: 'scoring',      component: () => import('./views/tools/ScoringView.vue') },

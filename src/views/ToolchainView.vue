@@ -347,6 +347,8 @@ async function saveChain() {
       placedTools: JSON.parse(JSON.stringify(placedTools.value)),
       connections: enriched,
       runs: JSON.parse(JSON.stringify(store.runs)),
+      dataFlow: JSON.parse(JSON.stringify(store.dataFlow)),
+      documentsUsed: JSON.parse(JSON.stringify(store.documentsUsed)),
       createdAt: new Date().toISOString()
     }
     store.setChainDoc(content)
