@@ -138,7 +138,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { useToolchainStore } from '../stores/toolchainStore.js'
-import { useToolsStore, isToolManager } from '../stores/toolsStore.js'
+import { useToolsStore } from '../stores/toolsStore.js'
 import { useCaseStore } from '../stores/caseStore.js'
 import { openToolUrl } from '../utils/toolUrl.js'
 
@@ -170,7 +170,7 @@ const connectionCount = computed(() => connections.value.length)
 // ── Tools laden ──
 async function loadTools() {
   await toolsStore.loadTools()
-  toolLibrary.value = toolsStore.tools.length ? toolsStore.tools.filter(t => !isToolManager(t)) : []
+  toolLibrary.value = toolsStore.registeredTools.length ? [...toolsStore.registeredTools] : []
 }
 
 onMounted(async () => {

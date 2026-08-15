@@ -33,7 +33,7 @@
         </router-link>
         <p class="text-[14px] text-white/75 mt-1">Manage your strategic analysis toolchain</p>
         <p class="text-[12px] text-white/55 mt-1.5 flex items-center justify-center gap-2 flex-wrap">
-          <span>🛠️ {{ toolchain.placedTools.length }} Tools</span><span>|</span>
+          <span>🛠️ {{ toolsStore.registeredTools.length }} Tools registered</span><span>|</span>
           <a href="https://tapassio.pantek.ch/PawCam/index.html" target="_blank" class="hover:text-white transition-colors">📁 1 Case</a><span>|</span>
           <router-link v-if="auth.isAdmin" to="/admin/tools" class="hover:text-white transition-colors">⚙️ Administration</router-link>
           <template v-if="auth.isAdmin"><span>|</span></template>
