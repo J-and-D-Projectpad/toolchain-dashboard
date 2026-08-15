@@ -44,17 +44,17 @@
       <!-- Menü-Leiste: Aktionen rechts (SWOT-Stil) -->
       <div class="flex items-center justify-between px-6 py-3" style="background:#f8f9fa; border-bottom:1px solid #e9ecef;">
         <div class="flex items-center gap-2">
-          <router-link v-if="route.path !== '/library'" to="/library" class="dash-btn" style="background:#4a5568; text-decoration:none;">📚 Library</router-link>
-          <router-link v-if="route.path !== '/' && route.path !== '/toolchain'" to="/" class="dash-btn" style="background:#4a5568; text-decoration:none;">🧩 Workspace</router-link>
+          <router-link v-if="route.path !== '/library'" to="/library" class="dash-btn" style="background:#4a5568; text-decoration:none;" title="Library">📚 Library</router-link>
+          <router-link v-if="route.path !== '/' && route.path !== '/toolchain'" to="/" class="dash-btn" style="background:#4a5568; text-decoration:none;" title="Workspace">🧩 Workspace</router-link>
           <a :href="TOOL_MANAGER_URL" target="_blank" rel="noopener noreferrer" class="dash-btn" style="background:#6f42c1; text-decoration:none;" title="ToolManager">🛠️ ToolManager</a>
         </div>
         <div class="flex items-center gap-3">
-          <button @click="saveChain" class="dash-btn" style="background:#28a745;">💾 Save</button>
-          <button @click="loadChain" class="dash-btn" style="background:#17a2b8;">📂 Load</button>
-          <button @click="clearChain" class="dash-btn" style="background:#fd7e14;">🗑️ Clear</button>
+          <button @click="saveChain" class="dash-btn" style="background:#28a745;" title="Save the current toolchain">💾 Save</button>
+          <button @click="loadChain" class="dash-btn" style="background:#17a2b8;" title="Load the toolchain for the active case">📂 Load</button>
+          <button @click="clearChain" class="dash-btn" style="background:#fd7e14;" title="Clear the workspace">🗑️ Clear</button>
           <span v-if="auth.loggedIn" class="user-pill">
             👤 {{ auth.username }}
-            <button @click="auth.logout()" class="logout-btn">Logout</button>
+            <button @click="auth.logout()" class="logout-btn" title="Logout">Logout</button>
           </span>
         </div>
       </div>
