@@ -3,8 +3,8 @@
     <div>
       <h2 class="text-2xl font-bold text-gray-900">🔀 Data Flow</h2>
       <p class="text-sm text-gray-500 mt-1">
-        Define which structures and fields of an upstream tool flow into the next tool.
-        Inherited (forwarded) data keeps flowing further down the chain.
+        Ticke die Felder eines Quell-Tools, die als Input in das nächste Tool fliessen.
+        Weitervererbte (forwarded) Daten reichen bis ans Ende der Kette.
       </p>
     </div>
 
@@ -40,7 +40,7 @@
                class="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm">
             <span class="font-medium text-gray-700">{{ m.sourceStructure }}</span>
             <span class="text-gray-400">→</span>
-            <span class="text-gray-700">{{ m.targetField }}</span>
+            <span class="text-gray-700">{{ targetLabel(m) }}</span>
             <span v-if="m.forwarded" class="ml-auto text-xs px-2 py-0.5 bg-indigo-100 text-indigo-700 rounded-full">↗ forwarded</span>
             <button @click="removeMapping(m.id)" class="ml-auto text-red-500 hover:text-red-700 text-xs" title="Remove mapping">✕</button>
           </div>
@@ -48,23 +48,40 @@
         <p v-else class="text-xs text-gray-400 mb-3">No data flow defined for this connection yet.</p>
 
         <!-- add mapping form -->
-        <div class="flex flex-wrap items-center gap-2 text-sm">
-          <select v-model="form[conn.id].sourceStructure"
-                  class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm flex-1 min-w-[200px] bg-white">
-            <option value="" disabled>source structure…</option>
-            <option v-for="s in structures" :key="s._id" :value="s.name">
-              {{ s.name }} ({{ s.type }}/{{ s.subType }})
-            </option>
-          </select>
-          <span class="text-gray-400">→</span>
-          <input v-model="form[conn.id].targetField" placeholder="target field (e.g. company)"
-                 class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm flex-1 min-w-[150px]" />
-          <label class="flex items-center gap-1 text-xs text-gray-600">
-            <input type="checkbox" v-model="form[conn.id].forwarded" /> forwarded
-          </label>
-          <button @click="addMapping(conn)" class="px-3 py-1.5 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700">
-            + Add mapping
-          </button>
+        <div class="border-t border-gray-100 pt-3">
+          <div class="flex flex-wrap items-center gap-2 text-sm mb-2">
+            <select v-model="form[conn.id].sourceStructure"
+                    class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white"
+                    @change="onSourceStructureChange(conn.id)">
+              <option value="" disabled>source structure…</option>
+              <option v-for="s in toolStructures(toolName(conn.startId))" :key="s._id" :value="s.name">
+                {{ s.name }} ({{ s.type }}/{{ s.subType }})
+              </option>
+            </select>
+            <span class="text-gray-400">→</span>
+            <select v-model="form[conn.id].targetField"
+                    class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white">
+              <option value="" disabled>target field…</option>
+              <option v-for="f in targetFields(conn.endId)" :key="f" :value="f">{{ f }}</option>
+            </select>
+            <label class="flex items-center gap-1 text-xs text-gray-600">
+              <input type="checkbox" v-model="form[conn.id].forwarded" /> forwarded
+            </label>
+            <button @click="addMapping(conn)" :disabled="!canAdd(conn)"
+                    class="px-3 py-1.5 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700 disabled:opacity-50">
+              + Add mapping
+            </button>
+          </div>
+
+          <!-- field checkboxes of the selected source structure -->
+          <div v-if="selectedFields(conn.id).length" class="text-xs text-gray-600">
+            <span class="font-medium">Felder des Quell-Dokuments:</span>
+            <label v-for="f in selectedFields(conn.id)" :key="f" class="inline-flex items-center gap-1.5 mr-3 mt-1">
+              <input type="checkbox" :value="f" v-model="form[conn.id].selectedFields" />
+              {{ f }}
+            </label>
+          </div>
+          <p v-else class="text-xs text-gray-400">Bitte zuerst eine Quell-Struktur wählen.</p>
         </div>
       </div>
     </div>
@@ -96,9 +113,20 @@
 </template>
 
 <script setup>
-import { reactive, onMounted, ref } from 'vue'
+import { reactive, ref, onMounted } from 'vue'
 import { useToolchainStore } from '../stores/toolchainStore.js'
 import { listStructures } from '../services/docpouchService.js'
+
+// Kleine Zuordnung Struktur-Name → Tool-Name (nur zur Präsentation der Strukturen,
+// NICHT für den Datenfluss selbst — der bleibt komplett dynamisch).
+const STRUCTURE_KEYWORDS = {
+  PESTEL: ['PESTLE', 'PESTEL'],
+  Vision: ['VMCV'],
+  TAMSAMSOM: ['TAM-SAM-SOM'],
+  SysConsens: ['Systemic Consensing'],
+  Scoring: ['Utility Value'],
+  Ranker: ['Ranker'],
+}
 
 const toolchain = useToolchainStore()
 const structures = ref([])
@@ -121,28 +149,73 @@ const toolName = (instanceId) => {
   return t ? t.name : ('#' + instanceId)
 }
 
+// Strukturen eines Tools (Name-basierte Zuordnung)
+function toolStructures(name) {
+  if (!name) return []
+  const keys = STRUCTURE_KEYWORDS[name] || [name]
+  const lower = name.toLowerCase()
+  return structures.value.filter(s => {
+    const n = (s.name || '').toLowerCase()
+    return keys.some(k => n.includes(k.toLowerCase())) || n.includes(lower)
+  })
+}
+
+// Für ein Tool: vereinigte Feldnamen seiner Strukturen (fürs Zielfeld-Dropdown)
+function targetFields(instanceId) {
+  const set = new Set()
+  toolStructures(toolName(instanceId)).forEach(s => {
+    ;(s.fields || []).forEach(f => set.add(f.name))
+  })
+  return [...set]
+}
+
+// Felder der gewählten Quell-Struktur (ohne Meta-Felder)
+function selectedFields(connId) {
+  const f = form[connId]
+  if (!f || !f.sourceStructure) return []
+  const s = structures.value.find(x => x.name === f.sourceStructure)
+  if (!s) return []
+  const meta = new Set(['analysisId', 'sourceDocs', 'inheritedData', '_id', 'id'])
+  return (s.fields || []).map(x => x.name).filter(n => !meta.has(n))
+}
+
+function onSourceStructureChange(connId) {
+  if (form[connId]) form[connId].selectedFields = []
+}
+
+function canAdd(conn) {
+  const f = form[conn.id]
+  return f && f.sourceStructure && f.targetField && f.selectedFields && f.selectedFields.length > 0
+}
+
 const mappingsFor = (conn) =>
   toolchain.dataFlow.filter(m => m.sourceInstanceId === conn.startId && m.targetInstanceId === conn.endId)
 
+const targetLabel = (m) => {
+  const fms = (m.fieldMappings || []).map(fm => fm.target)
+  return [...new Set(fms)].join(', ') || (m.targetField || '?')
+}
+
 function addMapping(conn) {
   const f = form[conn.id]
-  if (!f || !f.sourceStructure.trim() || !f.targetField.trim()) return
+  if (!canAdd(conn)) return
   const st = structures.value.find(s => s.name === f.sourceStructure)
   toolchain.addDataFlowMapping({
     sourceInstanceId: conn.startId,
     targetInstanceId: conn.endId,
     sourceToolName: toolName(conn.startId),
     targetToolName: toolName(conn.endId),
-    sourceStructure: f.sourceStructure.trim(),
+    sourceStructure: f.sourceStructure,
     sourceType: st ? st.type : undefined,
     sourceSubType: st ? st.subType : undefined,
-    targetField: f.targetField.trim(),
+    targetField: f.targetField,
     forwarded: !!f.forwarded,
-    fieldMappings: [{ source: f.sourceStructure.trim(), target: f.targetField.trim() }],
+    fieldMappings: (f.selectedFields || []).map(name => ({ source: name, target: f.targetField })),
   })
   f.sourceStructure = ''
   f.targetField = ''
   f.forwarded = false
+  f.selectedFields = []
 }
 
 function removeMapping(id) {
@@ -151,6 +224,6 @@ function removeMapping(id) {
 
 // Initialisieren: pro Verbindung ein Formular-Slot anlegen
 toolchain.connections.forEach((c) => {
-  if (!form[c.id]) form[c.id] = { sourceStructure: '', targetField: '', forwarded: false }
+  if (!form[c.id]) form[c.id] = { sourceStructure: '', targetField: '', forwarded: false, selectedFields: [] }
 })
 </script>
