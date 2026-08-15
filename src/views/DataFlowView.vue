@@ -49,8 +49,13 @@
 
         <!-- add mapping form -->
         <div class="flex flex-wrap items-center gap-2 text-sm">
-          <input v-model="form[conn.id].sourceStructure" placeholder="source structure (e.g. normativeCore)"
-                 class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm flex-1 min-w-[180px]" />
+          <select v-model="form[conn.id].sourceStructure"
+                  class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm flex-1 min-w-[200px] bg-white">
+            <option value="" disabled>source structure…</option>
+            <option v-for="s in structures" :key="s._id" :value="s.name">
+              {{ s.name }} ({{ s.type }}/{{ s.subType }})
+            </option>
+          </select>
           <span class="text-gray-400">→</span>
           <input v-model="form[conn.id].targetField" placeholder="target field (e.g. company)"
                  class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm flex-1 min-w-[150px]" />
@@ -91,12 +96,25 @@
 </template>
 
 <script setup>
-import { reactive } from 'vue'
+import { reactive, onMounted, ref } from 'vue'
 import { useToolchainStore } from '../stores/toolchainStore.js'
+import { listStructures } from '../services/docpouchService.js'
 
 const toolchain = useToolchainStore()
+const structures = ref([])
+const structuresError = ref('')
 
 const form = reactive({})
+
+async function loadStructures() {
+  try {
+    structures.value = await listStructures() || []
+  } catch (e) {
+    structuresError.value = e?.message || 'Failed to load structures'
+    console.warn('Strukturen konnten nicht geladen werden:', e)
+  }
+}
+onMounted(loadStructures)
 
 const toolName = (instanceId) => {
   const t = toolchain.placedTools.find(x => x.instanceId === instanceId)
@@ -109,12 +127,15 @@ const mappingsFor = (conn) =>
 function addMapping(conn) {
   const f = form[conn.id]
   if (!f || !f.sourceStructure.trim() || !f.targetField.trim()) return
+  const st = structures.value.find(s => s.name === f.sourceStructure)
   toolchain.addDataFlowMapping({
     sourceInstanceId: conn.startId,
     targetInstanceId: conn.endId,
     sourceToolName: toolName(conn.startId),
     targetToolName: toolName(conn.endId),
     sourceStructure: f.sourceStructure.trim(),
+    sourceType: st ? st.type : undefined,
+    sourceSubType: st ? st.subType : undefined,
     targetField: f.targetField.trim(),
     forwarded: !!f.forwarded,
     fieldMappings: [{ source: f.sourceStructure.trim(), target: f.targetField.trim() }],
