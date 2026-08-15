@@ -154,7 +154,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { useToolchainStore } from '../stores/toolchainStore.js'
-import { useToolsStore, isToolManager } from '../stores/toolsStore.js'
+import { useToolsStore } from '../stores/toolsStore.js'
 import { usePortGraphStore } from '../stores/portGraphStore.js'
 import { buildRunPlan } from '../utils/chainRunner.js'
 import { useCaseStore } from '../stores/caseStore.js'
@@ -189,7 +189,7 @@ const connectionCount = computed(() => connections.value.length)
 // ── Tools laden ──
 async function loadTools() {
   await toolsStore.loadTools()
-  toolLibrary.value = toolsStore.tools.length ? toolsStore.tools.filter(t => !isToolManager(t)) : []
+  toolLibrary.value = toolsStore.registeredTools.length ? [...toolsStore.registeredTools] : []
   // Port-Graph (Manifeste + kompatible Rollen) parallel laden – Fehler sind
   // unkritisch, Tools ohne Manifest werden im UI markiert.
   portGraph.load(toolLibrary.value).catch(e => console.warn('portGraph:', e))
@@ -206,6 +206,7 @@ const edgeInfoLabel = (conn) => {
   const rev = portGraph.forwardEdgeBetween(placedById(conn.endId), placedById(conn.startId))
   if (rev) return `⟲ ${rev.toRole} → ${rev.fromRole} (${rev.score})`
   return portGraph.loaded ? 'kein Port-Match' : ''
+}
 }
 
 onMounted(async () => {
