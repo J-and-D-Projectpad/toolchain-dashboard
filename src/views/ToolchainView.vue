@@ -21,7 +21,7 @@
               + Add
             </button>
             <a v-if="tool.toolUrl"
-               :href="tool.toolUrl"
+               :href="openToolUrl(tool)"
                target="_blank"
                rel="noopener noreferrer"
                class="w-6 h-6 flex items-center justify-center rounded bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-bold"
@@ -140,6 +140,7 @@ import { useRouter } from 'vue-router'
 import { useToolchainStore } from '../stores/toolchainStore.js'
 import { useToolsStore, isToolManager } from '../stores/toolsStore.js'
 import { useCaseStore } from '../stores/caseStore.js'
+import { openToolUrl } from '../utils/toolUrl.js'
 
 const router = useRouter()
 const store = useToolchainStore()
@@ -187,7 +188,7 @@ const addToolToWorkspace = (tool) => store.addTool(tool)
 const openTool = (tool) => {
   if (!tool.link) return
   if (/^https?:\/\//i.test(tool.link)) {
-    window.open(tool.link, '_blank', 'noopener')
+    window.open(openToolUrl(tool), '_blank', 'noopener')
   } else {
     router.push(tool.link)
   }

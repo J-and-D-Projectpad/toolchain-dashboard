@@ -127,7 +127,7 @@
                                 rounded-lg hover:bg-indigo-700 font-medium">
               Open
             </router-link>
-            <a :href="tool.toolUrl" target="_blank"
+            <a :href="openToolUrl(tool)" target="_blank"
                class="text-xs px-3 py-1.5 border border-gray-300 text-gray-600
                       rounded-lg hover:bg-gray-50 font-medium">
               ↗
@@ -168,7 +168,7 @@
                             hover:bg-indigo-700 font-medium flex-shrink-0">
           Open
         </router-link>
-        <a :href="tool.toolUrl" target="_blank"
+        <a :href="openToolUrl(tool)" target="_blank"
            class="text-xs px-3 py-1.5 border border-gray-300 text-gray-600
                   rounded-lg hover:bg-gray-50 font-medium flex-shrink-0">
           ↗
@@ -234,6 +234,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useToolchainStore } from '../stores/toolchainStore.js'
 import { useToolsStore, isToolManager } from '../stores/toolsStore.js'
 import { useCaseStore } from '../stores/caseStore.js'
+import { openToolUrl } from '../utils/toolUrl.js'
 
 const toolchain = useToolchainStore()
 const toolsStore = useToolsStore()
