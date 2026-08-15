@@ -14,8 +14,10 @@ export const isDashboardTool = (t) =>
   t && ((t.name || '').toLowerCase().includes('dashboard') ||
     /\/dashboard\/?$/i.test(t.url || t.toolUrl || ''))
 
+// Konfig-Docs (content.tool + assignments, aber KEIN content.url) mischen sich
+// sonst über die toolUrl-Merge-Logik mit rein und erzeugen Duplikate.
 const isConfigDoc = (t) =>
-  !!(t && t.assignments && (t.tool || t.name))
+  !!(t && t.tool && !t.url)
 
 const normalizeUrl = (u) => (u || '').replace(/\/+$/, '')
 
