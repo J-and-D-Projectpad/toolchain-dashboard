@@ -11,22 +11,22 @@ export async function fetchManifest(toolUrl) {
     try {
         res = await fetch(url)
     } catch (e) {
-        throw new Error(`Manifest nicht erreichbar unter ${url}: ${e.message}`)
+        throw new Error(`Manifest not reachable at ${url}: ${e.message}`)
     }
 
     if (!res.ok) {
-        throw new Error(`Manifest-Abruf fehlgeschlagen (${res.status}) – ${url}`)
+        throw new Error(`Manifest fetch failed (${res.status}) – ${url}`)
     }
 
     let manifest
     try {
         manifest = await res.json()
     } catch (e) {
-        throw new Error('Antwort ist kein gültiges JSON: ' + e.message)
+        throw new Error('Response is not valid JSON: ' + e.message)
     }
 
     if (!manifest.tool) {
-        throw new Error('Manifest ungültig: Pflichtfeld "tool" fehlt')
+        throw new Error('Invalid manifest: required field "tool" is missing')
     }
 
     return manifest

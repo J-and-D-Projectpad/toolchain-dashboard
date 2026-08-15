@@ -18,13 +18,13 @@ const downloadBlob = (blob, filename) => {
 // MARKDOWN – keine externe Library nötig
 // =============================================================================
 export const exportMarkdown = (chains, getFieldValue, filename = 'toolchain') => {
-    let md = `# Konsolidiertes Toolchain-Dokument\n\n`
-    md += `_Exportiert am ${new Date().toLocaleString('de-CH')}_\n\n---\n\n`
+    let md = `# Consolidated Toolchain Document\n\n`
+    md += `_Exported on ${new Date().toLocaleString('en-GB')}_\n\n---\n\n`
 
     for (let ci = 0; ci < chains.length; ci++) {
         const chain = chains[ci]
-        md += `## Verbindungskette ${ci + 1}\n\n`
-        md += `| Tool | Feld | Inhalt |\n`
+        md += `## Connection chain ${ci + 1}\n\n`
+        md += `| Tool | Field | Content |\n`
         md += `|------|------|--------|\n`
 
         const first = chain[0]
@@ -46,11 +46,11 @@ export const exportMarkdown = (chains, getFieldValue, filename = 'toolchain') =>
 export const exportExcel = async (chains, getFieldValue, filename = 'toolchain') => {
     const XLSX = await import('xlsx')
 
-    const rows = [['Kette', 'Tool', 'Feld', 'Inhalt']]
+    const rows = [['Chain', 'Tool', 'Field', 'Content']]
 
     for (let ci = 0; ci < chains.length; ci++) {
         const chain = chains[ci]
-        const label = `Kette ${ci + 1}`
+        const label = `Chain ${ci + 1}`
 
         const first = chain[0]
         rows.push([label, first.inputTool, first.inputKey, getFieldValue(first.inputDocId, first.inputKey)])
@@ -100,9 +100,9 @@ export const exportWord = async (chains, getFieldValue, filename = 'toolchain') 
 
     const children = [
         new Paragraph({ heading: HeadingLevel.HEADING_1,
-            children: [new TextRun({ text: 'Konsolidiertes Toolchain-Dokument' })] }),
+            children: [new TextRun({ text: 'Consolidated Toolchain Document' })] }),
         new Paragraph({ children: [new TextRun({
-                text: `Exportiert am ${new Date().toLocaleString('de-CH')}`,
+                text: `Exported on ${new Date().toLocaleString('en-GB')}`,
                 italics: true, color: '888888', size: 18
             })] }),
         new Paragraph({ children: [] }),
@@ -111,10 +111,10 @@ export const exportWord = async (chains, getFieldValue, filename = 'toolchain') 
     for (let ci = 0; ci < chains.length; ci++) {
         const chain = chains[ci]
         children.push(new Paragraph({ heading: HeadingLevel.HEADING_2,
-            children: [new TextRun({ text: `Verbindungskette ${ci + 1}` })] }))
+            children: [new TextRun({ text: `Connection chain ${ci + 1}` })] }))
 
         const rows = [
-            new TableRow({ tableHeader: true, children: [hCell('Tool'), hCell('Feld'), hCell('Inhalt')] })
+            new TableRow({ tableHeader: true, children: [hCell('Tool'), hCell('Field'), hCell('Content')] })
         ]
 
         const first = chain[0]
@@ -187,12 +187,12 @@ export const exportPDF = async (chains, getFieldValue, filename = 'toolchain') =
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(18)
     doc.setTextColor(46, 64, 87)
-    doc.text('Konsolidiertes Toolchain-Dokument', 15, 20)
+    doc.text('Consolidated Toolchain Document', 15, 20)
 
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(9)
     doc.setTextColor(136, 136, 136)
-    doc.text(`Exportiert am ${new Date().toLocaleString('de-CH')}`, 15, 28)
+    doc.text(`Exported on ${new Date().toLocaleString('en-GB')}`, 15, 28)
 
     let y = 35
 
@@ -202,7 +202,7 @@ export const exportPDF = async (chains, getFieldValue, filename = 'toolchain') =
         doc.setFont('helvetica', 'bold')
         doc.setFontSize(12)
         doc.setTextColor(68, 114, 196)
-        doc.text(`Verbindungskette ${ci + 1}`, 15, y)
+        doc.text(`Connection chain ${ci + 1}`, 15, y)
         y += 6
 
         const body = []
@@ -227,7 +227,7 @@ export const exportPDF = async (chains, getFieldValue, filename = 'toolchain') =
 
         doc.autoTable({
             startY: y,
-            head: [['Tool', 'Feld', 'Inhalt']],
+            head: [['Tool', 'Field', 'Content']],
             body,
             theme: 'grid',
             margin: { left: 15, right: 15 },
@@ -238,7 +238,7 @@ export const exportPDF = async (chains, getFieldValue, filename = 'toolchain') =
                 doc.setFontSize(8)
                 doc.setTextColor(150)
                 doc.text(
-                    `Seite ${doc.internal.getCurrentPageInfo().pageNumber}`,
+                    `Page ${doc.internal.getCurrentPageInfo().pageNumber}`,
                     pageW - 15, doc.internal.pageSize.getHeight() - 8,
                     { align: 'right' }
                 )

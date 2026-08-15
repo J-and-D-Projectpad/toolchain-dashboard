@@ -6,8 +6,8 @@
       <thead>
         <tr class="border-b-2 border-gray-200">
           <th class="text-left py-3 px-4 text-sm font-semibold text-gray-600 w-48">Tool</th>
-          <th class="text-left py-3 px-4 text-sm font-semibold text-gray-600">Dokumente</th>
-          <th class="text-right py-3 px-4 text-sm font-semibold text-gray-600 w-32">Aktion</th>
+          <th class="text-left py-3 px-4 text-sm font-semibold text-gray-600">Documents</th>
+          <th class="text-right py-3 px-4 text-sm font-semibold text-gray-600 w-32">Action</th>
         </tr>
       </thead>
       <tbody>
@@ -29,7 +29,7 @@
           <td class="py-4 px-4 align-top">
             <div v-if="docType.documents.length === 0"
                  class="text-gray-400 text-sm italic">
-              Noch keine Dokumente vorhanden.
+              No documents available yet.
             </div>
             <div v-for="doc in docType.documents" :key="doc._id"
                  class="flex items-center gap-2 py-1 group">
@@ -52,9 +52,9 @@
                 @click="openToolNewTab(docType)"
                 class="px-3 py-1.5 text-xs bg-indigo-50 text-indigo-700 border border-indigo-200
                        rounded hover:bg-indigo-100 transition-colors whitespace-nowrap"
-                title="Tool in neuem Tab öffnen"
+                title="Open tool in new tab"
             >
-              🔗 Tool öffnen ↗
+              🔗 Open tool ↗
             </button>
           </td>
 
@@ -75,13 +75,13 @@ const router = useRouter()
 const BASE = 'https://tapassio.pantek.ch/Tools'
 
 const docTypes = ref([
-  { name: 'VisionMissionValues', description: 'Vision, Mission und Corporate Values', route: '/vision',        toolUrl: `${BASE}/VisionMissionValues/`, docType: DOC_TYPES.VISION_MISSION_VALUES, documents: [] },
-  { name: 'SWOT',                description: 'Stärken, Schwächen, Chancen, Risiken', route: '/swot',          toolUrl: `${BASE}/SWOT/`,                 docType: DOC_TYPES.SWOT,                  documents: [] },
-  { name: 'PESTEL',              description: 'Externe Einflussfaktoren',              route: '/pestel',        toolUrl: `${BASE}/PESTEL/`,               docType: DOC_TYPES.PESTEL,                documents: [] },
-  { name: 'TOWS',                description: 'Strategieentwicklung aus SWOT',         route: '/tows',          toolUrl: `${BASE}/TOWS/`,                 docType: DOC_TYPES.TOWS,                  documents: [] },
-  { name: 'Scoring',             description: 'Bewertungsmatrix',                      route: '/scoring',       toolUrl: `${BASE}/Scoring/`,              docType: DOC_TYPES.SCORING,               documents: [] },
-  { name: 'DistanceCore',        description: 'Distanz vom Kern-Mapper',               route: '/distancecore',  toolUrl: `${BASE}/DistanceCore/`,         docType: DOC_TYPES.DISTANCE_CORE,          documents: [] },
-  { name: 'SysConsens',          description: 'Systemischer Konsens',                  route: '/sysconsens',    toolUrl: `${BASE}/SysConsens/`,           docType: DOC_TYPES.SYS_CONSENS,           documents: [] },
+  { name: 'VisionMissionValues', description: 'Vision, Mission and Corporate Values', route: '/vision',        toolUrl: `${BASE}/VisionMissionValues/`, docType: DOC_TYPES.VISION_MISSION_VALUES, documents: [] },
+  { name: 'SWOT',                description: 'Strengths, weaknesses, opportunities, threats', route: '/swot',          toolUrl: `${BASE}/SWOT/`,                 docType: DOC_TYPES.SWOT,                  documents: [] },
+  { name: 'PESTEL',              description: 'External influencing factors',              route: '/pestel',        toolUrl: `${BASE}/PESTEL/`,               docType: DOC_TYPES.PESTEL,                documents: [] },
+  { name: 'TOWS',                description: 'Strategy development from SWOT',         route: '/tows',          toolUrl: `${BASE}/TOWS/`,                 docType: DOC_TYPES.TOWS,                  documents: [] },
+  { name: 'Scoring',             description: 'Evaluation matrix',                      route: '/scoring',       toolUrl: `${BASE}/Scoring/`,              docType: DOC_TYPES.SCORING,               documents: [] },
+  { name: 'DistanceCore',        description: 'Distance from core mapper',               route: '/distancecore',  toolUrl: `${BASE}/DistanceCore/`,         docType: DOC_TYPES.DISTANCE_CORE,          documents: [] },
+  { name: 'SysConsens',          description: 'Systemic consensus',                  route: '/sysconsens',    toolUrl: `${BASE}/SysConsens/`,           docType: DOC_TYPES.SYS_CONSENS,           documents: [] },
 ])
 
 onMounted(async () => {

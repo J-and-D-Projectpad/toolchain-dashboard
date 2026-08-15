@@ -4,7 +4,7 @@
       "id": 1,
       "name": "SWOT",
       "icon": "🔲",
-      "description": "Stärken, Schwächen, Chancen, Risiken",
+      "description": "Strengths, weaknesses, opportunities, threats",
       "color": "#FFCDD2",
       "link": "/swot",
       "toolUrl": "https://tapassio.pantek.ch/Tools/SWOT/"
@@ -13,7 +13,7 @@
       "id": 2,
       "name": "PESTEL",
       "icon": "🌍",
-      "description": "Externe Einflussfaktoren",
+      "description": "External influencing factors",
       "color": "#C8E6C9",
       "link": "/pestel",
       "toolUrl": "https://tapassio.pantek.ch/Tools/PESTEL/"
@@ -22,7 +22,7 @@
       "id": 3,
       "name": "TOWS",
       "icon": "♟️",
-      "description": "Strategien aus SWOT ableiten",
+      "description": "Derive strategies from SWOT",
       "color": "#C5CAE9",
       "link": "/tows",
       "toolUrl": "https://tapassio.pantek.ch/Tools/TOWS/"
@@ -31,16 +31,16 @@
       "id": 4,
       "name": "Scoring",
       "icon": "🎯",
-      "description": "Optionen nach Kriterien bewerten",
+      "description": "Evaluate options against criteria",
       "color": "#FFF9C4",
       "link": "/scoring",
-      "toolUrl": "https://tapassio.pantek.ch/Tools/Scoring/"
+      "toolUrl": "https://tapassio.pantek.ch/Tools/ScoringModel/"
     },
     {
       "id": 5,
       "name": "SysConsens",
       "icon": "🤝",
-      "description": "Systemischer Konsens-Prozess",
+      "description": "Systemic consensus process",
       "color": "#E1BEE7",
       "link": "/sysconsens",
       "toolUrl": "https://tapassio.pantek.ch/Tools/SysConsens/"
@@ -58,10 +58,46 @@
       "id": 7,
       "name": "DistanceCore",
       "icon": "📐",
-      "description": "Kern-Distanz Analyse",
+      "description": "Core-Distance Analysis",
       "color": "#B2EBF2",
       "link": "/distancecore",
       "toolUrl": "https://tapassio.pantek.ch/Tools/DistanceCore/"
+    },
+    {
+      "id": 8,
+      "name": "Kano",
+      "icon": "😍",
+      "description": "Kano quality model",
+      "color": "#FFE0B2",
+      "link": "https://tapassio.pantek.ch/Tools/Kano/",
+      "toolUrl": "https://tapassio.pantek.ch/Tools/Kano/"
+    },
+    {
+      "id": 9,
+      "name": "TAMSAMSOM",
+      "icon": "📊",
+      "description": "TAM-SAM-SOM market sizing analysis",
+      "color": "#DCEDC8",
+      "link": "https://tapassio.pantek.ch/Tools/TAMSAMSOM/",
+      "toolUrl": "https://tapassio.pantek.ch/Tools/TAMSAMSOM/"
+    },
+    {
+      "id": 10,
+      "name": "Ranker",
+      "icon": "🏆",
+      "description": "Multi-criteria decision ranking",
+      "color": "#BBDEFB",
+      "link": "https://tapassio.pantek.ch/Tools/Ranker/",
+      "toolUrl": "https://tapassio.pantek.ch/Tools/Ranker/"
+    },
+    {
+      "id": 11,
+      "name": "ToolManager",
+      "icon": "🛠️",
+      "description": "Tool Manager: register & manage tools",
+      "color": "#CFD8DC",
+      "link": "https://tapassio.pantek.ch/Tools/ToolManager/",
+      "toolUrl": "https://tapassio.pantek.ch/Tools/ToolManager/"
     }
   ]
 }

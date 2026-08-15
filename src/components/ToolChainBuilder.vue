@@ -4,12 +4,12 @@ export default {
 setup() {
 // Tool-Definitionen (wie in der Python-App)
 const toolLibrary = ref([
-{ id: 1, name: "SWOT-Analyse", description: "Analyse von Stärken, Schwächen, Chancen und Risiken", color: "#BBDEFB" },
-{ id: 2, name: "Porter's Five Forces", description: "Analyse des Wettbewerbsumfelds", color: "#C8E6C9" },
-{ id: 3, name: "Balanced Scorecard", description: "Performance-Messung auf verschiedenen Ebenen", color: "#FFF9C4" },
-{ id: 4, name: "BCG-Matrix", description: "Portfolio-Analyse nach Boston Consulting Group", color: "#FFCDD2" },
-{ id: 5, name: "PESTEL-Analyse", description: "Analyse externer Einflussfaktoren", color: "#E1BEE7" },
-{ id: 6, name: "Value Chain", description: "Analyse der Wertschöpfungskette", color: "#C5CAE9" }
+{ id: 1, name: "SWOT Analysis", description: "Analysis of strengths, weaknesses, opportunities and threats", color: "#BBDEFB" },
+{ id: 2, name: "Porter's Five Forces", description: "Analysis of the competitive environment", color: "#C8E6C9" },
+{ id: 3, name: "Balanced Scorecard", description: "Performance measurement across different levels", color: "#FFF9C4" },
+{ id: 4, name: "BCG-Matrix", description: "Portfolio analysis by Boston Consulting Group", color: "#FFCDD2" },
+{ id: 5, name: "PESTEL Analysis", description: "Analysis of external influencing factors", color: "#E1BEE7" },
+{ id: 6, name: "Value Chain", description: "Analysis of the value chain", color: "#C5CAE9" }
 ])
 
 // Platzierte Tools im Workspace
@@ -57,7 +57,7 @@ placedTools.value.splice(index, 1)
 
 // Workspace leeren
 const clearWorkspace = () => {
-if (placedTools.value.length > 0 && confirm('Workspace wirklich leeren?')) {
+  if (placedTools.value.length > 0 && confirm('Really clear the workspace?')) {
 placedTools.value = []
 connections.value = []
 }
@@ -150,7 +150,7 @@ template: `
 <div class="min-h-screen bg-gray-50 flex">
 <!-- Tool-Bibliothek (Links) -->
 <div class="w-80 bg-white border-r border-gray-200 p-4">
-  <h2 class="text-lg font-semibold mb-4">Management-Tool Bibliothek</h2>
+  <h2 class="text-lg font-semibold mb-4">Management Tool Library</h2>
 
   <div class="space-y-3">
     <div
@@ -167,7 +167,7 @@ template: `
           @click="addToolToWorkspace(tool)"
           class="mt-2 px-3 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700"
       >
-        Hinzufügen
+        Add
       </button>
     </div>
   </div>
@@ -184,13 +184,13 @@ template: `
           @click="cancelConnection"
           class="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
       >
-        Verbindung abbrechen
+        Cancel connection
       </button>
       <button
           @click="clearWorkspace"
           class="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
       >
-        Workspace leeren
+        Clear workspace
       </button>
     </div>
   </div>
@@ -210,7 +210,7 @@ template: `
         v-if="isConnecting"
         class="absolute top-4 left-4 bg-yellow-200 border border-yellow-400 rounded p-2 text-sm"
     >
-      Klicken Sie auf ein Ziel-Tool um die Verbindung zu erstellen
+      Click a target tool to create the connection
     </div>
 
     <!-- SVG für Verbindungslinien -->
@@ -266,8 +266,8 @@ template: `
     >
       <div class="text-center text-gray-500">
         <div class="text-4xl mb-4 font-bold">→</div>
-        <p class="text-lg font-medium">Ziehen Sie Tools hierher</p>
-        <p class="text-sm">oder klicken Sie auf "Hinzufügen"</p>
+        <p class="text-lg font-medium">Drag tools here</p>
+        <p class="text-sm">or click "Add"</p>
       </div>
     </div>
 
@@ -323,10 +323,10 @@ template: `
   <!-- Status Bar -->
   <div class="bg-white border-t border-gray-200 p-3 flex justify-between items-center">
           <span class="text-sm text-gray-600">
-            {{ toolCount }} Tools platziert | {{ connectionCount }} Verbindungen
+            {{ toolCount }} tools placed | {{ connectionCount }} connections
           </span>
     <button class="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700">
-      Toolchain ausführen
+      Run toolchain
     </button>
   </div>
 </div>

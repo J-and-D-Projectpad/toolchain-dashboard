@@ -14,7 +14,7 @@ export function useLogbookEntry() {
         // Tool-Name aus management-tools.json per Route-Pfad ermitteln
         // z.B. route.path === '/swot' → findet { name: 'SWOT', link: '/swot', ... }
         const tool     = toolsData.tools.find(t => t.link === route.path)
-        const toolName = tool?.name ?? route.name ?? 'Unbekannt'
+        const toolName = tool?.name ?? route.name ?? 'Unknown'
         logbook.addEntry(toolName, route.query.docId ?? null)
     })
 }

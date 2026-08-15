@@ -2,17 +2,17 @@
   <div class="p-6 max-w-5xl mx-auto">
     <div v-if="!auth.isAdmin" class="text-center py-16 text-gray-500">
       <div class="text-4xl mb-3">🔒</div>
-      <p class="text-sm">Nur für Administratoren zugänglich.</p>
+      <p class="text-sm">Only accessible to administrators.</p>
     </div>
 
     <div v-else>
       <div class="flex items-center justify-between mb-6">
         <div>
-          <h1 class="text-2xl font-bold text-gray-900">⚙️ Verwaltung</h1>
-          <p class="text-sm text-gray-500">{{ activeTab === 'tools' ? 'Tools registrieren, bearbeiten und löschen' : 'Datenstrukturen verwalten und Dokumente anlegen' }}</p>
+          <h1 class="text-2xl font-bold text-gray-900">⚙️ Administration</h1>
+          <p class="text-sm text-gray-500">{{ activeTab === 'tools' ? 'Register, edit and delete tools' : 'Manage data structures and create documents' }}</p>
         </div>
         <div class="flex gap-2">
-          <button v-if="activeTab === 'tools'" @click="openAddTool" class="btn-primary text-sm">+ Tool hinzufügen</button>
+          <button v-if="activeTab === 'tools'" @click="openAddTool" class="btn-primary text-sm">+ Add tool</button>
         </div>
       </div>
 
@@ -30,7 +30,7 @@
                 :class="activeTab === 'structures'
                   ? 'border-blue-600 text-blue-700'
                   : 'border-transparent text-gray-500 hover:text-gray-700'">
-          📐 Strukturen
+          📐 Structures
         </button>
       </div>
 
@@ -42,10 +42,10 @@
           <thead class="bg-gray-50 text-gray-600">
             <tr>
               <th class="text-left px-4 py-3 font-semibold">Name</th>
-              <th class="text-left px-4 py-3 font-semibold">Beschreibung</th>
+              <th class="text-left px-4 py-3 font-semibold">Description</th>
               <th class="text-left px-4 py-3 font-semibold">URL</th>
-          <th class="text-left px-4 py-3 font-semibold whitespace-nowrap">Verantwortlich</th>
-          <th class="text-right px-4 py-3 font-semibold whitespace-nowrap">Aktionen</th>
+          <th class="text-left px-4 py-3 font-semibold whitespace-nowrap">Responsible</th>
+          <th class="text-right px-4 py-3 font-semibold whitespace-nowrap">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-100">
@@ -65,12 +65,12 @@
               </td>
               <td class="px-4 py-3 text-gray-500 whitespace-nowrap">{{ tool.responsible || '–' }}</td>
               <td class="px-4 py-3 text-right whitespace-nowrap">
-                <button @click="editTool(tool)" class="text-gray-400 hover:text-indigo-600 mr-1" title="Bearbeiten">✏️</button>
-                <button @click="deleteTool(tool)" class="text-gray-400 hover:text-red-600" title="Löschen">🗑️</button>
+                <button @click="editTool(tool)" class="text-gray-400 hover:text-indigo-600 mr-1" title="Edit">✏️</button>
+                <button @click="deleteTool(tool)" class="text-gray-400 hover:text-red-600" title="Delete">🗑️</button>
               </td>
             </tr>
             <tr v-if="!toolsStore.tools.length">
-              <td colspan="5" class="text-center py-8 text-gray-400">Keine Tools registriert.</td>
+              <td colspan="5" class="text-center py-8 text-gray-400">No tools registered.</td>
             </tr>
           </tbody>
         </table>
@@ -81,7 +81,7 @@
         <div class="bg-white shadow-xl w-full max-w-xl h-full overflow-y-auto" @click.stop>
           <!-- Header -->
           <div class="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between z-10">
-            <h2 class="text-lg font-bold text-gray-900">{{ editingTool ? 'Tool bearbeiten' : 'Tool hinzufügen' }}</h2>
+            <h2 class="text-lg font-bold text-gray-900">{{ editingTool ? 'Edit tool' : 'Add tool' }}</h2>
             <button @click="showToolModal = false" class="text-gray-400 hover:text-gray-600 text-xl leading-none">✕</button>
           </div>
 
@@ -90,16 +90,16 @@
             <!-- Phase 1: URL (nur bei neu, ohne Manifest) -->
             <template v-if="!editingTool && !currentManifest">
               <div>
-                <label class="text-sm font-semibold text-gray-700 block mb-1">Tool-URL</label>
+                <label class="text-sm font-semibold text-gray-700 block mb-1">Tool URL</label>
                 <input v-model="toolForm.url" placeholder="https://..." @keyup.enter="loadManifestFromUrl"
                        class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
                 <p v-if="manifestError" class="text-red-600 text-xs mt-1">{{ manifestError }}</p>
               </div>
               <div class="flex justify-end gap-2 pt-2">
-                <button @click="showToolModal = false" class="btn-secondary text-sm">Abbrechen</button>
+                <button @click="showToolModal = false" class="btn-secondary text-sm">Cancel</button>
                 <button @click="loadManifestFromUrl" :disabled="manifestCheckInFlight || !toolForm.url?.trim()"
                         class="btn-primary text-sm disabled:opacity-50">
-                  {{ manifestCheckInFlight ? '⏳ Lädt…' : 'Manifest laden' }}
+                  {{ manifestCheckInFlight ? '⏳ Loading…' : 'Load manifest' }}
                 </button>
               </div>
             </template>
@@ -109,18 +109,18 @@
 
               <!-- Abschnitt: Basisdaten -->
               <div class="bg-gray-50 rounded-xl p-4 space-y-4">
-                <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Basisdaten</h3>
+                <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Basic Information</h3>
                 <div>
                   <label class="text-sm font-medium text-gray-700 block mb-1">Name</label>
                   <input v-model="toolForm.name" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
                 </div>
                 <div>
-                  <label class="text-sm font-medium text-gray-700 block mb-1">Beschreibung</label>
+                  <label class="text-sm font-medium text-gray-700 block mb-1">Description</label>
                   <textarea v-model="toolForm.description" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"></textarea>
                 </div>
                 <div>
-                  <label class="text-sm font-medium text-gray-700 block mb-1">Verantwortlich</label>
-                  <input v-model="toolForm.responsible" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="z.B. Abteilung, Person" />
+                  <label class="text-sm font-medium text-gray-700 block mb-1">Responsible</label>
+                  <input v-model="toolForm.responsible" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="e.g. department, person" />
                 </div>
               </div>
 
@@ -128,7 +128,7 @@
               <div class="bg-gray-50 rounded-xl p-4 space-y-3">
                 <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">URL & Manifest</h3>
                 <div>
-                  <label class="text-sm font-medium text-gray-700 block mb-1">Tool-URL</label>
+                  <label class="text-sm font-medium text-gray-700 block mb-1">Tool URL</label>
                   <div class="flex gap-2">
                     <input v-model="toolForm.url" placeholder="https://..." @blur="onToolUrlBlur"
                            class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm" />
@@ -137,7 +137,7 @@
                       {{ manifestCheckInFlight ? '⏳' : '🔄' }}
                     </button>
                   </div>
-                  <div v-if="manifestCheckInFlight" class="text-indigo-600 text-xs mt-1">Prüfe Manifest…</div>
+                  <div v-if="manifestCheckInFlight" class="text-indigo-600 text-xs mt-1">Checking manifest…</div>
                   <div v-else-if="manifestError" class="text-red-600 text-xs mt-1">{{ manifestError }}</div>
                   <div v-else-if="manifestVersion || manifestUnassigned !== null" class="text-indigo-600 text-xs mt-1">
                     <span v-if="manifestVersion">Version {{ manifestVersion }}</span>
@@ -148,10 +148,10 @@
                 </div>
                 <div v-if="manifestRoles.length" class="flex items-center gap-2">
                   <button @click="openRolesReview" class="btn-secondary text-sm">
-                    {{ rolesReviewed ? '🔁 Rollen prüfen' : '📋 Rollen zuordnen' }}
+                    {{ rolesReviewed ? '🔁 Review roles' : '📋 Assign roles' }}
                   </button>
-                  <span v-if="rolesReviewed" class="text-emerald-600 text-xs">✓ Rollen zugeordnet</span>
-                  <span v-else class="text-red-500 text-xs">Rollen müssen zugeordnet werden</span>
+                  <span v-if="rolesReviewed" class="text-emerald-600 text-xs">✓ Roles assigned</span>
+                  <span v-else class="text-red-500 text-xs">Roles must be assigned</span>
                 </div>
               </div>
 
@@ -166,12 +166,12 @@
                     <span class="text-lg">🖼</span>
                   </div>
                   <div class="flex-1">
-                    <label class="text-xs text-gray-500 block mb-1">Bild hochladen (PNG, JPG, max 50 KB)</label>
+                    <label class="text-xs text-gray-500 block mb-1">Upload image (PNG, JPG, max 50 KB)</label>
                     <input type="file" accept="image/*" @change="handleToolIconUpload"
                            class="text-xs w-full" />
                     <p v-if="iconUploadError" class="text-red-600 text-xs mt-1">{{ iconUploadError }}</p>
                     <p v-if="toolForm.icon" class="text-xs text-gray-400 mt-1">{{ currentIconSizeLabel(toolForm.icon) }}
-                      <button @click="clearToolIcon" class="text-red-500 hover:text-red-700 ml-2 underline">Entfernen</button>
+                      <button @click="clearToolIcon" class="text-red-500 hover:text-red-700 ml-2 underline">Remove</button>
                     </p>
                   </div>
                 </div>
@@ -179,11 +179,11 @@
 
               <!-- Abschnitt: Datenstrukturen -->
               <div class="bg-gray-50 rounded-xl p-4 space-y-3">
-                <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Datenstrukturen</h3>
-                <p class="text-xs text-gray-400">Wähle, welche Datenstrukturen dieses Tool erhalten (Input) und produzieren (Output) kann.</p>
+                <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Data Structures</h3>
+                <p class="text-xs text-gray-400">Choose which data structures this tool can receive (Input) and produce (Output).</p>
 
                 <div>
-                  <label class="text-sm font-medium text-gray-700 block mb-2">📥 Input (dieses Tool empfängt)</label>
+                  <label class="text-sm font-medium text-gray-700 block mb-2">📥 Input (this tool receives)</label>
                   <div class="flex flex-wrap gap-2">
                     <button v-for="ds in incomingStructureOptions" :key="ds._id"
                             @click="toggleIncoming(ds._id)"
@@ -194,13 +194,13 @@
                       <span v-if="toolForm.incomingDataStructureIDs.includes(ds._id)">✓</span>
                       {{ ds.name }}
                     </button>
-                    <p v-if="!incomingStructureOptions.length" class="text-xs text-gray-400 italic">Keine verfügbaren Strukturen</p>
+                    <p v-if="!incomingStructureOptions.length" class="text-xs text-gray-400 italic">No structures available</p>
                   </div>
                 </div>
 
                 <p v-if="ownStructureId" class="text-xs text-green-600">
                   ➡️ Output: <strong>{{ dataStructures.find(ds => ds._id === ownStructureId)?.name }}</strong>
-                  (wird automatisch gesetzt)
+                  (set automatically)
                 </p>
               </div>
 
@@ -210,9 +210,9 @@
           <!-- Footer mit Aktionen (nur Phase 2) -->
           <div v-if="editingTool || currentManifest"
                class="sticky bottom-0 bg-white border-t border-gray-200 px-6 py-4 flex justify-end gap-2">
-            <button @click="showToolModal = false" class="btn-secondary text-sm">Abbrechen</button>
+            <button @click="showToolModal = false" class="btn-secondary text-sm">Cancel</button>
             <button @click="saveTool" class="btn-primary text-sm" :disabled="requiresRolesReview">
-              {{ saving ? '⏳ Speichert…' : '💾 Speichern' }}
+              {{ saving ? '⏳ Saving…' : '💾 Save' }}
             </button>
           </div>
         </div>
@@ -221,20 +221,20 @@
       <!-- Roles Review Modal -->
       <div v-if="showRolesModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50" @click.self="showRolesModal = false">
         <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[85vh] overflow-y-auto p-6">
-          <h2 class="text-lg font-bold text-gray-900 mb-2">📋 Dokument-Rollen zuordnen</h2>
+          <h2 class="text-lg font-bold text-gray-900 mb-2">📋 Assign document roles</h2>
           <p class="text-sm text-gray-500 mb-4">
-            Wähle für jede Rolle eine existierende Struktur, erstelle eine neue oder lasse sie unzugewiesen.
+            For each role, choose an existing structure, create a new one, or leave it unassigned.
           </p>
           <p v-if="roleModalError" class="text-red-600 text-sm bg-red-50 rounded-lg px-3 py-2 mb-4">{{ roleModalError }}</p>
 
           <div v-for="role in manifestRoles" :key="role.key" class="border border-gray-200 rounded-lg p-4 mb-3">
             <div class="flex items-baseline gap-2 mb-1">
-              <span class="text-sm text-gray-500">Rolle:</span>
+              <span class="text-sm text-gray-500">Role:</span>
               <strong class="text-gray-900">{{ role.key }}</strong>
               <span v-if="role.description" class="text-xs text-gray-400">– {{ role.description }}</span>
             </div>
             <div v-if="role.structure?.length" class="flex items-center gap-1 flex-wrap mb-2">
-              <span class="text-xs text-gray-400">Felder:</span>
+              <span class="text-xs text-gray-400">Fields:</span>
               <span v-for="f in role.structure" :key="f.key" class="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{{ f.key }} ({{ f.type }})</span>
             </div>
 
@@ -242,7 +242,7 @@
               <label class="flex items-center gap-2">
                 <input type="radio" :name="'role-' + role.key" :checked="roleDecisions[role.key]?.mode === 'suggested'" :disabled="!suggestedMatches[role.key]" @change="setRoleMode(role.key, 'suggested')" />
                 <span v-if="suggestedMatches[role.key]">
-                  Vorschlag:
+                  Suggestion:
                   <select v-if="(topMatches[role.key]?.length || 0) > 1" v-model="roleDecisions[role.key].structureId" @change="selectTopMatch(role.key, roleDecisions[role.key].structureId)" class="ml-1 border border-gray-300 rounded px-2 py-0.5 text-xs">
                     <option v-for="m in topMatches[role.key]" :key="m.structure._id" :value="m.structure._id">
                       {{ m.structure.name }} (Score {{ m.score.toFixed(2) }})
@@ -251,14 +251,14 @@
                   <span v-else class="ml-1 font-medium">{{ suggestedMatches[role.key]?.structure.name }}</span>
                   <span class="text-xs text-gray-400 ml-1">(Score {{ suggestedMatches[role.key]?.score.toFixed(2) }})</span>
                 </span>
-                <span v-else class="text-red-500 text-xs">Kein passender Vorschlag</span>
+                <span v-else class="text-red-500 text-xs">No matching suggestion</span>
               </label>
 
               <label class="flex items-center gap-2">
                 <input type="radio" :name="'role-' + role.key" :checked="roleDecisions[role.key]?.mode === 'existing'" @change="setRoleMode(role.key, 'existing')" />
-                <span>Existierende wählen:</span>
+                <span>Choose existing:</span>
                 <select v-model="roleDecisions[role.key].structureId" :disabled="roleDecisions[role.key]?.mode !== 'existing'" @change="selectExistingStructure(role.key, roleDecisions[role.key].structureId)" class="ml-1 border border-gray-300 rounded px-2 py-0.5 text-xs flex-1">
-                  <option value="">– Auswählen –</option>
+                  <option value="">– Select –</option>
                   <option v-for="ds in sortedDataStructures" :key="ds._id" :value="ds._id">
                     {{ ds.name }} ({{ ds.type }}/{{ ds.subType }})
                   </option>
@@ -267,18 +267,18 @@
 
               <label class="flex items-center gap-2">
                 <input type="radio" :name="'role-' + role.key" :checked="roleDecisions[role.key]?.mode === 'new'" @change="setRoleMode(role.key, 'new')" />
-                <span>Neue Struktur erstellen</span>
+                <span>Create new structure</span>
               </label>
 
               <label class="flex items-center gap-2">
                 <input type="radio" :name="'role-' + role.key" :checked="roleDecisions[role.key]?.mode === 'unassigned'" @change="setRoleMode(role.key, 'unassigned')" />
-                <span>Unzugewiesen lassen</span>
+                <span>Leave unassigned</span>
               </label>
             </div>
 
             <div v-if="roleDecisions[role.key]?.mode === 'new'" class="mt-3 p-3 bg-gray-50 rounded-lg">
               <div v-if="referencesOfRole(role).length" class="text-xs text-indigo-600 mb-2">
-                Referenziert: {{ referencesOfRole(role).join(', ') }}
+                Referenced: {{ referencesOfRole(role).join(', ') }}
               </div>
               <div class="grid grid-cols-2 gap-3 mb-2">
                 <div>
@@ -286,7 +286,7 @@
                   <input v-model="newStructureDrafts[role.key].name" class="w-full border border-gray-300 rounded px-2 py-1 text-sm" />
                 </div>
                 <div>
-                  <label class="text-xs text-gray-500 block">Typ / Subtyp</label>
+                  <label class="text-xs text-gray-500 block">Type / Subtype</label>
                   <div class="flex gap-1">
                     <input type="number" min="0" v-model.number="newStructureDrafts[role.key].type" class="w-full border border-gray-300 rounded px-2 py-1 text-sm" />
                     <input type="number" min="0" v-model.number="newStructureDrafts[role.key].subType" class="w-full border border-gray-300 rounded px-2 py-1 text-sm" />
@@ -294,11 +294,11 @@
                 </div>
               </div>
               <div class="mb-2">
-                <label class="text-xs text-gray-500 block">Beschreibung</label>
+                <label class="text-xs text-gray-500 block">Description</label>
                 <textarea v-model="newStructureDrafts[role.key].description" rows="1" class="w-full border border-gray-300 rounded px-2 py-1 text-sm"></textarea>
               </div>
               <div>
-                <label class="text-xs text-gray-500 block mb-1">Felder</label>
+                <label class="text-xs text-gray-500 block mb-1">Fields</label>
                 <div v-for="(field, idx) in newStructureDrafts[role.key].fields" :key="idx" class="flex gap-1 mb-1">
                   <input v-model="field.name" placeholder="name" class="flex-1 border border-gray-300 rounded px-2 py-1 text-xs" />
                   <input v-model="field.displayName" placeholder="display" class="flex-1 border border-gray-300 rounded px-2 py-1 text-xs" />
@@ -312,15 +312,15 @@
                   <input v-model="field.items" placeholder="items" class="w-16 border border-gray-300 rounded px-2 py-1 text-xs" />
                   <button @click="removeRoleField(role.key, idx)" class="text-red-500 text-xs">✕</button>
                 </div>
-                <button @click="addRoleField(role.key)" class="text-indigo-600 text-xs">+ Feld hinzufügen</button>
+                <button @click="addRoleField(role.key)" class="text-indigo-600 text-xs">+ Add field</button>
               </div>
             </div>
           </div>
 
           <div class="flex justify-end gap-2 mt-4">
-            <button @click="showRolesModal = false" class="btn-secondary text-sm" :disabled="roleModalInFlight">Abbrechen</button>
+            <button @click="showRolesModal = false" class="btn-secondary text-sm" :disabled="roleModalInFlight">Cancel</button>
             <button @click="confirmRolesReview" class="btn-primary text-sm" :disabled="roleModalInFlight">
-              {{ roleModalInFlight ? '⏳' : '✅ Übernehmen' }}
+              {{ roleModalInFlight ? '⏳' : '✅ Apply' }}
             </button>
           </div>
         </div>
@@ -461,7 +461,7 @@ function editTool(tool) {
 }
 
 async function deleteTool(tool) {
-  if (!confirm(`«${tool.name}» wirklich löschen?`)) return
+  if (!confirm(`Really delete "${tool.name}"?`)) return
   try {
     await removeDocument(tool.docId)
     await toolsStore.loadTools()
@@ -669,7 +669,7 @@ async function confirmRolesReview() {
   }
   const { order, cycle } = topologicalOrder(filteredGraph)
   if (cycle && cycle.length > 0) {
-    roleModalError.value = `Zyklische Abhängigkeit: ${cycle.join(' → ')}`
+    roleModalError.value = `Cyclic dependency: ${cycle.join(' → ')}`
     return
   }
 
@@ -679,13 +679,13 @@ async function confirmRolesReview() {
     for (const roleKey of order) {
       const fullFields = buildCreatePayloadForRole(roleKey, decisions, createdStructures)
       if (!fullFields.length) {
-        roleModalError.value = `Mindestens ein Feld für «${roleKey}» erforderlich.`
+        roleModalError.value = `At least one field is required for "${roleKey}".`
         return
       }
       const draft = newStructureDrafts.value[roleKey]
       const cleanedName = (draft?.name || roleKey).trim()
       if (!cleanedName) {
-        roleModalError.value = `Name für «${roleKey}» erforderlich.`
+        roleModalError.value = `A name is required for "${roleKey}".`
         return
       }
       const draftType = (typeof draft?.type === 'number' && !Number.isNaN(draft.type)) ? draft.type : nextFreeType(dataStructures.value.map(d => d.type ?? 0))
@@ -705,7 +705,7 @@ async function confirmRolesReview() {
       roleDecisions.value[roleKey] = { mode: 'new', structureId: finalStructure._id, type: draftType, subType: draftSubType }
     }
   } catch (e) {
-    roleModalError.value = e?.message || 'Fehler beim Erstellen der Strukturen'
+    roleModalError.value = e?.message || 'Error creating the structures'
     roleModalInFlight.value = false
     return
   } finally {
@@ -758,7 +758,7 @@ async function saveTool() {
     showToolModal.value = false
     await toolsStore.loadTools()
   } catch (e) {
-    iconUploadError.value = 'Speichern fehlgeschlagen: ' + e.message
+    iconUploadError.value = 'Save failed: ' + e.message
   } finally {
     saving.value = false
   }
@@ -813,11 +813,11 @@ async function handleToolIconUpload(event) {
   iconUploadError.value = ''
   try {
     const base64 = await compressIconToBase64(file)
-    if (base64ByteSize(base64) > MAX_ICON_BYTES) throw new Error('Icon zu gross nach Kompression')
+    if (base64ByteSize(base64) > MAX_ICON_BYTES) throw new Error('Icon too large after compression')
     toolForm.value.icon = base64
   } catch (e) {
     toolForm.value.icon = null
-    iconUploadError.value = e.message || 'Icon-Verarbeitung fehlgeschlagen'
+    iconUploadError.value = e.message || 'Icon processing failed'
   }
   input.value = ''
 }
@@ -833,7 +833,7 @@ async function compressIconToBase64(file) {
 
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Canvas nicht verfügbar')
+  if (!ctx) throw new Error('Canvas not available')
 
   let width = Math.max(1, Math.round(img.width))
   let height = Math.max(1, Math.round(img.height))
@@ -864,7 +864,7 @@ function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result)
-    reader.onerror = () => reject(new Error('Datei konnte nicht gelesen werden'))
+    reader.onerror = () => reject(new Error('File could not be read'))
     reader.readAsDataURL(file)
   })
 }
@@ -873,7 +873,7 @@ function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image()
     img.onload = () => resolve(img)
-    img.onerror = () => reject(new Error('Bild konnte nicht geladen werden'))
+    img.onerror = () => reject(new Error('Image could not be loaded'))
     img.src = src
   })
 }

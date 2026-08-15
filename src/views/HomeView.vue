@@ -5,8 +5,8 @@
     <div class="flex items-center justify-between mb-6">
       <div class="flex items-center gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-gray-900">🧩 Tool-Bibliothek</h1>
-          <p class="text-sm text-gray-500 mt-0.5">{{ tools.length }} Tools verfügbar</p>
+          <h1 class="text-2xl font-bold text-gray-900">🧩 Tool Library</h1>
+          <p class="text-sm text-gray-500 mt-0.5">{{ tools.length }} tools available</p>
         </div>
         <!-- Case-Auswahl -->
         <div class="flex items-center gap-2 pl-4 border-l border-gray-200">
@@ -15,12 +15,12 @@
                   class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white font-medium text-gray-700">
             <option v-for="c in caseStore.cases" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
-          <button @click="showNewCaseInput = !showNewCaseInput" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">+ Neu</button>
+          <button @click="showNewCaseInput = !showNewCaseInput" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">+ New</button>
         </div>
         <!-- Neuer Case (inline) -->
         <div v-if="showNewCaseInput" class="flex items-center gap-2">
-          <input v-model="newCaseName" @keyup.enter="createNewCase" placeholder="Case-Name" class="text-sm border border-gray-300 rounded-lg px-3 py-1.5" />
-          <button @click="createNewCase" class="text-xs bg-indigo-600 text-white px-3 py-1.5 rounded-lg hover:bg-indigo-700">Anlegen</button>
+          <input v-model="newCaseName" @keyup.enter="createNewCase" placeholder="Case name" class="text-sm border border-gray-300 rounded-lg px-3 py-1.5" />
+          <button @click="createNewCase" class="text-xs bg-indigo-600 text-white px-3 py-1.5 rounded-lg hover:bg-indigo-700">Create</button>
           <button @click="showNewCaseInput = false; newCaseName = ''" class="text-xs text-gray-400">✕</button>
         </div>
       </div>
@@ -52,22 +52,22 @@
       <!-- Sortierung -->
       <button @click="sortBy = 'week'"
               :class="sortBtnClass('week')">
-        Nach Woche
+        By Week
       </button>
       <button @click="sortBy = 'name'"
               :class="sortBtnClass('name')">
-        Nach Name
+        By Name
       </button>
 
       <!-- Trennlinie -->
       <div class="w-px bg-gray-200 mx-1"></div>
 
       <!-- Ansicht: Grid / Liste -->
-      <button @click="viewMode = 'grid'" :class="viewBtnClass('grid')" title="Rasteransicht">
+      <button @click="viewMode = 'grid'" :class="viewBtnClass('grid')" title="Grid view">
         ▦ Grid
       </button>
-      <button @click="viewMode = 'list'" :class="viewBtnClass('list')" title="Listenansicht">
-        ☰ Liste
+      <button @click="viewMode = 'list'" :class="viewBtnClass('list')" title="List view">
+        ☰ List
       </button>
 
     </div>
@@ -95,7 +95,7 @@
               </div>
             </div>
             <span class="text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded-lg">
-              Woche {{ tool.week }}
+              Week {{ tool.week }}
             </span>
           </div>
 
@@ -125,7 +125,7 @@
             <router-link :to="tool.link"
                          class="flex-1 text-center text-xs px-3 py-1.5 bg-indigo-600 text-white
                                 rounded-lg hover:bg-indigo-700 font-medium">
-              Öffnen
+              Open
             </router-link>
             <a :href="tool.toolUrl" target="_blank"
                class="text-xs px-3 py-1.5 border border-gray-300 text-gray-600
@@ -133,7 +133,7 @@
               ↗
             </a>
             <button @click="addToChain(tool)"
-                    :title="inChain(tool.id) ? 'Bereits in Toolchain' : 'Zur Toolchain hinzufügen'"
+                    :title="inChain(tool.id) ? 'Already in toolchain' : 'Add to toolchain'"
                     :class="[
                       'text-xs px-3 py-1.5 rounded-lg font-medium border transition-colors',
                       inChain(tool.id)
@@ -162,11 +162,11 @@
           </div>
           <p class="text-sm text-gray-500 truncate">{{ tool.purpose }}</p>
         </div>
-        <span class="text-xs text-gray-400 flex-shrink-0">Woche {{ tool.week }}</span>
+        <span class="text-xs text-gray-400 flex-shrink-0">Week {{ tool.week }}</span>
         <router-link :to="tool.link"
                      class="text-xs px-3 py-1.5 bg-indigo-600 text-white rounded-lg
                             hover:bg-indigo-700 font-medium flex-shrink-0">
-          Öffnen
+          Open
         </router-link>
         <a :href="tool.toolUrl" target="_blank"
            class="text-xs px-3 py-1.5 border border-gray-300 text-gray-600
@@ -174,7 +174,7 @@
           ↗
         </a>
         <button @click="addToChain(tool)"
-                :title="inChain(tool.id) ? 'Bereits in Toolchain' : 'Zur Toolchain hinzufügen'"
+                :title="inChain(tool.id) ? 'Already in toolchain' : 'Add to toolchain'"
                 class="text-xs px-3 py-1.5 rounded-lg font-medium border flex-shrink-0 transition-colors"
                 :class="inChain(tool.id) ? 'bg-emerald-50 border-emerald-300 text-emerald-600' : 'border-gray-300 text-gray-600 hover:bg-gray-50'">
           {{ inChain(tool.id) ? '✓' : '+' }}
@@ -186,7 +186,7 @@
     <div v-if="suggestions.length > 0"
          class="mt-6 p-4 bg-indigo-50 border border-indigo-200 rounded-xl">
       <p class="text-xs font-semibold text-indigo-700 mb-2">
-        💡 Empfohlene nächste Tools nach
+        💡 Recommended next tools after
         <strong>{{ toolchain.placedTools.at(-1)?.name }}</strong>:
       </p>
       <div class="flex flex-wrap gap-2">
@@ -203,7 +203,7 @@
     <div v-if="filteredTools.length === 0"
          class="text-center py-16 text-gray-400">
       <div class="text-4xl mb-3">🔍</div>
-      <p class="text-sm">Keine Tools für diesen Filter gefunden.</p>
+      <p class="text-sm">No tools found for this filter.</p>
     </div>
 
     <!-- ── Toolchain-Vorschau (Fusszeile) ───────────────────────── -->
@@ -271,10 +271,10 @@ const sortBy     = ref('week')
 const viewMode   = ref('grid')
 
 const typeFilters = [
-  { value: 'all',        label: '🔎 Alle' },
-  { value: 'normative',  label: '🏛️ Normativ' },
-  { value: 'strategic',  label: '♟️ Strategisch' },
-  { value: 'operative',  label: '⚙️ Operativ' },
+  { value: 'all',        label: '🔎 All' },
+  { value: 'normative',  label: '🏛️ Normative' },
+  { value: 'strategic',  label: '♟️ Strategic' },
+  { value: 'operative',  label: '⚙️ Operational' },
 ]
 
 const filteredTools = computed(() => {
@@ -303,7 +303,7 @@ const viewBtnClass = (val) => [
 ]
 
 const typeLabel = (type) =>
-  ({ normative: 'Normativ', strategic: 'Strategisch', operative: 'Operativ' })[type] ?? type
+  ({ normative: 'Normative', strategic: 'Strategic', operative: 'Operational' })[type] ?? type
 
 const typeBadgeClass = (type) => ({
   normative:  'bg-amber-100 text-amber-700',

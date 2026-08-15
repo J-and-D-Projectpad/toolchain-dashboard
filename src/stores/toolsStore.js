@@ -6,6 +6,8 @@ import toolsData from '../data/management-tools.json'
 export const TOOL_DOC_TYPE    = 0
 export const TOOL_DOC_SUBTYPE = 0
 
+const normalizeUrl = (u) => (u || '').replace(/\/+$/, '')
+
 export const useToolsStore = defineStore('tools', () => {
 
     const tools   = ref([])
@@ -18,12 +20,16 @@ export const useToolsStore = defineStore('tools', () => {
         try {
             const docs = await loadDocuments(TOOL_DOC_TYPE, TOOL_DOC_SUBTYPE)
             if (docs.length) {
+                const regByUrl = new Map()
+                toolsData.tools.forEach(t => regByUrl.set(normalizeUrl(t.toolUrl), t))
                 tools.value = docs.map(doc => {
                     const content = typeof doc.content === 'string'
                         ? JSON.parse(doc.content)
                         : doc.content
+                    const reg = regByUrl.get(normalizeUrl(content.toolUrl || content.url))
                     return {
                         docId: doc._id,
+                        ...(reg || {}),
                         ...content
                     }
                 })

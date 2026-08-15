@@ -9,7 +9,7 @@ const CASE_DOC_SUBTYPE = 0
 const DEFAULT_CASE = {
     id: 'pawcam',
     name: 'PawCam',
-    description: 'Standard-Toolchain für die PawCam-Fallstudie',
+    description: 'Standard toolchain for the PawCam case study',
     docId: null
 }
 

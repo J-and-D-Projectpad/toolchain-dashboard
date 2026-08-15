@@ -7,7 +7,7 @@
       <!-- Header mit + Button -->
       <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
         <h2 class="text-sm font-semibold text-gray-600 uppercase tracking-wide">Data Structures</h2>
-        <button @click="openNew" title="Neue Struktur anlegen"
+        <button @click="openNew" title="Create new structure"
                 class="w-7 h-7 bg-blue-600 text-white rounded-lg text-lg leading-none
                        hover:bg-blue-700 flex items-center justify-center">+</button>
       </div>
@@ -36,18 +36,18 @@
           <!-- Dokumente unter dieser Struktur (eingerückt) -->
           <div v-if="selected?._id === s._id">
             <div v-if="loadingDocs" class="px-8 py-2 text-xs text-gray-400 italic">
-              Lade Dokumente...
+              Loading documents...
             </div>
             <div v-else-if="documents.length === 0"
                  class="px-8 pt-2 pb-1 text-xs text-gray-400 italic">
-              Keine Dokumente vorhanden.
+              No documents available.
             </div>
             <button v-if="DOC_TYPE_MAP[s.name]"
                     @click="selectStructure(s); openNewDoc()"
                     class="w-full flex items-center gap-2 px-8 py-1.5 text-left text-xs
                            transition-colors text-blue-600 hover:text-blue-800 hover:bg-blue-50">
               <span class="text-base leading-none">+</span>
-              <span class="flex-1">{{ isDIT ? 'Neues DIT-Dokument' : 'Neues Dokument' }}</span>
+              <span class="flex-1">{{ isDIT ? 'New DIT document' : 'New document' }}</span>
             </button>
             <button v-for="doc in documents" :key="doc._id"
                     @click="selectDoc(doc)"
@@ -65,7 +65,7 @@
 
         <p v-if="filteredStructures.length === 0"
            class="text-xs text-gray-400 italic px-4 py-4">
-          Keine Strukturen gefunden.
+          No structures found.
         </p>
       </div>
     </div>
@@ -75,7 +75,7 @@
 
       <div v-if="!selected && !isCreating"
            class="flex items-center justify-center h-full text-gray-400 text-sm">
-        ← Struktur auswählen oder mit + neu erstellen
+        ← Select a structure or create a new one with +
       </div>
 
       <div v-else class="space-y-4 max-w-2xl">
@@ -86,7 +86,7 @@
             <input v-if="isEditing || isCreating"
                    v-model="editTitle"
                    class="form-input text-lg font-bold w-full"
-                   placeholder="Name der Struktur" />
+                   placeholder="Structure name" />
             <div v-else>
               <h2 class="text-xl font-bold text-gray-900">{{ selected?.name }}</h2>
               <p class="text-xs text-gray-400 font-mono mt-0.5">ID: {{ selected?._id }}</p>
@@ -98,24 +98,24 @@
               <button @click="startEdit"
                       class="px-3 py-1.5 text-xs bg-yellow-50 text-yellow-700
                              border border-yellow-200 rounded-lg hover:bg-yellow-100">
-                ✏️ Bearbeiten
+                ✏️ Edit
               </button>
               <button @click="showDeleteConfirm = true"
                       class="px-3 py-1.5 text-xs bg-red-50 text-red-700
                              border border-red-200 rounded-lg hover:bg-red-100">
-                🗑 Löschen
+                🗑 Delete
               </button>
             </template>
             <template v-if="isEditing || isCreating">
               <button @click="save" :disabled="saving"
                       class="px-3 py-1.5 text-xs bg-blue-600 text-white rounded-lg
                              hover:bg-blue-700 disabled:opacity-50">
-                {{ saving ? '⏳ ...' : '💾 Speichern' }}
+                {{ saving ? '⏳ ...' : '💾 Save' }}
               </button>
               <button @click="cancelEdit"
                       class="px-3 py-1.5 text-xs bg-gray-100 text-gray-600
                              rounded-lg hover:bg-gray-200">
-                ✕ Abbrechen
+                ✕ Cancel
               </button>
             </template>
           </div>
@@ -141,12 +141,12 @@
               <button @click="startEditDoc"
                       class="px-3 py-1 text-xs bg-yellow-50 text-yellow-700
                              border border-yellow-200 rounded-lg hover:bg-yellow-100">
-                ✏️ Bearbeiten
+                ✏️ Edit
               </button>
               <button @click="deleteSelectedDoc"
                       class="px-3 py-1 text-xs bg-red-50 text-red-700
                              border border-red-200 rounded-lg hover:bg-red-100">
-                🗑 Löschen
+                🗑 Delete
               </button>
             </div>
           </div>
@@ -154,8 +154,8 @@
             <table class="w-full text-sm">
               <thead class="bg-gray-50">
               <tr>
-                <th class="text-left px-4 py-2 text-xs font-semibold text-gray-500 w-1/3">Feld</th>
-                <th class="text-left px-4 py-2 text-xs font-semibold text-gray-500">Wert</th>
+                <th class="text-left px-4 py-2 text-xs font-semibold text-gray-500 w-1/3">Field</th>
+                <th class="text-left px-4 py-2 text-xs font-semibold text-gray-500">Value</th>
               </tr>
               </thead>
               <tbody>
@@ -187,7 +187,7 @@
              class="bg-white border border-gray-200 rounded-xl p-4 space-y-4">
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-semibold text-gray-600 uppercase tracking-wide">
-              {{ isCreatingDoc ? '➕ Neues Dokument' : '✏️ Dokument bearbeiten' }}
+              {{ isCreatingDoc ? '➕ New document' : '✏️ Edit document' }}
             </h3>
             <span class="text-xs text-gray-400 font-mono">{{ selected.name }}</span>
           </div>
@@ -210,14 +210,14 @@
               <div v-for="(item, idx) in docEditData[field.name] || []" :key="idx"
                    class="flex items-center gap-2">
                 <input v-model="docEditData[field.name][idx]"
-                       placeholder="Wert"
+                       placeholder="Value"
                        class="form-input text-sm flex-1" />
                 <button @click="removeArrayItem(field.name, idx)"
                         class="text-red-400 hover:text-red-600 text-sm px-1">✕</button>
               </div>
               <button @click="addArrayItem(field.name)"
                       class="text-xs text-blue-600 hover:text-blue-800">
-                + Eintrag hinzufügen
+                + Add entry
               </button>
             </div>
           </div>
@@ -226,11 +226,11 @@
             <button @click="saveDocument_" :disabled="saving"
                     class="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg
                            hover:bg-blue-700 disabled:opacity-50">
-              {{ saving ? '⏳ ...' : '💾 Speichern' }}
+              {{ saving ? '⏳ ...' : '💾 Save' }}
             </button>
             <button @click="cancelDocEdit"
                     class="px-4 py-2 text-sm bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200">
-              ✕ Abbrechen
+              ✕ Cancel
             </button>
           </div>
         </div>
@@ -267,25 +267,25 @@
         <!-- DIT-Hilfetext -->
         <div v-if="!isEditing && !isCreating && isDIT && selected"
              class="bg-blue-50 border border-blue-200 rounded-xl p-4 space-y-2">
-          <h3 class="text-sm font-bold text-blue-800">📖 Über Data Import Templates (DIT)</h3>
+          <h3 class="text-sm font-bold text-blue-800">📖 About Data Import Templates (DIT)</h3>
           <p class="text-xs text-blue-700 leading-relaxed">
-            <strong>Data Import Templates</strong> definieren, welche Datenstrukturen ein Tool importieren kann
-            und wie diese importiert werden.
+            <strong>Data Import Templates</strong> define which data structures a tool can import
+            and how they are imported.
           </p>
           <ul class="text-xs text-blue-700 space-y-1 list-disc list-inside">
-            <li><strong>toolID:</strong> ID des Tools, das dieses Template verwendet (z.B. <code>tows</code>, <code>pestel</code>)</li>
-            <li><strong>structures:</strong> Liste von <em>Data Import String</em>-Referenzen</li>
+            <li><strong>toolID:</strong> ID of the tool that uses this template (e.g. <code>tows</code>, <code>pestel</code>)</li>
+            <li><strong>structures:</strong> List of <em>Data Import String</em> references</li>
           </ul>
           <p class="text-xs text-blue-700 leading-relaxed pt-1">
-            Ein <strong>Data Import String</strong> beschreibt eine einzelne Importregel:
+            A <strong>Data Import String</strong> describes a single import rule:
           </p>
           <ul class="text-xs text-blue-700 space-y-1 list-disc list-inside">
-            <li><strong>templateName:</strong> Name dieser Importregel</li>
-            <li><strong>incomingStructureId:</strong> ID der Datenstruktur, die importiert wird (z.B. <code>SWOT</code>)</li>
-            <li><strong>importString:</strong> Das Mapping / der Importausdruck</li>
+            <li><strong>templateName:</strong> Name of this import rule</li>
+            <li><strong>incomingStructureId:</strong> ID of the data structure being imported (e.g. <code>SWOT</code>)</li>
+            <li><strong>importString:</strong> The mapping / import expression</li>
           </ul>
           <p class="text-xs text-blue-600 mt-1">
-            👉 Lege ein neues DIT-Dokument an, indem du auf <strong>"+ Neues DIT-Dokument"</strong> klickst.
+            👉 Create a new DIT document by clicking on <strong>"+ New DIT document"</strong>.
           </p>
         </div>
 
@@ -299,13 +299,13 @@
             <button @click="addField"
                     class="px-3 py-1 text-xs bg-blue-50 text-blue-700
                            border border-blue-200 rounded-lg hover:bg-blue-100">
-              + Feld hinzufügen
+              + Add field
             </button>
           </div>
 
           <div v-for="(field, index) in editFields" :key="index"
                class="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
-            <input v-model="field.name" placeholder="Feldname"
+            <input v-model="field.name" placeholder="Field name"
                    class="form-input text-sm flex-1" />
             <select v-model="field.type" class="form-input text-sm w-32">
               <option value="string">string</option>
@@ -315,7 +315,7 @@
               <option value="structure">structure</option>
             </select>
             <input v-if="field.type === 'array' || field.type === 'structure'"
-                   v-model="field.items" placeholder="z.B. string"
+                   v-model="field.items" placeholder="e.g. string"
                    class="form-input text-sm w-28" />
             <div v-else class="w-28 flex-shrink-0"></div>
             <button @click="removeField(index)"
@@ -324,7 +324,7 @@
 
           <p v-if="editFields.length === 0"
              class="text-sm text-gray-400 italic text-center py-2">
-            Noch keine Felder – klicke auf "+ Feld hinzufügen"
+            No fields yet – click on "+ Add field"
           </p>
         </div>
 
@@ -335,19 +335,19 @@
     <div v-if="showDeleteConfirm"
          class="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
       <div class="bg-white rounded-xl shadow-xl p-6 w-80 space-y-4">
-        <h3 class="font-bold text-gray-900">Struktur löschen?</h3>
+        <h3 class="font-bold text-gray-900">Delete structure?</h3>
         <p class="text-sm text-gray-600">
-          <strong>{{ selected?.name }}</strong> wird dauerhaft aus DocPouch gelöscht.
+          <strong>{{ selected?.name }}</strong> will be permanently deleted from DocPouch.
         </p>
         <div class="flex gap-3 justify-end">
           <button @click="showDeleteConfirm = false"
                   class="px-4 py-2 text-sm bg-gray-100 rounded-lg hover:bg-gray-200">
-            Abbrechen
+            Cancel
           </button>
           <button @click="doDelete" :disabled="saving"
                   class="px-4 py-2 text-sm bg-red-600 text-white rounded-lg
                          hover:bg-red-700 disabled:opacity-50">
-            {{ saving ? '⏳...' : '🗑 Löschen' }}
+            {{ saving ? '⏳...' : '🗑 Delete' }}
           </button>
         </div>
       </div>
@@ -420,7 +420,7 @@ async function loadAll() {
   try {
     structures.value = await listStructures()
   } catch (e) {
-    showMsg('Fehler: ' + e.message, 'error')
+    showMsg('Error: ' + e.message, 'error')
   }
 }
 
@@ -480,25 +480,25 @@ async function saveDocument_() {
   try {
     const content = JSON.parse(JSON.stringify(docEditData.value))
     const title = `${
-      isCreatingDoc.value ? 'Neu' : selectedDoc.value?.title ?? 'Dokument'
+      isCreatingDoc.value ? 'New' : selectedDoc.value?.title ?? 'Document'
     } — ${selected.value.name}`
     if (isCreatingDoc.value) {
       await saveDocument(title, docType.type, docType.subType, content)
-      showMsg('✅ Dokument erstellt.', 'ok')
+      showMsg('✅ Document created.', 'ok')
     } else if (selectedDoc.value) {
       await updateDocument(selectedDoc.value._id, {
         _id: selectedDoc.value._id,
         title: selectedDoc.value.title,
         content, type: docType.type, subType: docType.subType, public: true
       })
-      showMsg('✅ Dokument gespeichert.', 'ok')
+      showMsg('✅ Document saved.', 'ok')
     }
     isEditingDoc.value = false
     isCreatingDoc.value = false
     docEditData.value = {}
     await loadDocsForStructure(selected.value)
   } catch (e) {
-    showMsg('❌ Fehler: ' + (e.message ?? e), 'error')
+    showMsg('❌ Error: ' + (e.message ?? e), 'error')
   } finally {
     saving.value = false
   }
@@ -506,15 +506,15 @@ async function saveDocument_() {
 
 async function deleteSelectedDoc() {
   if (!selectedDoc.value) return
-  if (!confirm(`«${selectedDoc.value.title}» wirklich löschen?`)) return
+  if (!confirm(`Really delete "${selectedDoc.value.title}"?`)) return
   saving.value = true
   try {
     await removeDocument(selectedDoc.value._id)
-    showMsg('✅ Dokument gelöscht.', 'ok')
+    showMsg('✅ Document deleted.', 'ok')
     selectedDoc.value = null
     await loadDocsForStructure(selected.value)
   } catch (e) {
-    showMsg('❌ Fehler: ' + (e.message ?? e), 'error')
+    showMsg('❌ Error: ' + (e.message ?? e), 'error')
   } finally {
     saving.value = false
   }
@@ -568,10 +568,10 @@ const removeField = (i) => editFields.value.splice(i, 1)
 
 const save = async () => {
   if (!editTitle.value.trim()) {
-    showMsg('Bitte einen Namen eingeben.', 'error'); return
+    showMsg('Please enter a name.', 'error'); return
   }
   if (editFields.value.some(f => !f.name.trim())) {
-    showMsg('Alle Felder müssen einen Namen haben.', 'error'); return
+    showMsg('All fields must have a name.', 'error'); return
   }
 
   const cleanFields = editFields.value.map(f => {
@@ -587,7 +587,7 @@ const save = async () => {
       structures.value.push(created)
       selected.value   = created
       isCreating.value = false
-      showMsg('✅ Struktur erstellt.', 'ok')
+      showMsg('✅ Structure created.', 'ok')
     } else {
       await updateStructure(selected.value._id, editTitle.value.trim(), cleanFields)
       selected.value.name  = editTitle.value.trim()
@@ -595,10 +595,10 @@ const save = async () => {
       const idx = structures.value.findIndex(s => s._id === selected.value._id)
       if (idx !== -1) structures.value[idx] = { ...selected.value }
       isEditing.value = false
-      showMsg('✅ Gespeichert.', 'ok')
+      showMsg('✅ Saved.', 'ok')
     }
   } catch (e) {
-    showMsg('❌ Fehler: ' + (e.message ?? e), 'error')
+    showMsg('❌ Error: ' + (e.message ?? e), 'error')
   } finally {
     saving.value = false
   }
@@ -611,10 +611,10 @@ const doDelete = async () => {
     structures.value    = structures.value.filter(s => s._id !== selected.value._id)
     selected.value      = null
     showDeleteConfirm.value = false
-    showMsg('✅ Struktur gelöscht.', 'ok')
+    showMsg('✅ Structure deleted.', 'ok')
   } catch (e) {
     showDeleteConfirm.value = false
-    showMsg('❌ Fehler: ' + (e.message ?? e), 'error')
+    showMsg('❌ Error: ' + (e.message ?? e), 'error')
   } finally {
     saving.value = false
   }

@@ -12,6 +12,10 @@ const NAME_TO_KEY = {
     SysConsens:   'SYS_CONSENS',
     Vision:       'VISION_MISSION_VALUES',
     DistanceCore: 'DISTANCE_CORE',
+    Kano:         'KANO',
+    TAMSAMSOM:    'TAM_SAM_SOM',
+    Ranker:       'RANKER',
+    ToolManager:  'TOOL_MANAGER',
 }
 
 const TYPE_MAP = { normative: 1, strategic: 2, operative: 3 }
@@ -27,46 +31,46 @@ const TOOL_STRUCTURES = [
   {
     title: 'SWOT',
     fields: [
-      { name: 'strengths', label: 'Stärken (Strengths)', type: 'string', multi: true, icon: '💪', placeholder: 'Stärke eintragen…' },
-      { name: 'weaknesses', label: 'Schwächen (Weaknesses)', type: 'string', multi: true, icon: '⚠️', placeholder: 'Schwäche eintragen…' },
-      { name: 'opportunities', label: 'Chancen (Opportunities)', type: 'string', multi: true, icon: '🌟', placeholder: 'Chance eintragen…' },
-      { name: 'threats', label: 'Risiken (Threats)', type: 'string', multi: true, icon: '🔥', placeholder: 'Risiko eintragen…' },
+      { name: 'strengths', label: 'Strengths', type: 'string', multi: true, icon: '💪', placeholder: 'Enter a strength…' },
+      { name: 'weaknesses', label: 'Weaknesses', type: 'string', multi: true, icon: '⚠️', placeholder: 'Enter a weakness…' },
+      { name: 'opportunities', label: 'Opportunities', type: 'string', multi: true, icon: '🌟', placeholder: 'Enter an opportunity…' },
+      { name: 'threats', label: 'Threats', type: 'string', multi: true, icon: '🔥', placeholder: 'Enter a threat…' },
     ]
   },
   {
     title: 'PESTEL',
     fields: [
-      { name: 'political', label: 'Politisch', type: 'string', multi: true, icon: '🏛️', placeholder: 'Politischer Faktor…' },
-      { name: 'economic', label: 'Wirtschaftlich', type: 'string', multi: true, icon: '💰', placeholder: 'Wirtschaftlicher Faktor…' },
-      { name: 'social', label: 'Sozial', type: 'string', multi: true, icon: '👥', placeholder: 'Sozialer Faktor…' },
-      { name: 'technological', label: 'Technologisch', type: 'string', multi: true, icon: '⚙️', placeholder: 'Technologischer Faktor…' },
-      { name: 'environmental', label: 'Umwelt', type: 'string', multi: true, icon: '🌿', placeholder: 'Umweltfaktor…' },
-      { name: 'legal', label: 'Rechtlich', type: 'string', multi: true, icon: '⚖️', placeholder: 'Rechtlicher Faktor…' },
+      { name: 'political', label: 'Political', type: 'string', multi: true, icon: '🏛️', placeholder: 'Political factor…' },
+      { name: 'economic', label: 'Economic', type: 'string', multi: true, icon: '💰', placeholder: 'Economic factor…' },
+      { name: 'social', label: 'Social', type: 'string', multi: true, icon: '👥', placeholder: 'Social factor…' },
+      { name: 'technological', label: 'Technological', type: 'string', multi: true, icon: '⚙️', placeholder: 'Technological factor…' },
+      { name: 'environmental', label: 'Environment', type: 'string', multi: true, icon: '🌿', placeholder: 'Environmental factor…' },
+      { name: 'legal', label: 'Legal', type: 'string', multi: true, icon: '⚖️', placeholder: 'Legal factor…' },
     ]
   },
   {
     title: 'TOWS',
     fields: [
-      { name: 'so_strategies', label: 'SO-Strategien', type: 'string', multi: true, icon: '🚀', placeholder: 'SO-Strategie…' },
-      { name: 'wo_strategies', label: 'WO-Strategien', type: 'string', multi: true, icon: '🔧', placeholder: 'WO-Strategie…' },
-      { name: 'st_strategies', label: 'ST-Strategien', type: 'string', multi: true, icon: '🛡️', placeholder: 'ST-Strategie…' },
-      { name: 'wt_strategies', label: 'WT-Strategien', type: 'string', multi: true, icon: '⚠️', placeholder: 'WT-Strategie…' },
+      { name: 'so_strategies', label: 'SO Strategies', type: 'string', multi: true, icon: '🚀', placeholder: 'SO strategy…' },
+      { name: 'wo_strategies', label: 'WO Strategies', type: 'string', multi: true, icon: '🔧', placeholder: 'WO strategy…' },
+      { name: 'st_strategies', label: 'ST Strategies', type: 'string', multi: true, icon: '🛡️', placeholder: 'ST strategy…' },
+      { name: 'wt_strategies', label: 'WT Strategies', type: 'string', multi: true, icon: '⚠️', placeholder: 'WT strategy…' },
     ]
   },
   {
     title: 'Scoring',
     fields: [
-      { name: 'criteria', label: 'Kriterien', type: 'string', multi: true, icon: '📋', placeholder: 'Kriterium…' },
-      { name: 'options', label: 'Optionen', type: 'string', multi: true, icon: '🎯', placeholder: 'Option…' },
-      { name: 'scores', label: 'Bewertungen', type: 'string', multi: true, icon: '📊', placeholder: 'Bewertung…' },
+      { name: 'criteria', label: 'Criteria', type: 'string', multi: true, icon: '📋', placeholder: 'Criterion…' },
+      { name: 'options', label: 'Options', type: 'string', multi: true, icon: '🎯', placeholder: 'Option…' },
+      { name: 'scores', label: 'Ratings', type: 'string', multi: true, icon: '📊', placeholder: 'Rating…' },
     ]
   },
   {
     title: 'SysConsens',
     fields: [
-      { name: 'proposals', label: 'Vorschläge', type: 'string', multi: true, icon: '💡', placeholder: 'Vorschlag…' },
-      { name: 'votes', label: 'Abstimmungen', type: 'string', multi: true, icon: '🗳️', placeholder: 'Abstimmung…' },
-      { name: 'result', label: 'Ergebnis', type: 'string', icon: '✅', placeholder: 'Ergebnis…' },
+      { name: 'proposals', label: 'Proposals', type: 'string', multi: true, icon: '💡', placeholder: 'Proposal…' },
+      { name: 'votes', label: 'Votes', type: 'string', multi: true, icon: '🗳️', placeholder: 'Vote…' },
+      { name: 'result', label: 'Result', type: 'string', icon: '✅', placeholder: 'Result…' },
     ]
   },
   {
@@ -74,15 +78,15 @@ const TOOL_STRUCTURES = [
     fields: [
       { name: 'vision', label: 'Vision', type: 'string', icon: '🔭', placeholder: 'Vision…' },
       { name: 'mission', label: 'Mission', type: 'string', icon: '🎯', placeholder: 'Mission…' },
-      { name: 'values', label: 'Werte', type: 'string', multi: true, icon: '💎', placeholder: 'Wert…' },
+      { name: 'values', label: 'Values', type: 'string', multi: true, icon: '💎', placeholder: 'Value…' },
     ]
   },
   {
     title: 'DistanceCore',
     fields: [
-      { name: 'core_elements', label: 'Kernelemente', type: 'string', multi: true, icon: '🎯', placeholder: 'Kernelement…' },
-      { name: 'distance_factors', label: 'Distanzfaktoren', type: 'string', multi: true, icon: '📏', placeholder: 'Distanzfaktor…' },
-      { name: 'analysis', label: 'Analyse', type: 'string', icon: '📝', placeholder: 'Analyse…' },
+      { name: 'core_elements', label: 'Core elements', type: 'string', multi: true, icon: '🎯', placeholder: 'Core element…' },
+      { name: 'distance_factors', label: 'Distance factors', type: 'string', multi: true, icon: '📏', placeholder: 'Distance factor…' },
+      { name: 'analysis', label: 'Analysis', type: 'string', icon: '📝', placeholder: 'Analysis…' },
     ]
   },
 ]

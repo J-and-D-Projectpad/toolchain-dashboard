@@ -11,7 +11,7 @@ export function useToolForm(structureName) {
   useLogbookEntry()
 
   const docType = DOC_TYPES[structureName]
-  if (!docType) throw new Error(`useToolForm: unbekannte Struktur "${structureName}"`)
+  if (!docType) throw new Error(`useToolForm: unknown structure "${structureName}"`)
 
   const structure = ref(null)
   const fields = ref([])
@@ -74,7 +74,7 @@ export function useToolForm(structureName) {
 
   async function save() {
     try {
-      saveMsg.value = 'Speichere…'
+      saveMsg.value = 'Saving…'
       saveMsgType.value = 'ok'
       const content = {
         structureID: structure.value?._id ?? null,
@@ -89,7 +89,7 @@ export function useToolForm(structureName) {
       form.value = emptyForm()
       showForm.value = false
       await loadAll()
-      saveMsg.value = '✅ Gespeichert'
+      saveMsg.value = '✅ Saved'
     } catch (e) {
       saveMsg.value = '❌ ' + e.message
       saveMsgType.value = 'error'

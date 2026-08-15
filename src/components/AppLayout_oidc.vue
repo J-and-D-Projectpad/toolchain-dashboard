@@ -7,11 +7,11 @@
       <div class="bg-white rounded-xl shadow-lg p-8 w-full max-w-sm text-center">
         <div class="text-4xl mb-4">🔐</div>
         <h2 class="text-xl font-semibold text-gray-900 mb-2">toolchain-dashboard</h2>
-        <p class="text-gray-500 text-sm mb-6">Bitte melde dich mit deinem DocPouch-Account an.</p>
+        <p class="text-gray-500 text-sm mb-6">Please sign in with your DocPouch account.</p>
         <p v-if="auth.errorMessage" class="text-red-600 text-sm mb-4">{{ auth.errorMessage }}</p>
         <button @click="auth.startLogin()" :disabled="auth.loading"
                 class="btn-primary w-full">
-          {{ auth.loading ? 'Weiterleiten…' : 'Mit DocPouch anmelden' }}
+          {{ auth.loading ? 'Redirecting…' : 'Sign in with DocPouch' }}
         </button>
       </div>
     </div>
@@ -45,11 +45,11 @@
             </a>
 
             <router-link to="/docpouch" class="hover:text-white transition-colors">
-              📄 {{ totalDocs }} Dokumente
+              📄 {{ totalDocs }} Documents
             </router-link>
 
             <router-link to="/structures" class="hover:text-white transition-colors">
-              📐 {{ totalStructures }} Strukturen
+              📐 {{ totalStructures }} Structures
             </router-link>
 
           </div>

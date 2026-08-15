@@ -5,21 +5,50 @@ import App from './App.vue'
 import './assets/styles/main.css'
 import { useAuthStore } from './stores/auth.js'
 
-const app = createApp(App)
-const pinia = createPinia()
-app.use(pinia)
-app.use(router)
+const VERSION_KEY = 'dashboard_app_version'
+const RELOADED_KEY = 'dashboard_checked_version'
+const BASE = import.meta.env.BASE_URL
 
-const auth = useAuthStore()
-
-router.beforeEach(async (to) => {
-    if (!auth.initialized) await auth.initOidc()
-    if (!auth.loggedIn && to.name !== 'home') {
-        return { name: 'home' }
+async function ensureCurrentVersion() {
+    try {
+        const res = await fetch(`${BASE}version.json?cb=${Date.now()}`, { cache: 'no-store' })
+        const data = await res.json()
+        const remote = data && data.version ? data.version : null
+        if (!remote) return
+        const local = localStorage.getItem(VERSION_KEY)
+        if (local !== remote) {
+            localStorage.setItem(VERSION_KEY, remote)
+            const alreadyReloaded = sessionStorage.getItem(RELOADED_KEY) === '1'
+            if (alreadyReloaded) return
+            sessionStorage.setItem(RELOADED_KEY, '1')
+            window.location.reload()
+        }
+    } catch (e) {
+        console.warn('Version check skipped:', e)
     }
-    if (to.meta.requiresAdmin && !auth.isAdmin) {
-        return { name: 'home' }
-    }
-})
+}
 
-app.mount('#app')
+async function boot() {
+    await ensureCurrentVersion()
+
+    const app = createApp(App)
+    const pinia = createPinia()
+    app.use(pinia)
+    app.use(router)
+
+    const auth = useAuthStore()
+
+    router.beforeEach(async (to) => {
+        if (!auth.initialized) await auth.initOidc()
+        if (!auth.loggedIn && to.name !== 'home') {
+            return { name: 'home' }
+        }
+        if (to.meta.requiresAdmin && !auth.isAdmin) {
+            return { name: 'home' }
+        }
+    })
+
+    app.mount('#app')
+}
+
+boot()

@@ -15,9 +15,15 @@ const client = new DocPouchClient(DOCPOUCH_URL)
 // OIDC-Konfiguration
 // client_id kommt aus register.mjs (einmalig ausführen)
 // =============================================================================
+const IS_LOCAL = DOCPOUCH_URL.startsWith('http://localhost')
+
+const CLIENT_ID = IS_LOCAL
+    ? 'tKzxHjHwGVZQby_LYItBGEdse77YVv8Od01W8UNHBp_'   // lokal registriert (localhost:3030)
+    : 'jy5tBsrF9quMzxHP9P2vjOr2NAEpW_eca8NyTNh9zAU'   // Produktions-Registrierung (docpouch.pantek.app)
+
 export const OIDC_CONFIG = {
     issuer:      `${DOCPOUCH_URL}/oidc`,
-    clientId:    'jy5tBsrF9quMzxHP9P2vjOr2NAEpW_eca8NyTNh9zAU',
+    clientId:    CLIENT_ID,
 
     redirectUri: window.location.origin + '/Dashboard/',
     scope:       'openid profile email offline_access',

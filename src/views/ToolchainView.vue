@@ -4,7 +4,7 @@
     <!-- LINKE SPALTE: Tool-Bibliothek -->
     <div class="w-64 bg-white border-r border-gray-200 p-3 flex flex-col flex-shrink-0">
       <h2 class="text-sm font-semibold text-gray-600 uppercase tracking-wide mb-3">
-        Tool-Bibliothek
+        Tool Library
       </h2>
       <div class="space-y-2 overflow-y-auto flex-1">
         <div v-for="tool in toolLibrary" :key="tool.id"
@@ -20,6 +20,12 @@
                     title="Ins Workspace hinzufügen">
               + Add
             </button>
+            <a v-if="tool.toolUrl"
+               :href="tool.toolUrl"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="w-6 h-6 flex items-center justify-center rounded bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-bold"
+               title="Tool in neuem Tab öffnen">↗</a>
           </div>
         </div>
       </div>
@@ -34,17 +40,13 @@
           <h1 class="text-base font-semibold">ToolChain Workspace</h1>
           <span v-if="isConnecting"
                 class="text-xs bg-yellow-100 border border-yellow-400 text-yellow-800 px-2 py-1 rounded">
-            🔗 Verbindungsmodus: Klicke Ziel-Tool
+            🔗 Connection mode: click target tool
           </span>
         </div>
         <div class="flex gap-2">
           <button v-if="isConnecting" @click="cancelConnection"
                   class="px-3 py-1.5 bg-gray-500 text-white text-xs rounded hover:bg-gray-600">
-            Abbrechen
-          </button>
-          <button @click="clearWorkspace"
-                  class="px-3 py-1.5 bg-red-500 text-white text-xs rounded hover:bg-red-600">
-            Leeren
+            Cancel
           </button>
         </div>
       </div>
@@ -60,8 +62,8 @@
              class="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div class="text-center text-gray-400">
             <div class="text-5xl mb-3">🔗</div>
-            <p class="text-sm font-medium">Tools hierher ziehen</p>
-            <p class="text-xs mt-1">oder "Add" klicken</p>
+            <p class="text-sm font-medium">Drag tools here</p>
+            <p class="text-xs mt-1">or click "Add"</p>
           </div>
         </div>
 
@@ -120,10 +122,10 @@
 
       <!-- Status -->
       <div class="bg-white border-t border-gray-100 px-4 py-2 flex justify-between items-center">
-        <span class="text-xs text-gray-500">{{ toolCount }} Tools · {{ connectionCount }} Verbindungen</span>
+        <span class="text-xs text-gray-500">{{ toolCount }} tools · {{ connectionCount }} connections</span>
         <div class="flex gap-2">
           <span v-if="saveMsg" :class="saveMsgType === 'ok' ? 'text-emerald-600' : 'text-red-600'" class="text-xs">{{ saveMsg }}</span>
-          <button @click="saveChain" class="px-4 py-1.5 bg-indigo-600 text-white text-xs rounded hover:bg-indigo-700">💾 Speichern</button>
+          <button @click="saveChain" class="px-4 py-1.5 bg-indigo-600 text-white text-xs rounded hover:bg-indigo-700">💾 Save</button>
         </div>
       </div>
     </div>
@@ -183,7 +185,12 @@ watch(() => caseStore.activeCaseId, (id) => {
 const addToolToWorkspace = (tool) => store.addTool(tool)
 
 const openTool = (tool) => {
-  if (tool.link) router.push(tool.link)
+  if (!tool.link) return
+  if (/^https?:\/\//i.test(tool.link)) {
+    window.open(tool.link, '_blank', 'noopener')
+  } else {
+    router.push(tool.link)
+  }
 }
 
 // ── Verbindungen ──
@@ -211,12 +218,6 @@ const cancelConnection = () => {
 const removeConnection = (id) => store.removeConnection(id)
 
 const removeTool = (instanceId) => store.removeTool(instanceId)
-
-const clearWorkspace = () => {
-  if (placedTools.value.length > 0 && confirm('Workspace wirklich leeren?')) {
-    store.clearAll()
-  }
-}
 
 // ── Bezier Kurven ──
 const bezierPath = (conn) => {
@@ -280,7 +281,7 @@ const startToolDrag = (event, tool) => {
 // ── Speichern ──
 async function saveChain() {
   try {
-    saveMsg.value = 'Speichere…'
+    saveMsg.value = 'Saving…'
     saveMsgType.value = 'ok'
     const content = {
       placedTools: JSON.parse(JSON.stringify(placedTools.value)),
@@ -289,7 +290,7 @@ async function saveChain() {
     }
     store.setChainDoc(content)
     await caseStore.saveToolchain(content)
-    saveMsg.value = '✅ Gespeichert'
+    saveMsg.value = '✅ Saved'
   } catch (e) {
     saveMsg.value = '❌ ' + e.message
     saveMsgType.value = 'error'

@@ -89,7 +89,7 @@ export const useAuthStore = defineStore('auth', () => {
             }
         } catch (e) {
             console.warn('OIDC-Init:', e.message)
-            errorMessage.value = 'Sitzung abgelaufen – bitte neu anmelden.'
+            errorMessage.value = 'Session expired – please sign in again.'
         } finally {
             initialized.value = true
             loading.value = false
@@ -116,7 +116,7 @@ export const useAuthStore = defineStore('auth', () => {
             ['docpouch_oidc_state','docpouch_oidc_code_verifier',
               'docpouch_oidc_issuer','docpouch_oidc_client_id',
               'docpouch_oidc_redirect_uri'].forEach(k => sessionStorage.removeItem(k))
-            errorMessage.value = 'OIDC-Callback ungültig.'
+            errorMessage.value = 'Invalid OIDC callback.'
             loggedIn.value = false
             return
         }
@@ -137,7 +137,7 @@ export const useAuthStore = defineStore('auth', () => {
         })
 
         if (!resp.ok) {
-            errorMessage.value = 'Token-Exchange fehlgeschlagen (' + resp.status + ')'
+            errorMessage.value = 'Token exchange failed (' + resp.status + ')'
             loggedIn.value = false
             return
         }
@@ -185,7 +185,7 @@ export const useAuthStore = defineStore('auth', () => {
             })
             window.location.href = `${discovery.authorization_endpoint}?${loginParams}`
         } catch (e) {
-            errorMessage.value = 'Login fehlgeschlagen: ' + e.message
+            errorMessage.value = 'Login failed: ' + e.message
             loading.value = false
         }
     }
