@@ -185,12 +185,29 @@ watch(() => caseStore.activeCaseId, (id) => {
 // ── Tool Aktionen ──
 const addToolToWorkspace = (tool) => store.addTool(tool)
 
+const caseDocId = computed(() => caseStore.activeCase?.docId || '')
+
+// Öffnet ein platziertes Tool im Case-/Instanz-Kontext (dynamischer Datenfluss).
+const buildContextUrl = (tool) => {
+  const base = openToolUrl(tool)
+  if (!base) return base
+  const params = new URLSearchParams()
+  if (caseDocId.value) params.set('case', caseDocId.value)
+  params.set('instance', tool.instanceId)
+  const sep = base.includes('?') ? '&' : '?'
+  return base + sep + params.toString()
+}
+
 const openTool = (tool) => {
-  if (!tool.link) return
-  if (/^https?:\/\//i.test(tool.link)) {
-    window.open(openToolUrl(tool), '_blank', 'noopener')
-  } else {
-    router.push(tool.link)
+  // Bevorzugt das externe Standalone-Tool im Case-/Instanz-Kontext (dynamischer Datenfluss).
+  const external = tool.toolUrl || (tool.link && /^https?:\/\//i.test(tool.link) ? tool.link : null)
+  if (external) {
+    window.open(buildContextUrl({ ...tool, toolUrl: external }), '_blank', 'noopener')
+  } else if (tool.link) {
+    router.push({
+      path: tool.link,
+      query: { case: caseDocId.value || undefined, instance: tool.instanceId }
+    })
   }
 }
 
