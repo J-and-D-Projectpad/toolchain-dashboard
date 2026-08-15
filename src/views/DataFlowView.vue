@@ -49,16 +49,8 @@
 
         <!-- add mapping form -->
         <div class="border-t border-gray-100 pt-3">
-          <div class="flex flex-wrap items-center gap-2 text-sm mb-2">
-            <select v-model="form[conn.id].sourceStructure"
-                    class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white"
-                    @change="onSourceStructureChange(conn.id)">
-              <option value="" disabled>source structure…</option>
-              <option v-for="s in toolStructures(toolName(conn.startId))" :key="s._id" :value="s.name">
-                {{ s.name }} ({{ s.type }}/{{ s.subType }})
-              </option>
-            </select>
-            <span class="text-gray-400">→</span>
+          <div class="flex flex-wrap items-center gap-2 text-sm mb-3">
+            <span class="font-medium text-gray-700">Input in {{ toolName(conn.endId) }}:</span>
             <select v-model="form[conn.id].targetField"
                     class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white">
               <option value="" disabled>target field…</option>
@@ -73,15 +65,22 @@
             </button>
           </div>
 
-          <!-- field checkboxes of the selected source structure -->
-          <div v-if="selectedFields(conn.id).length" class="text-xs text-gray-600">
-            <span class="font-medium">Felder des Quell-Dokuments:</span>
-            <label v-for="f in selectedFields(conn.id)" :key="f" class="inline-flex items-center gap-1.5 mr-3 mt-1">
-              <input type="checkbox" :value="f" v-model="form[conn.id].selectedFields" />
-              {{ f }}
-            </label>
+          <!-- Alle Quell-Strukturen mit ihren Feldern als Checkbox-Listen -->
+          <div v-for="s in sourceStructuresFor(conn)" :key="s._id" class="mb-3">
+            <div class="text-sm font-medium text-gray-700">
+              {{ s.name }} <span class="text-gray-400 text-xs">({{ s.type }}/{{ s.subType }})</span>
+            </div>
+            <div class="flex flex-wrap gap-x-4 gap-y-1 mt-1">
+              <label v-for="f in structureFields(s)" :key="f"
+                     class="inline-flex items-center gap-1.5 text-xs text-gray-600">
+                <input type="checkbox" :value="s.name + '::' + f" v-model="form[conn.id].selectedFields" />
+                {{ f }}
+              </label>
+            </div>
           </div>
-          <p v-else class="text-xs text-gray-400">Bitte zuerst eine Quell-Struktur wählen.</p>
+          <p v-if="!sourceStructuresFor(conn).length" class="text-xs text-gray-400">
+            Keine Strukturen für {{ toolName(conn.startId) }} registriert.
+          </p>
         </div>
       </div>
     </div>
@@ -170,23 +169,21 @@ function targetFields(instanceId) {
   return [...set]
 }
 
-// Felder der gewählten Quell-Struktur (ohne Meta-Felder)
-function selectedFields(connId) {
-  const f = form[connId]
-  if (!f || !f.sourceStructure) return []
-  const s = structures.value.find(x => x.name === f.sourceStructure)
-  if (!s) return []
-  const meta = new Set(['analysisId', 'sourceDocs', 'inheritedData', '_id', 'id'])
-  return (s.fields || []).map(x => x.name).filter(n => !meta.has(n))
+const META_FIELDS = new Set(['analysisId', 'sourceDocs', 'inheritedData', '_id', 'id'])
+
+// Strukturen des Quell-Tools dieser Verbindung
+function sourceStructuresFor(conn) {
+  return toolStructures(toolName(conn.startId))
 }
 
-function onSourceStructureChange(connId) {
-  if (form[connId]) form[connId].selectedFields = []
+// Daten-Felder einer Struktur (ohne Meta-Felder)
+function structureFields(s) {
+  return (s.fields || []).map(x => x.name).filter(n => !META_FIELDS.has(n))
 }
 
 function canAdd(conn) {
   const f = form[conn.id]
-  return f && f.sourceStructure && f.targetField && f.selectedFields && f.selectedFields.length > 0
+  return f && f.targetField && f.selectedFields && f.selectedFields.length > 0
 }
 
 const mappingsFor = (conn) =>
@@ -200,20 +197,30 @@ const targetLabel = (m) => {
 function addMapping(conn) {
   const f = form[conn.id]
   if (!canAdd(conn)) return
-  const st = structures.value.find(s => s.name === f.sourceStructure)
-  toolchain.addDataFlowMapping({
-    sourceInstanceId: conn.startId,
-    targetInstanceId: conn.endId,
-    sourceToolName: toolName(conn.startId),
-    targetToolName: toolName(conn.endId),
-    sourceStructure: f.sourceStructure,
-    sourceType: st ? st.type : undefined,
-    sourceSubType: st ? st.subType : undefined,
-    targetField: f.targetField,
-    forwarded: !!f.forwarded,
-    fieldMappings: (f.selectedFields || []).map(name => ({ source: name, target: f.targetField })),
+  // Getickte Felder nach Quell-Struktur gruppieren -> je Struktur ein Mapping
+  const byStructure = {}
+  ;(f.selectedFields || []).forEach((v) => {
+    const idx = v.lastIndexOf('::')
+    const structName = v.slice(0, idx)
+    const field = v.slice(idx + 2)
+    if (!byStructure[structName]) byStructure[structName] = []
+    byStructure[structName].push(field)
   })
-  f.sourceStructure = ''
+  Object.entries(byStructure).forEach(([structName, fields]) => {
+    const st = structures.value.find(s => s.name === structName)
+    toolchain.addDataFlowMapping({
+      sourceInstanceId: conn.startId,
+      targetInstanceId: conn.endId,
+      sourceToolName: toolName(conn.startId),
+      targetToolName: toolName(conn.endId),
+      sourceStructure: structName,
+      sourceType: st ? st.type : undefined,
+      sourceSubType: st ? st.subType : undefined,
+      targetField: f.targetField,
+      forwarded: !!f.forwarded,
+      fieldMappings: fields.map(name => ({ source: name, target: f.targetField })),
+    })
+  })
   f.targetField = ''
   f.forwarded = false
   f.selectedFields = []
@@ -225,6 +232,6 @@ function removeMapping(id) {
 
 // Initialisieren: pro Verbindung ein Formular-Slot anlegen
 toolchain.connections.forEach((c) => {
-  if (!form[c.id]) form[c.id] = { sourceStructure: '', targetField: '', forwarded: false, selectedFields: [] }
+  if (!form[c.id]) form[c.id] = { targetField: '', forwarded: false, selectedFields: [] }
 })
 </script>
