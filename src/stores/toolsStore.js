@@ -6,6 +6,10 @@ import toolsData from '../data/management-tools.json'
 export const TOOL_DOC_TYPE    = 0
 export const TOOL_DOC_SUBTYPE = 0
 
+export const TOOL_MANAGER_ID = 11
+export const isToolManager = (t) =>
+  t && (t.id === TOOL_MANAGER_ID || (t.name || '').toLowerCase() === 'toolmanager')
+
 const normalizeUrl = (u) => (u || '').replace(/\/+$/, '')
 
 export const useToolsStore = defineStore('tools', () => {

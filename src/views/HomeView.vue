@@ -232,7 +232,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useToolchainStore } from '../stores/toolchainStore.js'
-import { useToolsStore } from '../stores/toolsStore.js'
+import { useToolsStore, isToolManager } from '../stores/toolsStore.js'
 import { useCaseStore } from '../stores/caseStore.js'
 
 const toolchain = useToolchainStore()
@@ -263,7 +263,7 @@ async function createNewCase() {
     toolchain.loadForCase(caseStore.activeCaseId)
 }
 
-const tools = computed(() => toolsStore.tools)
+const tools = computed(() => toolsStore.tools.filter(t => !isToolManager(t)))
 
 // ── Filter & Sortierung ───────────────────────────────────────
 const activeType = ref('all')
