@@ -3,14 +3,20 @@
     <div>
       <h2 class="text-2xl font-bold text-gray-900">🔀 Data Flow</h2>
       <p class="text-sm text-gray-500 mt-1">
-        Ticke die Felder eines Quell-Tools, die als Input in das nächste Tool fliessen.
-        Weitervererbte (forwarded) Daten reichen bis ans Ende der Kette.
+        Tick the fields of a source tool that flow into the next tool as input.
+        Forwarded data keeps flowing all the way down the chain.
       </p>
       <label class="inline-flex items-center gap-1.5 text-xs text-gray-600 mt-2">
-        <input type="checkbox" v-model="hideMeta" /> Metadaten ausblenden (name, desc, title, …)
+        <input type="checkbox" v-model="hideMeta" /> Hide metadata fields (name, desc, title, …)
       </label>
       <button @click="loadExample" class="ml-3 px-3 py-1 bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs rounded-lg hover:bg-indigo-100">
-        🐾 PawCam-Beispiel laden
+        🐾 Load Example
+      </button>
+      <button @click="exportMarkdown" class="ml-2 px-3 py-1 bg-gray-50 border border-gray-300 text-gray-700 text-xs rounded-lg hover:bg-gray-100" title="Overview as Markdown">
+        📄 Overview MD
+      </button>
+      <button @click="exportPDF" class="ml-1 px-3 py-1 bg-gray-50 border border-gray-300 text-gray-700 text-xs rounded-lg hover:bg-gray-100" title="Overview as PDF (print)">
+        🖨 Overview PDF
       </button>
     </div>
 
@@ -56,7 +62,7 @@
         <!-- add mapping form -->
         <div class="border-t border-gray-100 pt-3">
           <div class="flex flex-wrap items-center gap-2 text-sm mb-3">
-            <span class="font-medium text-gray-700">Input in {{ toolName(conn.endId) }}:</span>
+            <span class="font-medium text-gray-700">Input into {{ toolName(conn.endId) }}:</span>
             <select v-model="form[conn.id].targetField"
                     class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white">
               <option value="" disabled>target field…</option>
@@ -71,7 +77,7 @@
             </button>
             <button @click="toggleStructures(conn.id)"
                     class="px-3 py-1.5 border border-gray-300 text-gray-600 text-xs rounded-lg hover:bg-gray-50">
-              {{ collapsed[conn.id] ? '▸ Strukturen zeigen' : '▾ Strukturen verbergen' }}
+              {{ collapsed[conn.id] ? '▸ Show structures' : '▾ Hide structures' }}
             </button>
           </div>
 
@@ -90,7 +96,7 @@
               </div>
             </div>
             <p v-if="!sourceStructuresFor(conn).length" class="text-xs text-gray-400">
-              Keine Strukturen für {{ toolName(conn.startId) }} registriert.
+              No structures registered for {{ toolName(conn.startId) }}.
             </p>
           </div>
         </div>
@@ -102,11 +108,11 @@
 
     <!-- documents used (traceability) -->
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
-      <h3 class="text-base font-semibold text-gray-800 mb-3">📄 Referenz-Dokumente der Mappings</h3>
+      <h3 class="text-base font-semibold text-gray-800 mb-3">📄 Mapping reference documents</h3>
       <div v-if="refDocs.length === 0 && Object.keys(toolchain.documentsUsed).length === 0"
            class="text-sm text-gray-400">
-        Noch keine Mappings (oder keine Quell-Dokumente gefunden). Nach dem Anlegen eines Mappings
-        erscheint hier das aktuellste Dokument der Quell-Struktur.
+        No mappings yet (or no source documents found). After adding a mapping,
+        the latest document of the source structure appears here.
       </div>
       <div class="space-y-2">
         <div v-for="r in refDocs" :key="r.mappingId"
@@ -115,11 +121,11 @@
             {{ r.sourceToolName }} → {{ r.targetToolName }}
             <span class="text-xs text-gray-400">({{ r.sourceStructure }})</span>
           </div>
-          <div class="text-xs text-gray-500">📄 {{ r.docId }} — {{ r.title || 'ohne Titel' }}</div>
+          <div class="text-xs text-gray-500">📄 {{ r.docId }} — {{ r.title || 'untitled' }}</div>
         </div>
         <div v-for="(info, instanceId) in toolchain.documentsUsed" :key="'used-' + instanceId"
              class="bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 text-sm">
-          <div class="font-medium text-gray-700">#{{ instanceId }} — {{ info.toolName || '?' }} (importiert)</div>
+          <div class="font-medium text-gray-700">#{{ instanceId }} — {{ info.toolName || '?' }} (imported)</div>
           <div class="text-xs text-gray-500">doc: {{ info.docId || '—' }}</div>
           <div v-if="info.importedFrom?.length" class="text-xs text-gray-500">
             imported from:
@@ -247,9 +253,89 @@ function toggleStructures(connId) {
 }
 
 function loadExample() {
-  const added = toolchain.applyDefaultDataFlow()
+  const ok = toolchain.buildExampleToolchain(toolsStore.registeredTools)
+  if (!ok) { alert('Chain tools not found. Open the Library first.'); return }
   loadReferencedDocs()
-  alert(added > 0 ? `PawCam-Beispiel angewendet (${added} Mappings)` : 'Keine neuen Mappings (schon vorhanden oder Tools nicht verknüpft)')
+  alert('PawCam example toolchain loaded (tools, links and data flow reset).')
+}
+
+// ── Übersicht über die gesamte Toolchain (welches Tool, welches Feld, Inhalt) ──
+function formatValue(v) {
+  if (Array.isArray(v)) {
+    return v.map((x) => x && typeof x === 'object'
+      ? (x.text || x.title || x.label || JSON.stringify(x))
+      : String(x)).join('; ')
+  }
+  if (v && typeof v === 'object') return JSON.stringify(v)
+  return String(v ?? '')
+}
+
+async function buildOverview() {
+  const out = []
+  for (const t of toolchain.placedTools) {
+    const tool = toolForName(t.name)
+    const assign = tool?.assignments ? Object.values(tool.assignments).find(a => a && a.type != null) : null
+    if (!assign) continue
+    try {
+      const docs = await loadDocuments(assign.type, assign.subType)
+      if (!docs || !docs.length) continue
+      const content = docs[0].content || {}
+      const rows = Object.entries(content)
+        .filter(([k]) => !META_FIELDS.has(k))
+        .map(([k, v]) => ({ field: k, value: formatValue(v) }))
+      out.push({ tool: t.name, docId: docs[0]._id, rows })
+    } catch (e) { /* einzelnes Tool ignorieren */ }
+  }
+  return out
+}
+
+async function exportMarkdown() {
+  const overview = await buildOverview()
+  let md = `# Toolchain Overview\n\nCase: ${caseStore.activeCase?.name || '—'}\n\n`
+  if (!overview.length) md += '_No documents found._\n'
+  for (const o of overview) {
+    md += `## ${o.tool}\n\nDoc: ${o.docId}\n\n| Field | Content |\n|---|---|\n`
+    for (const r of o.rows) md += `| ${r.field} | ${String(r.value).replace(/\|/g, '\\|')} |\n`
+    md += '\n'
+  }
+  const blob = new Blob([md], { type: 'text/markdown' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'toolchain-overview.md'
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+async function exportPDF() {
+  const overview = await buildOverview()
+  let html = `<html><head><title>Toolchain Overview</title>
+    <style>
+      body{font-family:Helvetica,Arial,sans-serif;margin:30px;color:#222}
+      h1{color:#2b6cb0;border-bottom:2px solid #2b6cb0;padding-bottom:6px}
+      h2{color:#2c3e50;margin-top:26px}
+      p.doc{color:#888;font-size:12px}
+      table{border-collapse:collapse;width:100%;margin-top:6px;font-size:13px}
+      th,td{border:1px solid #d0d7de;padding:5px 8px;text-align:left;vertical-align:top}
+      th{background:#f6f8fa;font-weight:600}
+      tr:nth-child(even) td{background:#fafbfc}
+      @media print{body{margin:10mm}}
+    </style></head><body>
+    <h1>Toolchain Overview</h1><p>Case: ${caseStore.activeCase?.name || '—'}</p>`
+  if (!overview.length) html += '<p><i>No documents found.</i></p>'
+  for (const o of overview) {
+    html += `<h2>${o.tool}</h2><p class="doc">Doc: ${o.docId}</p>
+      <table><thead><tr><th>Field</th><th>Content</th></tr></thead><tbody>`
+    for (const r of o.rows) html += `<tr><td>${r.field}</td><td>${r.value}</td></tr>`
+    html += '</tbody></table>'
+  }
+  html += '</body></html>'
+  const win = window.open('', '_blank')
+  if (!win) { alert('Popup blocked'); return }
+  win.document.write(html)
+  win.document.close()
+  win.focus()
+  setTimeout(() => { try { win.print() } catch (e) { /* ignore */ } }, 400)
 }
 
 // Strukturen des Quell-Tools dieser Verbindung
