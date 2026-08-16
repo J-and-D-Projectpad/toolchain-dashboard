@@ -1,0 +1,310 @@
+# The Toolchain — A Complete User Manual
+
+**Strategic Analysis Tools + DocPouch + Tool Manager + Toolchain Dashboard**
+
+*For Master-level students in Business Administration, Strategy, and Innovation.*
+
+> Everything in this manual uses **PawCam** as the running example: a start-up that combines
+> AI dog recognition, a hardware collar, a mobile app, and a dog-sitting service under one brand.
+
+---
+
+## 1. What is the Toolchain?
+
+The **Toolchain** is an integrated set of strategic management tools that share:
+
+- A common **backend database (DocPouch)** storing all documents, structures, and users.
+- A **Tool Manager** to register tools and define their document structures.
+- A **Toolchain Dashboard** to assemble tools into a **chain** and define how data flows from
+  one tool to the next.
+
+The tools cover the strategy process from the **normative level** (vision, mission, values) down to
+**strategic** (external/internal analysis, strategy derivation) and **operative** analysis
+(prioritization, consensus, market sizing).
+
+### The tools
+
+| # | Tool | Focus | Strategy level |
+|---|------|-------|----------------|
+| 1 | **Vision-Mission-Values (VMCV)** | Vision, mission, corporate values tree | Normative |
+| 2 | **PESTEL** | External environment analysis | Strategic |
+| 3 | **SWOT** | Strengths, Weaknesses, Opportunities, Threats | Strategic |
+| 4 | **TOWS** | Strategies derived from SWOT | Strategic |
+| 5 | **Distance-from-Core-Mapper** | Core-distance / adjacency analysis | Strategic |
+| 6 | **TAM-SAM-SOM** | Market size estimation | Strategic |
+| 7 | **Scoring (Utility Value Analysis)** | Multi-criteria scoring | Operative |
+| 8 | **Systemic Consensing** | Decision-making with minimal resistance | Operative |
+| 9 | **Kano** | Feature satisfaction model | Operative |
+| 10 | **Ranker** | Multi-criteria ranking | Operative |
+| 11 | **Tool Manager** | Administration (register tools + structures) | Admin |
+
+---
+
+## 2. DocPouch — the shared backend
+
+**DocPouch** is a lightweight, document-based database. It stores:
+
+- **Documents** — the actual data (e.g., a SWOT analysis, a PESTEL input, a consensus session).
+- **Document structures** — the schema/fields a document type should follow.
+- **Users & authentication** — JWT or OIDC single sign-on.
+
+### 2.1 Documents
+
+Every tool saves its work as a **document**. A document has:
+
+```json
+{
+  "_id": "Jw5iL4LJ2xDkgKZT",
+  "title": "PawCam SWOT Analysis",
+  "type": 3,
+  "subType": 0,
+  "content": {
+    "title": "PawCam SWOT Analysis",
+    "strengths": [ { "id": "S1", "factorText": "First-mover technology combo", "description": "..." } ],
+    "weaknesses": [ ... ],
+    "opportunities": [ ... ],
+    "threats": [ ... ],
+    "sourceDocs": [],
+    "inheritedData": {}
+  },
+  "public": true
+}
+```
+
+Each tool uses a **structure** (a `type`/`subType` pair) that describes the expected fields.
+
+### 2.2 Structures
+
+Structures are the **schemas**. For example, the **SWOT** structure (`type 3, subType 0`) declares the fields
+`title`, `strengths`, `weaknesses`, `opportunities`, `threats`. Structures are managed in the **Tool Manager**.
+
+For data flow, structures additionally declare two special fields:
+
+- `sourceDocs` — records which inputs a document received (content + reference to the source document).
+- `inheritedData` — data that flows *through* a tool without being modified (with origin document IDs).
+
+### 2.3 Authentication
+
+- **JWT**: direct login with username/password (used in local development).
+- **OIDC**: standard single sign-on (used in production). Tools register a client with DocPouch using a
+  registration token.
+
+### 2.4 Rate limits
+
+DocPouch throttles per-IP traffic (writes are most limited, e.g. **30 writes / 15 min**). When working with
+many documents in a short time, spread your work or wait for the window to reset.
+
+---
+
+## 3. Tool Manager — register tools & define structures
+
+The **Tool Manager** is the administration app. Its job is:
+
+1. **Register a tool** — give it a name, description, URL, icon.
+2. **Define its document structures** — which `type`/`subType` and which fields each document type uses.
+3. **Assign structures to tools** — the tool's *assignments* map logical roles to concrete DocPouch
+   structures (e.g., SWOT's role `analysis` → structure `3/0`).
+
+Once registered, the tool appears automatically in the **Toolchain Dashboard** (registered tools count).
+
+> **PawCam example:** The Tool Manager lists 10 registered tools. The SWOT tool's assignment is
+> `analysis → { type: 3, subType: 0 }`. The PESTEL tool has five structures (Analysis Metadata,
+> Stakeholder Input, Summary & Questions, Feedback, Final Report).
+
+---
+
+## 4. Toolchain Dashboard — assemble & connect
+
+The Dashboard is the **composition layer**. It shows:
+
+- **Header:** `10 Tools registered | 6 Tools linked`
+- **Library:** all registered tools.
+- **Workspace:** the place where you build your **chain**.
+- **Data Flow:** defines which data flows between linked tools.
+
+### 4.1 Workspace
+
+In the Workspace you drag tools onto a canvas and **link** them to form a chain.
+
+- Each placed tool is an **instance** with a unique `instanceId`.
+- You can place the **same tool more than once** (e.g., two Scoring instances in different parts of the chain);
+  each instance uses its own document scope.
+- Click **Open** on a placed tool to open the real tool **in the case context**
+  (`?case=<caseDocId>&instance=<instanceId>`) — this is what enables data flow.
+
+The title shows which case you are working on and the **creation date** (editable via ✎):
+
+```
+ToolChain Workspace · PawCam · 2026-08-16 ✎
+```
+
+> **PawCam example chain:**
+> Vision → PESTEL → SWOT → TOWS → Distance-from-Core-Mapper → TAM-SAM-SOM
+
+### 4.2 Cases & persistence
+
+Everything you build is part of a **case** (e.g., "PawCam"). The toolchain — tools, links, data-flow
+mappings, and document provenance — is saved:
+
+- in **localStorage** (auto-save), and
+- in a **DocPouch case document** (`type 98 / subType 0`) when you click **Save**.
+
+### 4.3 Data Flow — connect the documents
+
+The **Data Flow** view lets you define, for each link, **which fields of the source document flow into
+the target tool**:
+
+1. For each connection, the view lists the **source structures** and their **fields as checkboxes**
+   (concrete names, e.g. `political`, `economic`, `social`, … for PESTEL).
+2. You tick the fields you want to import and choose the **target field**.
+3. Optionally mark the mapping as **forwarded** so the data keeps flowing further down the chain.
+4. **"🐾 Load Example"** builds the complete PawCam example chain and resets the links.
+
+> **PawCam example (PESTEL → SWOT):** Tick PESTEL's `political`, `economic`, `social`,
+> `technological`, `environmental`, `legal` and map them to SWOT's **opportunities**.
+> The external factors become input for the SWOT analysis.
+
+A **mapping** looks like this:
+
+```json
+{
+  "sourceInstanceId": 2,
+  "targetInstanceId": 3,
+  "sourceToolName": "PESTEL",
+  "targetToolName": "SWOT",
+  "sourceStructure": "PESTLE Stakeholder Input",
+  "sourceType": 11, "sourceSubType": 1,
+  "targetField": "opportunities",
+  "forwarded": false,
+  "fieldMappings": [ { "source": "political", "target": "opportunities" }, ... ]
+}
+```
+
+### 4.4 Reference documents & traceability
+
+The Dashboard shows the **reference documents** for each mapping (the latest document of the source
+structure). Tools record `sourceDocs` in their own documents when they import — so you can always see
+**which content came from which document**.
+
+### 4.5 Overview export
+
+Buttons **📄 Overview MD** and **🖨 Overview PDF** generate an overview of the **whole toolchain**:
+for every tool, the table lists **Tool | Document | Field | Content** — perfect for reports and
+presentations.
+
+---
+
+## 5. The tools in detail (with PawCam examples)
+
+### 5.1 Vision-Mission-Values (VMCV)
+
+Define the company's **vision, mission, and corporate values tree** (values → issues → goals →
+activities → norms).
+
+**PawCam example:**
+
+| Element | Content |
+|---------|---------|
+| Vision | *"Happy dogs, perfect care."* |
+| Mission | *"We combine professional dog care with smart, privacy-compliant technology so owners can experience their dogs live, anytime — transparent, safe, and lovingly cared for."* |
+| Values | Trust & Transparency, Animal Welfare & Safety, Data Privacy & Tech Ethics, Service Quality & Sitter Excellence |
+
+These values flow **forward** into SWOT, TOWS, and Distance-from-Core-Mapper.
+
+### 5.2 PESTEL
+
+Analyse the **external environment** across Political, Economic, Social, Technological,
+Environmental, and Legal factors. Multiple stakeholders can contribute inputs.
+
+**PawCam example:** Regulatory risk (future AI-surveillance rules) under *Political*; rising
+willingness to pay for premium pet care under *Social*.
+
+### 5.3 SWOT
+
+Four quadrants — **Strengths, Weaknesses, Opportunities, Threats** — plus a reusable factor pool.
+
+**PawCam example:**
+
+| Quadrant | Factor |
+|----------|--------|
+| Strengths | First-mover technology combo, Emotional value proposition, Vertical integration, Privacy by design |
+| Weaknesses | High hardware cost, Physical location dependency, Technical complexity, Unproven brand |
+| Opportunities | Pet humanization trend, Technology licensing, Adjacent service expansion, Data-driven products |
+| Threats | Regulatory risk, Low switching costs, Data breach, Economic downturn |
+
+Via data flow, the **opportunities** can be pre-filled from PESTEL's external factors.
+
+### 5.4 TOWS
+
+Derive **strategies** from the SWOT factors: SO (strengths×opportunities), ST, WO, WT.
+
+**PawCam example (SO):** *"Trust-led premium marketing"* combines the strength *Privacy by design*
+with the opportunity *Pet humanization trend*. TOWS imports the SWOT factors as `swotFactors`.
+
+### 5.5 Distance-from-Core-Mapper
+
+Assess how far each opportunity is from the company's **core** (core profile, opportunities,
+needs, channels).
+
+**PawCam example:** Licensing the AI stack is **near the core** (reuses core technology);
+expanding into cat-sitting is **further from the core**.
+
+### 5.6 TAM-SAM-SOM
+
+Estimate market size: **TAM** (total addressable), **SAM** (serviceable), **SOM** (serviceable &
+obtainable).
+
+**PawCam example:** TAM = all premium dog owners in Switzerland; SAM = those using AI monitoring;
+SOM = the share PawCam can realistically capture in 3 years.
+
+### 5.7 Scoring (Utility Value Analysis)
+
+Compare **alternatives** against weighted **criteria** and compute a utility score.
+
+### 5.8 Systemic Consensing
+
+Group decision-making: participants rate their **resistance** to options; the option with least
+resistance wins.
+
+**PawCam example:** Which expansion first — licensing, cat-sitting, or data products?
+
+### 5.9 Kano
+
+Classify features into **Basic, Performance, Delighter** categories from a questionnaire.
+
+### 5.10 Ranker
+
+Rank alternatives by weighted criteria (pairwise/analytic hierarchy style).
+
+---
+
+## 6. End-to-end workflow (PawCam)
+
+1. **VMCV:** Define vision, mission, values.
+2. **PESTEL:** Analyse the environment (external factors).
+3. **SWOT:** Import PESTEL's opportunities; complete the four quadrants.
+4. **TOWS:** Import the SWOT factors; derive SO/ST/WO/WT strategies.
+5. **Distance-from-Core-Mapper:** Import the strategies as opportunities; assess distance from core.
+6. **TAM-SAM-SOM:** Import market context; size the market.
+
+The **values** from VMCV are forwarded through the whole chain — every downstream tool knows the
+normative foundation it builds on.
+
+---
+
+## 7. Tips for Master-level coursework
+
+- **Always work inside a case** (e.g., PawCam) so the toolchain document is persisted to DocPouch.
+- **Define data-flow mappings explicitly** in the Data Flow view — they make the chain reproducible
+  and auditable.
+- **Use the overview export** (Markdown/PDF) for your report; it documents which content each tool
+  used and from where.
+- **Respect DocPouch rate limits** when creating many documents in a session.
+- **Multiple instances** of the same tool are allowed (e.g., Scoring for two different decisions) —
+  each instance keeps its own document scope.
+- **Document provenance** (`sourceDocs`) is the key to a traceable, defensible strategic analysis —
+  essential for academic work.
+
+---
+
+*Documentation for the Toolchain suite (DocPouch, Tool Manager, Toolchain Dashboard, and the 10 analysis tools).*
