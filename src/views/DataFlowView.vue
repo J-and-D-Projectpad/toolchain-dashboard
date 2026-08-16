@@ -405,6 +405,79 @@ function valuesHTML(values) {
   return h
 }
 
+// ── Contribution Trace: von jedem Faktor im letzten Tool die ganze Historie vorgelagerter Beiträge ──
+function buildContributionTrace(r) {
+  const swotById = {}
+  Object.entries(r.swot).forEach(([cat, list]) => list.forEach(f => {
+    const id = f.id
+    if (id) swotById[id] = { id, text: factorLabel(f) }
+  }))
+  const tows = []
+  Object.entries(r.tows).forEach(([k, list]) => list.forEach(s => {
+    tows.push({ id: s.id, title: s.title, type: k, linked: (s.linkedFactors || []).map(id => swotById[id] ? { id, text: swotById[id].text } : { id, text: id }) })
+  }))
+  const distanceOpps = ((r.distance && r.distance.opportunities) || []).map(factorLabel)
+  const marketFields = []
+  if (r.market) {
+    const rows = [['Market','marketName'],['Target segment','targetText'],['Filter','filterText'],['Population','marketPopulation'],['Price / unit','pricePerUnit'],['SAM %','samPercentage'],['Timeframe','timeframe']]
+    rows.forEach(([label, key]) => { if (r.market[key] != null && r.market[key] !== '') marketFields.push({ label, value: r.market[key] }) })
+  }
+  const pestelFactors = []
+  Object.entries(r.pestel).forEach(([k, list]) => list.forEach(f => pestelFactors.push({ cat: k, text: factorLabel(f) })))
+  return { tows, distanceOpps, marketFields, pestelFactors, values: r.values }
+}
+
+function traceMarkdown(t, r) {
+  let md = `## 9. Contribution Trace (upstream history)\n\n`
+  md += `### Normative foundation (flows through the whole chain)\n`
+  md += `- **Vision:** ${r.vision?.title ? '“' + r.vision.title + '”' : '_(n/a)_'}\n`
+  md += `- **Mission:** ${r.mission?.title ? '“' + r.mission.title + '”' : '_(n/a)_'}\n`
+  md += `- **Corporate Values:** ${t.values.length ? t.values.map(v => v.name).join(', ') : '_(n/a)_'}\n`
+  md += `\n### PESTEL → SWOT (external factors feed opportunities)\n`
+  md += t.pestelFactors.length
+    ? t.pestelFactors.map(p => `- [${p.cat}] ${p.text}`).join('\n')
+    : '- _(no PESTEL factors)_'
+  md += `\n\n### SWOT → TOWS strategies\n`
+  md += t.tows.length
+    ? t.tows.map(s => `- **${s.id} ${s.title}** ← ${s.linked.map(x => `${x.id} ${x.text}`).join('; ') || '—'}`).join('\n')
+    : '- _(no strategies)_'
+  md += `\n\n### TOWS → Distance-from-Core (opportunities)\n`
+  md += t.distanceOpps.length
+    ? t.distanceOpps.map(x => `- ${x}`).join('\n')
+    : '- _(no opportunities)_'
+  md += `\n\n### Distance-from-Core → Market (TAM-SAM-SOM)\n`
+  md += t.marketFields.length
+    ? t.marketFields.map(m => `- **${m.label}:** ${m.value}`).join('\n')
+    : '- _(no market document)_'
+  md += `\n`
+  return md
+}
+
+function traceHTML(t, r) {
+  let h = `<h2>9. Contribution Trace (upstream history)</h2>`
+  h += `<h3>Normative foundation (flows through the whole chain)</h3><ul>`
+  h += `<li><b>Vision:</b> ${escHtml(r.vision?.title ? '“' + r.vision.title + '”' : 'n/a')}</li>`
+  h += `<li><b>Mission:</b> ${escHtml(r.mission?.title ? '“' + r.mission.title + '”' : 'n/a')}</li>`
+  h += `<li><b>Corporate Values:</b> ${t.values.length ? escHtml(t.values.map(v => v.name).join(', ')) : 'n/a'}</li></ul>`
+  h += `<h3>PESTEL → SWOT (external factors feed opportunities)</h3>`
+  h += t.pestelFactors.length
+    ? `<ul>${t.pestelFactors.map(p => `<li><b>${escHtml(p.cat)}</b> — ${escHtml(p.text)}</li>`).join('')}</ul>`
+    : '<p><i>no PESTEL factors</i></p>'
+  h += `<h3>SWOT → TOWS strategies</h3>`
+  h += t.tows.length
+    ? `<ul>${t.tows.map(s => `<li><b>${escHtml(s.id)} ${escHtml(s.title)}</b> ← ${s.linked.map(x => escHtml(`${x.id} ${x.text}`)).join('; ') || '—'}</li>`).join('')}</ul>`
+    : '<p><i>no strategies</i></p>'
+  h += `<h3>TOWS → Distance-from-Core (opportunities)</h3>`
+  h += t.distanceOpps.length
+    ? `<ul>${t.distanceOpps.map(x => `<li>${escHtml(x)}</li>`).join('')}</ul>`
+    : '<p><i>no opportunities</i></p>'
+  h += `<h3>Distance-from-Core → Market (TAM-SAM-SOM)</h3>`
+  h += t.marketFields.length
+    ? `<ul>${t.marketFields.map(m => `<li><b>${escHtml(m.label)}:</b> ${escHtml(m.value)}</li>`).join('')}</ul>`
+    : '<p><i>no market document</i></p>'
+  return h
+}
+
 function renderMarkdown(r, caseName) {
   const quote = (o) => o && (o.title || o.text)
     ? `> **${o.title || ''}**${o.text ? '\n>\n> ' + o.text : ''}`
@@ -452,6 +525,7 @@ function renderMarkdown(r, caseName) {
     const rows = [['Market','marketName'],['Sector','marketSector'],['Population','marketPopulation'],['Price / unit','pricePerUnit'],['SAM %','samPercentage'],['Target segment','targetText'],['Timeframe','timeframe'],['Filter','filterText']]
     rows.forEach(([label, key]) => { if (r.market[key] != null && r.market[key] !== '') md += `- **${label}:** ${r.market[key]}\n` })
   } else md += '_No market document._\n'
+  md += '\n' + traceMarkdown(buildContributionTrace(r), r)
   return md
 }
 
@@ -517,6 +591,7 @@ function renderHTML(r, caseName) {
     rows.forEach(([label, key]) => { if (r.market[key] != null && r.market[key] !== '') h += `<tr><th align="left" bgcolor="#f6f8fa">${label}</th><td>${escHtml(r.market[key])}</td></tr>` })
     h += '</table>'
   } else h += '<p><i>No market document.</i></p>'
+  h += traceHTML(buildContributionTrace(r), r)
   h += '</body></html>'
   return h
 }
