@@ -420,11 +420,11 @@ function buildContributionTrace(r) {
   const swotById = {}
   Object.entries(r.swot).forEach(([cat, list]) => list.forEach(f => {
     const id = f.id
-    if (id) swotById[id] = { id, text: factorLabel(f), cat }
+    if (id) swotById[id] = { id, code: f.code || id, text: factorLabel(f), cat }
   }))
   const pestelById = {}
   Object.entries(r.pestel).forEach(([cat, list]) => list.forEach(f => {
-    if (f.id) pestelById[f.id] = { cat, id: f.id, text: factorLabel(f) }
+    if (f.id) pestelById[f.id] = { cat, id: f.id, text: factorLabel(f), code: f.code }
   }))
   // SWOT-Faktoren mit Faktor-genauer Provenienz (via _from -> PESTEL)
   const swotProvenance = []
@@ -435,16 +435,16 @@ function buildContributionTrace(r) {
   }))
   const tows = []
   Object.entries(r.tows).forEach(([k, list]) => list.forEach(s => {
-    tows.push({ id: s.id, title: s.title, type: k, linked: (s.linkedFactors || []).map(id => swotById[id] ? { id, text: swotById[id].text } : { id, text: id }) })
+    tows.push({ id: s.id, code: s.code, title: s.title, history: s.history, type: k, linked: (s.linkedFactors || []).map(id => swotById[id] ? { id, code: swotById[id].code, text: swotById[id].text } : { id, code: id, text: id }) })
   }))
-  const distanceOpps = ((r.distance && r.distance.opportunities) || []).map(factorLabel)
+  const distanceOpps = ((r.distance && r.distance.opportunities) || []).map(o => ({ code: o?.code, text: factorLabel(o), history: o?.history }))
   const marketFields = []
   if (r.market) {
     const rows = [['Market','marketName'],['Target segment','targetText'],['Filter','filterText'],['Population','marketPopulation'],['Price / unit','pricePerUnit'],['SAM %','samPercentage'],['Timeframe','timeframe']]
-    rows.forEach(([label, key]) => { if (r.market[key] != null && r.market[key] !== '') marketFields.push({ label, value: r.market[key] }) })
+    rows.forEach(([label, key]) => { if (r.market[key] != null && r.market[key] !== '') marketFields.push({ label, value: r.market[key], code: r.market.code, history: r.market.history }) })
   }
   const pestelFactors = []
-  Object.entries(r.pestel).forEach(([k, list]) => list.forEach(f => pestelFactors.push({ cat: k, text: factorLabel(f) })))
+  Object.entries(r.pestel).forEach(([k, list]) => list.forEach(f => pestelFactors.push({ cat: k, text: factorLabel(f), code: f.code })))
   return { tows, distanceOpps, marketFields, pestelFactors, swotProvenance, values: r.values }
 }
 
@@ -461,75 +461,70 @@ function relatesTo(text) {
 
 function traceMarkdown(t, r) {
   const values = t.values.length ? t.values.map(v => v.name).join(', ') : '—'
+  const code = (c, txt) => (c ? `**[${c}]** ${txt}` : txt)
   let md = `## 9. Traceability (from the last tool back to the Vision)\n\n`
-  // 9.1 Market ← DistanceCore
   md += `### 9.1 TAM-SAM-SOM markets ← Distance-from-Core\n\n`
-  md += `| Market field | Value | ← Distance-from-Core |\n|---|---|---|\n`
-  if (t.marketFields.length) t.marketFields.forEach(m => md += `| ${m.label} | ${m.value} | mapped from Distance-from-Core |\n`)
-  else md += `| _no market document_ | | |\n`
-  // 9.2 DistanceCore ← TOWS
+  md += `| Code | Market field | Value | ← Distance-from-Core |\n|---|---|---|---|\n`
+  if (t.marketFields.length) t.marketFields.forEach(m => md += `| ${m.code || '—'} | ${m.label} | ${m.value} | mapped from Distance-from-Core |\n`)
+  else md += `| — | _no market document_ | | |\n`
   md += `\n### 9.2 Distance-from-Core factors ← TOWS strategies\n\n`
-  md += `| Distance-from-Core factor | ← TOWS strategies |\n|---|---|\n`
-  if (t.distanceOpps.length) t.distanceOpps.forEach(x => md += `| ${x} | ${t.tows.length ? t.tows.map(s => s.title).join('; ') : '—'} |\n`)
-  else md += `| _no distance-from-core document_ | |\n`
-  // 9.3 TOWS ← SWOT
+  md += `| Code | Distance-from-Core factor | History | ← TOWS strategies |\n|---|---|---|---|\n`
+  if (t.distanceOpps.length) t.distanceOpps.forEach(x => md += `| ${x.code || '—'} | ${x.text} | ${x.history || '—'} | ${t.tows.length ? t.tows.map(s => `${s.code} ${s.title}`).join('; ') : '—'} |\n`)
+  else md += `| — | _no distance-from-core document_ | | |\n`
   md += `\n### 9.3 TOWS strategies ← SWOT factors\n\n`
-  md += `| Strategy | ← SWOT factors |\n|---|---|\n`
-  if (t.tows.length) t.tows.forEach(s => md += `| ${s.id} ${s.title} | ${s.linked.map(x => `${x.id} ${x.text}`).join('; ')} |\n`)
-  else md += `| _no strategies_ | |\n`
-  // 9.4 SWOT ← PESTEL
+  md += `| Code | Strategy | History | ← SWOT factors |\n|---|---|---|---|\n`
+  if (t.tows.length) t.tows.forEach(s => md += `| ${s.code || '—'} | ${s.title} | ${s.history || '—'} | ${s.linked.map(x => code(x.code, x.text)).join('; ')} |\n`)
+  else md += `| — | _no strategies_ | | |\n`
   const provBySwot = {}
-  t.swotProvenance.forEach(p => { provBySwot[p.swot.id] = `[${p.pestel.cat}] ${p.pestel.text}` })
+  t.swotProvenance.forEach(p => { provBySwot[p.swot.id] = `[${p.pestel.code || p.pestel.cat}] ${p.pestel.text}` })
   const swotAll = {}
-  t.tows.forEach(s => s.linked.forEach(f => { if (!swotAll[f.id]) swotAll[f.id] = `${f.id} ${f.text}` }))
+  t.tows.forEach(s => s.linked.forEach(f => { if (!swotAll[f.id]) swotAll[f.id] = { code: f.code, text: f.text } }))
   md += `\n### 9.4 SWOT factors ← PESTEL factors\n\n`
-  md += `| SWOT factor | ← PESTEL factor |\n|---|---|\n`
-  const swotEntries = Object.entries(swotAll)
-  if (swotEntries.length) swotEntries.forEach(([id, text]) => md += `| ${text} | ${provBySwot[id] || '—'} |\n`)
-  else md += `| _no SWOT factors_ | |\n`
-  // 9.5 PESTEL → normative foundation
+  md += `| Code | SWOT factor | ← PESTEL factor |\n|---|---|---|\n`
+  const se = Object.entries(swotAll)
+  if (se.length) se.forEach(([id, f]) => md += `| ${f.code} | ${f.text} | ${provBySwot[id] || '—'} |\n`)
+  else md += `| — | _no SWOT factors_ | |\n`
   md += `\n### 9.5 PESTEL factors → normative foundation (Values / Mission / Vision)\n\n`
-  md += `| PESTEL factor | Category | Relates to |\n|---|---|---|\n`
-  if (t.pestelFactors.length) t.pestelFactors.forEach(p => md += `| ${p.text} | ${p.cat} | ${relatesTo(p.text)} |\n`)
-  else md += `| _no PESTEL factors_ | | |\n`
-  // 9.6 Normative foundation
+  md += `| Code | PESTEL factor | Category | Relates to |\n|---|---|---|---|\n`
+  if (t.pestelFactors.length) t.pestelFactors.forEach(p => md += `| ${p.code || '—'} | ${p.text} | ${p.cat} | ${relatesTo(p.text)} |\n`)
+  else md += `| — | _no PESTEL factors_ | | |\n`
   md += `\n### 9.6 Normative foundation\n`
-  md += `**Vision:** ${r.vision?.title || '—'}\n`
-  md += `**Mission:** ${r.mission?.title || '—'}\n`
-  md += `**Corporate Values:** ${values}\n`
+  md += `**Vision [V]:** ${r.vision?.title || '—'}\n`
+  md += `**Mission [M]:** ${r.mission?.title || '—'}\n`
+  md += `**Corporate Values [CV]:** ${values}\n`
   return md
 }
 
 function traceHTML(t, r) {
   const values = t.values.length ? t.values.map(v => v.name).join(', ') : '—'
   const provBySwot = {}
-  t.swotProvenance.forEach(p => { provBySwot[p.swot.id] = `[${p.pestel.cat}] ${p.pestel.text}` })
+  t.swotProvenance.forEach(p => { provBySwot[p.swot.id] = `[${p.pestel.code || p.pestel.cat}] ${p.pestel.text}` })
   const swotAll = {}
-  t.tows.forEach(s => s.linked.forEach(f => { if (!swotAll[f.id]) swotAll[f.id] = `${f.id} ${f.text}` }))
+  t.tows.forEach(s => s.linked.forEach(f => { if (!swotAll[f.id]) swotAll[f.id] = { code: f.id, text: f.text } }))
   const tbl = () => '<table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;font-size:12px;width:100%">'
   let h = `<h2>9. Traceability (from the last tool back to the Vision)</h2>`
-  h += `<h3>9.1 TAM-SAM-SOM markets ← Distance-from-Core</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Market field</th><th>Value</th><th>← Distance-from-Core</th></tr></thead><tbody>`
-  if (t.marketFields.length) t.marketFields.forEach(m => h += `<tr><td>${escHtml(m.label)}</td><td>${escHtml(m.value)}</td><td>mapped from Distance-from-Core</td></tr>`)
-  else h += '<tr><td colspan="3">no market document</td></tr>'
+  h += `<h3>9.1 TAM-SAM-SOM markets ← Distance-from-Core</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Code</th><th>Market field</th><th>Value</th><th>← Distance-from-Core</th></tr></thead><tbody>`
+  if (t.marketFields.length) t.marketFields.forEach(m => h += `<tr><td>${escHtml(m.code || '—')}</td><td>${escHtml(m.label)}</td><td>${escHtml(m.value)}</td><td>mapped from Distance-from-Core</td></tr>`)
+  else h += '<tr><td colspan="4">no market document</td></tr>'
   h += '</tbody></table>'
-  h += `<h3>9.2 Distance-from-Core factors ← TOWS strategies</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Distance-from-Core factor</th><th>← TOWS strategies</th></tr></thead><tbody>`
-  if (t.distanceOpps.length) t.distanceOpps.forEach(x => h += `<tr><td>${escHtml(x)}</td><td>${escHtml(t.tows.map(s => s.title).join('; '))}</td></tr>`)
-  else h += '<tr><td colspan="2">no distance-from-core document</td></tr>'
+  h += `<h3>9.2 Distance-from-Core factors ← TOWS strategies</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Code</th><th>Factor</th><th>History</th><th>← TOWS strategies</th></tr></thead><tbody>`
+  if (t.distanceOpps.length) t.distanceOpps.forEach(x => h += `<tr><td>${escHtml(x.code || '—')}</td><td>${escHtml(x.text)}</td><td>${escHtml(x.history || '—')}</td><td>${escHtml(t.tows.map(s => `${s.code} ${s.title}`).join('; '))}</td></tr>`)
+  else h += '<tr><td colspan="4">no distance-from-core document</td></tr>'
   h += '</tbody></table>'
-  h += `<h3>9.3 TOWS strategies ← SWOT factors</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Strategy</th><th>← SWOT factors</th></tr></thead><tbody>`
-  if (t.tows.length) t.tows.forEach(s => h += `<tr><td>${escHtml(`${s.id} ${s.title}`)}</td><td>${escHtml(s.linked.map(x => `${x.id} ${x.text}`).join('; '))}</td></tr>`)
-  else h += '<tr><td colspan="2">no strategies</td></tr>'
+  h += `<h3>9.3 TOWS strategies ← SWOT factors</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Code</th><th>Strategy</th><th>History</th><th>← SWOT factors</th></tr></thead><tbody>`
+  if (t.tows.length) t.tows.forEach(s => h += `<tr><td>${escHtml(s.code || '—')}</td><td>${escHtml(s.title)}</td><td>${escHtml(s.history || '—')}</td><td>${escHtml(s.linked.map(x => `[${x.code}] ${x.text}`).join('; '))}</td></tr>`)
+  else h += '<tr><td colspan="4">no strategies</td></tr>'
   h += '</tbody></table>'
-  h += `<h3>9.4 SWOT factors ← PESTEL factors</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>SWOT factor</th><th>← PESTEL factor</th></tr></thead><tbody>`
+  h += `<h3>9.4 SWOT factors ← PESTEL factors</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Code</th><th>SWOT factor</th><th>← PESTEL factor</th></tr></thead><tbody>`
   const se = Object.entries(swotAll)
-  if (se.length) se.forEach(([id, text]) => h += `<tr><td>${escHtml(text)}</td><td>${escHtml(provBySwot[id] || '—')}</td></tr>`)
-  else h += '<tr><td colspan="2">no SWOT factors</td></tr>'
+  if (se.length) se.forEach(([id, f]) => h += `<tr><td>${escHtml(f.code)}</td><td>${escHtml(f.text)}</td><td>${escHtml(provBySwot[id] || '—')}</td></tr>`)
+  else h += '<tr><td colspan="3">no SWOT factors</td></tr>'
   h += '</tbody></table>'
-  h += `<h3>9.5 PESTEL factors → normative foundation (Values / Mission / Vision)</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>PESTEL factor</th><th>Category</th><th>Relates to</th></tr></thead><tbody>`
-  if (t.pestelFactors.length) t.pestelFactors.forEach(p => h += `<tr><td>${escHtml(p.text)}</td><td>${escHtml(p.cat)}</td><td>${escHtml(relatesTo(p.text))}</td></tr>`)
-  else h += '<tr><td colspan="3">no PESTEL factors</td></tr>'
+  h += `<h3>9.5 PESTEL factors → normative foundation (Values / Mission / Vision)</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Code</th><th>PESTEL factor</th><th>Category</th><th>Relates to</th></tr></thead><tbody>`
+  if (t.pestelFactors.length) t.pestelFactors.forEach(p => h += `<tr><td>${escHtml(p.code || '—')}</td><td>${escHtml(p.text)}</td><td>${escHtml(p.cat)}</td><td>${escHtml(relatesTo(p.text))}</td></tr>`)
+  else h += '<tr><td colspan="4">no PESTEL factors</td></tr>'
   h += '</tbody></table>'
-  h += `<h3>9.6 Normative foundation</h3><p><b>Vision:</b> ${escHtml(r.vision?.title || '—')} · <b>Mission:</b> ${escHtml(r.mission?.title || '—')} · <b>Corporate Values:</b> ${escHtml(values)}</p>`
+  h += `<h3>9.6 Normative foundation</h3><p><b>Vision [V]:</b> ${escHtml(r.vision?.title || '—')} · <b>Mission [M]:</b> ${escHtml(r.mission?.title || '—')} · <b>Corporate Values [CV]:</b> ${escHtml(values)}</p>`
   return h
 }
 
