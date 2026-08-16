@@ -410,7 +410,18 @@ function buildContributionTrace(r) {
   const swotById = {}
   Object.entries(r.swot).forEach(([cat, list]) => list.forEach(f => {
     const id = f.id
-    if (id) swotById[id] = { id, text: factorLabel(f) }
+    if (id) swotById[id] = { id, text: factorLabel(f), cat }
+  }))
+  const pestelById = {}
+  Object.entries(r.pestel).forEach(([cat, list]) => list.forEach(f => {
+    if (f.id) pestelById[f.id] = { cat, id: f.id, text: factorLabel(f) }
+  }))
+  // SWOT-Faktoren mit Faktor-genauer Provenienz (via _from -> PESTEL)
+  const swotProvenance = []
+  Object.entries(r.swot).forEach(([cat, list]) => list.forEach(f => {
+    if (f._from && pestelById[f._from.id]) {
+      swotProvenance.push({ swot: { id: f.id, text: factorLabel(f), cat }, pestel: pestelById[f._from.id] })
+    }
   }))
   const tows = []
   Object.entries(r.tows).forEach(([k, list]) => list.forEach(s => {
@@ -424,7 +435,7 @@ function buildContributionTrace(r) {
   }
   const pestelFactors = []
   Object.entries(r.pestel).forEach(([k, list]) => list.forEach(f => pestelFactors.push({ cat: k, text: factorLabel(f) })))
-  return { tows, distanceOpps, marketFields, pestelFactors, values: r.values }
+  return { tows, distanceOpps, marketFields, pestelFactors, swotProvenance, values: r.values }
 }
 
 function traceMarkdown(t, r) {
@@ -437,6 +448,10 @@ function traceMarkdown(t, r) {
   md += t.pestelFactors.length
     ? t.pestelFactors.map(p => `- [${p.cat}] ${p.text}`).join('\n')
     : '- _(no PESTEL factors)_'
+  md += `\n\n### Factor-level provenance (SWOT ← PESTEL)\n`
+  md += t.swotProvenance.length
+    ? t.swotProvenance.map(x => `- ${x.swot.id} ${x.swot.text} ← PESTEL [${x.pestel.cat}] ${x.pestel.text}`).join('\n')
+    : '- _(no factor-level links)_'
   md += `\n\n### SWOT → TOWS strategies\n`
   md += t.tows.length
     ? t.tows.map(s => `- **${s.id} ${s.title}** ← ${s.linked.map(x => `${x.id} ${x.text}`).join('; ') || '—'}`).join('\n')
@@ -463,6 +478,10 @@ function traceHTML(t, r) {
   h += t.pestelFactors.length
     ? `<ul>${t.pestelFactors.map(p => `<li><b>${escHtml(p.cat)}</b> — ${escHtml(p.text)}</li>`).join('')}</ul>`
     : '<p><i>no PESTEL factors</i></p>'
+  h += `<h3>Factor-level provenance (SWOT ← PESTEL)</h3>`
+  h += t.swotProvenance.length
+    ? `<ul>${t.swotProvenance.map(x => `<li><b>${escHtml(x.swot.id)} ${escHtml(x.swot.text)}</b> ← PESTEL [${escHtml(x.pestel.cat)}] ${escHtml(x.pestel.text)}</li>`).join('')}</ul>`
+    : '<p><i>no factor-level links</i></p>'
   h += `<h3>SWOT → TOWS strategies</h3>`
   h += t.tows.length
     ? `<ul>${t.tows.map(s => `<li><b>${escHtml(s.id)} ${escHtml(s.title)}</b> ← ${s.linked.map(x => escHtml(`${x.id} ${x.text}`)).join('; ') || '—'}</li>`).join('')}</ul>`
