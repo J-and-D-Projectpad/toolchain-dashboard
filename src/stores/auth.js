@@ -47,8 +47,17 @@ export const useAuthStore = defineStore('auth', () => {
         }
     }
 
-    function _applyToken(token, idToken) {
+    function _applyToken(token, idToken, refreshToken, expiresIn) {
         setClientToken(token)
+        // OIDC-Session mit Refresh setzen, damit der Client bei Ablauf selbst auffrischt.
+        if (refreshToken) {
+            client.setOidcTokens({
+                accessToken:  token,
+                refreshToken,
+                idToken:      idToken || null,
+                expiresIn:    expiresIn || 3600,
+            })
+        }
         const payload = decodeJwt(idToken || token)
         username.value = payload?.preferred_username ?? payload?.name ?? payload?.email ?? 'User'
         role.value     = payload?.role ?? payload?.roles?.[0] ?? payload?.realm_access?.roles?.[0] ?? payload?.groups?.[0] ?? 'user'
@@ -81,8 +90,9 @@ export const useAuthStore = defineStore('auth', () => {
             }
             const savedToken = localStorage.getItem(TOKEN_KEY)
             if (savedToken) {
-                const savedIdToken = localStorage.getItem('oidc_id_token')
-                _applyToken(savedToken, savedIdToken)
+                const savedIdToken   = localStorage.getItem('oidc_id_token')
+                const savedRefresh   = localStorage.getItem('oidc_refresh_token')
+                _applyToken(savedToken, savedIdToken, savedRefresh)
                 await _updateRoleFromWhoami()
                 loggedIn.value = true
                 return
@@ -144,8 +154,9 @@ export const useAuthStore = defineStore('auth', () => {
 
         const tokens = await resp.json()
         localStorage.setItem(TOKEN_KEY, tokens.access_token)
+        if (tokens.refresh_token) localStorage.setItem('oidc_refresh_token', tokens.refresh_token)
         if (tokens.id_token) localStorage.setItem('oidc_id_token', tokens.id_token)
-        _applyToken(tokens.access_token, tokens.id_token)
+        _applyToken(tokens.access_token, tokens.id_token, tokens.refresh_token, tokens.expires_in)
         await _updateRoleFromWhoami()
 
         ;['docpouch_oidc_state','docpouch_oidc_code_verifier',
@@ -193,8 +204,10 @@ export const useAuthStore = defineStore('auth', () => {
     function logout() {
         localStorage.removeItem(TOKEN_KEY)
         localStorage.removeItem('oidc_id_token')
+        localStorage.removeItem('oidc_refresh_token')
         sessionStorage.setItem(LOGOUT_KEY, '1')
         setClientToken(null)
+        client.clearOidcTokens()
         loggedIn.value = false
         username.value = null
         role.value     = 'user'
