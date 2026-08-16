@@ -15,6 +15,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
     const nextConnId    = ref(1)
     const chainDoc      = ref(null)   // Letztes ausgeführtes Gesamtdokument
     const lastSaved     = ref('')     // Letzter Speicherzeitpunkt (ISO)
+    const createdAt     = ref('')     // Erstellungszeitpunkt der Toolchain (ISO, editierbar)
     let _currentCaseId  = null
 
     function storageKey() {
@@ -36,6 +37,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
                 nextId.value       = saved.nextId       || 1
                 nextConnId.value   = saved.nextConnId   || 1
                 lastSaved.value    = saved.savedAt      || ''
+                createdAt.value    = saved.createdAt    || saved.savedAt || ''
             } else {
                 placedTools.value  = []
                 connections.value  = []
@@ -43,6 +45,8 @@ export const useToolchainStore = defineStore('toolchain', () => {
                 documentsUsed.value= {}
                 nextId.value       = 1
                 nextConnId.value   = 1
+                lastSaved.value    = ''
+                createdAt.value    = ''
             }
         } catch (e) {
             console.warn('Toolchain konnte nicht geladen werden:', e)
@@ -53,6 +57,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
     const save = () => {
         if (!_currentCaseId) return
         lastSaved.value = new Date().toISOString()
+        if (!createdAt.value) createdAt.value = lastSaved.value   // Erstellungszeit nur einmal setzen
         try {
             localStorage.setItem(storageKey(), JSON.stringify({
                 placedTools:  placedTools.value,
@@ -61,7 +66,8 @@ export const useToolchainStore = defineStore('toolchain', () => {
                 documentsUsed: documentsUsed.value,
                 nextId:       nextId.value,
                 nextConnId:   nextConnId.value,
-                savedAt:      lastSaved.value
+                savedAt:      lastSaved.value,
+                createdAt:    createdAt.value
             }))
         } catch (e) {
             console.warn('Toolchain konnte nicht gespeichert werden:', e)
@@ -148,6 +154,15 @@ export const useToolchainStore = defineStore('toolchain', () => {
         try { localStorage.setItem('toolchain-chaindoc', JSON.stringify(doc)) } catch {}
     }
 
+    // Erstellungszeitpunkt editierbar machen (ISO-String oder Datum)
+    const setCreatedAt = (value) => {
+        if (!value) return
+        const d = new Date(value)
+        if (isNaN(d.getTime())) return
+        createdAt.value = d.toISOString()
+        save()
+    }
+
     const loadChainDoc = () => {
         try {
             const raw = localStorage.getItem('toolchain-chaindoc')
@@ -173,11 +188,11 @@ export const useToolchainStore = defineStore('toolchain', () => {
     }
 
     return {
-        placedTools, connections, dataFlow, documentsUsed, nextId, nextConnId, chainDoc, lastSaved,
+        placedTools, connections, dataFlow, documentsUsed, nextId, nextConnId, chainDoc, lastSaved, createdAt,
         addTool, removeTool, clearAll,
         addConnection, removeConnection,
         addDataFlowMapping, removeDataFlowMapping, setDataFlow, recordDocumentsUsed,
-        setChainDoc, loadChainDoc,
+        setChainDoc, loadChainDoc, setCreatedAt,
         getSuggestions,
         save, loadForCase
     }

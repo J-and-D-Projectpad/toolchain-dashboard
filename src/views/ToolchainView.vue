@@ -41,7 +41,16 @@
             ToolChain Workspace
             <span class="text-gray-500 font-normal text-sm">
               · {{ caseStore.activeCase?.name || 'Case' }}
-              <span v-if="formattedDate" class="text-gray-400"> · {{ formattedDate }}</span>
+              <template v-if="!editingDate">
+                <span class="text-gray-400"> · {{ formattedDate }}</span>
+                <button v-if="formattedDate" @click="editingDate = true"
+                        class="text-xs text-indigo-500 hover:text-indigo-700 align-middle" title="Erstellungsdatum ändern">✎</button>
+              </template>
+              <template v-else>
+                <input type="date" :value="formattedDate" @change="saveCreatedDate($event)"
+                       class="ml-1 px-2 py-0.5 border border-gray-300 rounded text-xs" />
+                <button @click="editingDate = false" class="text-xs text-gray-400 ml-1">✓</button>
+              </template>
             </span>
           </h1>
           <span v-if="isConnecting"
@@ -173,14 +182,22 @@ const saveMsgType = ref('ok')
 const toolCount = computed(() => placedTools.value.length)
 const connectionCount = computed(() => connections.value.length)
 
-// Letzter Speicherzeitpunkt im Format Jahr-Monat-Tag (YYYY-MM-DD)
+const editingDate = ref(false)
+
+// Erstellungszeitpunkt im Format Jahr-Monat-Tag (YYYY-MM-DD)
 const formattedDate = computed(() => {
-  const iso = store.lastSaved || ''
+  const iso = store.createdAt || ''
   if (!iso) return ''
   const d = new Date(iso)
   if (isNaN(d.getTime())) return ''
   return d.toISOString().slice(0, 10)
 })
+
+function saveCreatedDate(event) {
+  const v = event.target.value // 'YYYY-MM-DD'
+  if (v) store.setCreatedAt(v)
+  editingDate.value = false
+}
 
 // ── Tools laden ──
 async function loadTools() {

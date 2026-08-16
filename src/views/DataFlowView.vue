@@ -73,24 +73,30 @@
                     class="px-3 py-1.5 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700 disabled:opacity-50">
               + Add mapping
             </button>
+            <button @click="toggleStructures(conn.id)"
+                    class="px-3 py-1.5 border border-gray-300 text-gray-600 text-xs rounded-lg hover:bg-gray-50">
+              {{ collapsed[conn.id] ? '▸ Strukturen zeigen' : '▾ Strukturen verbergen' }}
+            </button>
           </div>
 
           <!-- Alle Quell-Strukturen mit ihren Feldern als Checkbox-Listen -->
-          <div v-for="s in sourceStructuresFor(conn)" :key="s._id" class="mb-3">
-            <div class="text-sm font-medium text-gray-700">
-              {{ s.name }} <span class="text-gray-400 text-xs">({{ s.type }}/{{ s.subType }})</span>
+          <div v-show="!collapsed[conn.id]">
+            <div v-for="s in sourceStructuresFor(conn)" :key="s._id" class="mb-3">
+              <div class="text-sm font-medium text-gray-700">
+                {{ s.name }} <span class="text-gray-400 text-xs">({{ s.type }}/{{ s.subType }})</span>
+              </div>
+              <div class="flex flex-wrap gap-x-4 gap-y-1 mt-1">
+                <label v-for="f in structureFields(conn, s)" :key="f"
+                       class="inline-flex items-center gap-1.5 text-xs text-gray-600">
+                  <input type="checkbox" :value="s.name + '::' + f" v-model="form[conn.id].selectedFields" />
+                  {{ f }}
+                </label>
+              </div>
             </div>
-            <div class="flex flex-wrap gap-x-4 gap-y-1 mt-1">
-              <label v-for="f in structureFields(s)" :key="f"
-                     class="inline-flex items-center gap-1.5 text-xs text-gray-600">
-                <input type="checkbox" :value="s.name + '::' + f" v-model="form[conn.id].selectedFields" />
-                {{ f }}
-              </label>
-            </div>
+            <p v-if="!sourceStructuresFor(conn).length" class="text-xs text-gray-400">
+              Keine Strukturen für {{ toolName(conn.startId) }} registriert.
+            </p>
           </div>
-          <p v-if="!sourceStructuresFor(conn).length" class="text-xs text-gray-400">
-            Keine Strukturen für {{ toolName(conn.startId) }} registriert.
-          </p>
         </div>
       </div>
     </div>
@@ -100,14 +106,24 @@
 
     <!-- documents used (traceability) -->
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
-      <h3 class="text-base font-semibold text-gray-800 mb-3">📄 Documents used</h3>
-      <div v-if="Object.keys(toolchain.documentsUsed).length === 0" class="text-sm text-gray-400">
-        No documents recorded yet. Imported data will be listed here.
+      <h3 class="text-base font-semibold text-gray-800 mb-3">📄 Referenz-Dokumente der Mappings</h3>
+      <div v-if="refDocs.length === 0 && Object.keys(toolchain.documentsUsed).length === 0"
+           class="text-sm text-gray-400">
+        Noch keine Mappings (oder keine Quell-Dokumente gefunden). Nach dem Anlegen eines Mappings
+        erscheint hier das aktuellste Dokument der Quell-Struktur.
       </div>
-      <div v-else class="space-y-2">
-        <div v-for="(info, instanceId) in toolchain.documentsUsed" :key="instanceId"
+      <div class="space-y-2">
+        <div v-for="r in refDocs" :key="r.mappingId"
              class="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm">
-          <div class="font-medium text-gray-700">#{{ instanceId }} — {{ info.toolName || '?' }}</div>
+          <div class="font-medium text-gray-700">
+            {{ r.sourceToolName }} → {{ r.targetToolName }}
+            <span class="text-xs text-gray-400">({{ r.sourceStructure }})</span>
+          </div>
+          <div class="text-xs text-gray-500">📄 {{ r.docId }} — {{ r.title || 'ohne Titel' }}</div>
+        </div>
+        <div v-for="(info, instanceId) in toolchain.documentsUsed" :key="'used-' + instanceId"
+             class="bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 text-sm">
+          <div class="font-medium text-gray-700">#{{ instanceId }} — {{ info.toolName || '?' }} (importiert)</div>
           <div class="text-xs text-gray-500">doc: {{ info.docId || '—' }}</div>
           <div v-if="info.importedFrom?.length" class="text-xs text-gray-500">
             imported from:
@@ -127,7 +143,7 @@ import { useToolchainStore } from '../stores/toolchainStore.js'
 import { useToolsStore } from '../stores/toolsStore.js'
 import { useCaseStore } from '../stores/caseStore.js'
 import { useAuthStore } from '../stores/auth.js'
-import { listStructures } from '../services/docpouchService.js'
+import { listStructures, loadDocuments } from '../services/docpouchService.js'
 
 const toolchain = useToolchainStore()
 const toolsStore = useToolsStore()
@@ -147,11 +163,33 @@ async function loadStructures() {
   }
 }
 
+// Referenz-Quell-Dokumente je Mapping laden (aktuellstes Dokument der Quell-Struktur)
+async function loadReferencedDocs() {
+  refDocs.value = []
+  for (const m of toolchain.dataFlow) {
+    if (m.sourceType == null || m.sourceSubType == null) continue
+    try {
+      const docs = await loadDocuments(m.sourceType, m.sourceSubType)
+      if (docs && docs.length) {
+        refDocs.value.push({
+          mappingId: m.id,
+          sourceStructure: m.sourceStructure,
+          sourceToolName: m.sourceToolName || '?',
+          targetToolName: m.targetToolName || '?',
+          docId: docs[0]._id,
+          title: docs[0].title || ((docs[0].content || {}).name) || '',
+        })
+      }
+    } catch (e) { /* einzelnes Mapping ignorieren */ }
+  }
+}
+
 async function loadAll() {
   if (!caseStore.cases.length) await caseStore.loadCases()
   toolchain.loadForCase(caseStore.activeCaseId)
   if (!toolsStore.tools.length) await toolsStore.loadTools()
   await loadStructures()
+  await loadReferencedDocs()
   // Formular-Slots pro Verbindung anlegen (nachdem die Toolchain geladen ist)
   toolchain.connections.forEach((c) => {
     if (!form[c.id]) form[c.id] = { targetField: '', forwarded: false, selectedFields: [] }
@@ -199,6 +237,8 @@ function targetFields(instanceId) {
 }
 
 const hideMeta = ref(true)  // Metadaten-Felder standardmäßig ausblenden
+const collapsed = reactive({})  // pro Verbindung: Struktur-Listen eingeklappt?
+const refDocs = ref([])  // Referenz-Quell-Dokumente je Mapping
 
 const META_FIELDS = new Set([
   '_id', 'id', 'name', 'desc', 'description', 'title', 'status',
@@ -206,14 +246,24 @@ const META_FIELDS = new Set([
   'icon', 'source', 'promptUsed', 'sourceDocs', 'inheritedData',
 ])
 
+function toggleStructures(connId) {
+  collapsed[connId] = !collapsed[connId]
+}
+
 // Strukturen des Quell-Tools dieser Verbindung
 function sourceStructuresFor(conn) {
   return toolStructures(toolName(conn.startId))
 }
 
-// Daten-Felder einer Struktur (Meta-Felder werden bei hideMeta ausgeblendet)
-function structureFields(s) {
-  return (s.fields || []).map(x => x.name).filter(n => !hideMeta.value || !META_FIELDS.has(n))
+// Daten-Felder einer Struktur (Meta-Felder bei hideMeta ausgeblendet;
+// bereits genutzte Felder dieser Verbindung zuerst)
+function structureFields(conn, s) {
+  const used = new Set()
+  mappingsFor(conn).forEach(m => (m.fieldMappings || []).forEach(fm => used.add(fm.source)))
+  const fields = (s.fields || []).map(x => x.name).filter(n => !hideMeta.value || !META_FIELDS.has(n))
+  return [...fields].sort((a, b) =>
+    (Number(used.has(b)) - Number(used.has(a))) || a.localeCompare(b)
+  )
 }
 
 function canAdd(conn) {
