@@ -292,40 +292,45 @@ async function fetchDocById(id) {
 // Corporate-Values-Hierarchie: corporateValue -> issues -> goals -> activities -> norms
 async function buildValues(valueIds) {
   const out = []
-  for (const vid of valueIds || []) {
+  for (const [vi, vid] of (valueIds || []).entries()) {
     const v = await fetchDocById(vid)
     if (!v) continue
     const vc = v.content || {}
+    const vcode = `CV${vi + 1}`
     const issues = []
-    for (const iid of (vc.issues || [])) {
+    let normCounter = 0
+    for (const [ii, iid] of (vc.issues || []).entries()) {
       const issue = await fetchDocById(iid)
       if (!issue) continue
       const ic = issue.content || {}
+      const icode = `${vcode}-I${ii + 1}`
       const goals = []
-      for (const gid of (ic.goals || [])) {
+      for (const [gi, gid] of (ic.goals || []).entries()) {
         const goal = await fetchDocById(gid)
         if (!goal) continue
         const gc = goal.content || {}
+        const gcode = `${icode}-G${gi + 1}`
         const activities = []
-        for (const aid of (gc.activities || [])) {
+        for (const [ai, aid] of (gc.activities || []).entries()) {
           const act = await fetchDocById(aid)
           if (!act) continue
           const ac = act.content || {}
+          const acode = `${gcode}-A${ai + 1}`
           const norms = []
           for (const nid of (ac.norms || [])) {
             const norm = await fetchDocById(nid)
-            if (norm) {
-              const nc = norm.content || {}
-              norms.push({ name: nc.name, desc: nc.description || '' })
-            }
+            if (!norm) continue
+            const nc = norm.content || {}
+            normCounter++
+            norms.push({ name: nc.name, desc: nc.description || '', code: `${acode}-N${norms.length + 1}`, short: `${vcode}N${normCounter}` })
           }
-          activities.push({ name: ac.name, desc: ac.desc || '', norms })
+          activities.push({ name: ac.name, desc: ac.desc || '', code: acode, norms })
         }
-        goals.push({ name: gc.Name || gc.name, desc: gc.desc || '', activities })
+        goals.push({ name: gc.Name || gc.name, desc: gc.desc || '', code: gcode, activities })
       }
-      issues.push({ name: ic.name, desc: ic.desc || '', goals })
+      issues.push({ name: ic.name, desc: ic.desc || '', code: icode, goals })
     }
-    out.push({ name: vc.name, desc: vc.desc || '', issues })
+    out.push({ name: vc.name, desc: vc.desc || '', code: vcode, issues })
   }
   return out
 }
@@ -437,7 +442,12 @@ function buildContributionTrace(r) {
   Object.entries(r.tows).forEach(([k, list]) => list.forEach(s => {
     tows.push({ id: s.id, code: s.code, title: s.title, history: s.history, type: k, linked: (s.linkedFactors || []).map(id => swotById[id] ? { id, code: swotById[id].code, text: swotById[id].text } : { id, code: id, text: id }) })
   }))
-  const distanceOpps = ((r.distance && r.distance.opportunities) || []).map(o => ({ code: o?.code, text: factorLabel(o), history: o?.history }))
+  const towsByCode = {}
+  tows.forEach(s => { towsByCode[s.code] = s })
+  const distanceOpps = ((r.distance && r.distance.opportunities) || []).map(o => {
+    const linked = (o.linkedStrategies || []).map(code => towsByCode[code] ? { code, title: towsByCode[code].title } : { code, title: code }).filter(Boolean)
+    return { code: o?.code, text: factorLabel(o), history: o?.history, linked }
+  })
   const marketFields = []
   if (r.market) {
     const rows = [['Market','marketName'],['Target segment','targetText'],['Filter','filterText'],['Population','marketPopulation'],['Price / unit','pricePerUnit'],['SAM %','samPercentage'],['Timeframe','timeframe']]
@@ -460,7 +470,6 @@ function relatesTo(text) {
 }
 
 function traceMarkdown(t, r) {
-  const values = t.values.length ? t.values.map(v => v.name).join(', ') : '—'
   const code = (c, txt) => (c ? `**[${c}]** ${txt}` : txt)
   let md = `## 9. Traceability (from the last tool back to the Vision)\n\n`
   md += `### 9.1 TAM-SAM-SOM markets ← Distance-from-Core\n\n`
@@ -469,7 +478,7 @@ function traceMarkdown(t, r) {
   else md += `| — | _no market document_ | | |\n`
   md += `\n### 9.2 Distance-from-Core factors ← TOWS strategies\n\n`
   md += `| Code | Distance-from-Core factor | History | ← TOWS strategies |\n|---|---|---|---|\n`
-  if (t.distanceOpps.length) t.distanceOpps.forEach(x => md += `| ${x.code || '—'} | ${x.text} | ${x.history || '—'} | ${t.tows.length ? t.tows.map(s => `${s.code} ${s.title}`).join('; ') : '—'} |\n`)
+  if (t.distanceOpps.length) t.distanceOpps.forEach(x => md += `| ${x.code || '—'} | ${x.text} | ${x.history || '—'} | ${x.linked.length ? x.linked.map(l => `${l.code} ${l.title}`).join('; ') : '—'} |\n`)
   else md += `| — | _no distance-from-core document_ | | |\n`
   md += `\n### 9.3 TOWS strategies ← SWOT factors\n\n`
   md += `| Code | Strategy | History | ← SWOT factors |\n|---|---|---|---|\n`
@@ -491,12 +500,26 @@ function traceMarkdown(t, r) {
   md += `\n### 9.6 Normative foundation\n`
   md += `**Vision [V]:** ${r.vision?.title || '—'}\n`
   md += `**Mission [M]:** ${r.mission?.title || '—'}\n`
-  md += `**Corporate Values [CV]:** ${values}\n`
+  md += `**Corporate Values [CV]:**\n`
+  t.values.forEach(v => {
+    md += `- **[${v.code}] ${v.name}**${v.desc ? ' — ' + v.desc : ''}\n`
+    v.issues.forEach(i => {
+      md += `  - **[${i.code}] Issue:** ${i.name}${i.desc ? ' — ' + i.desc : ''}\n`
+      i.goals.forEach(g => {
+        md += `    - **[${g.code}] Goal:** ${g.name}${g.desc ? ' — ' + g.desc : ''}\n`
+        g.activities.forEach(a => {
+          md += `      - **[${a.code}] Activity:** ${a.name}${a.desc ? ' — ' + a.desc : ''}\n`
+          a.norms.forEach(n => {
+            md += `        - **[${n.code} (${n.short})] Norm:** ${n.name}${n.desc ? ' — ' + n.desc : ''}\n`
+          })
+        })
+      })
+    })
+  })
   return md
 }
 
 function traceHTML(t, r) {
-  const values = t.values.length ? t.values.map(v => v.name).join(', ') : '—'
   const provBySwot = {}
   t.swotProvenance.forEach(p => { provBySwot[p.swot.id] = `[${p.pestel.code || p.pestel.cat}] ${p.pestel.text}` })
   const swotAll = {}
@@ -508,7 +531,7 @@ function traceHTML(t, r) {
   else h += '<tr><td colspan="4">no market document</td></tr>'
   h += '</tbody></table>'
   h += `<h3>9.2 Distance-from-Core factors ← TOWS strategies</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Code</th><th>Factor</th><th>History</th><th>← TOWS strategies</th></tr></thead><tbody>`
-  if (t.distanceOpps.length) t.distanceOpps.forEach(x => h += `<tr><td>${escHtml(x.code || '—')}</td><td>${escHtml(x.text)}</td><td>${escHtml(x.history || '—')}</td><td>${escHtml(t.tows.map(s => `${s.code} ${s.title}`).join('; '))}</td></tr>`)
+  if (t.distanceOpps.length) t.distanceOpps.forEach(x => h += `<tr><td>${escHtml(x.code || '—')}</td><td>${escHtml(x.text)}</td><td>${escHtml(x.history || '—')}</td><td>${escHtml(x.linked.map(l => `${l.code} ${l.title}`).join('; '))}</td></tr>`)
   else h += '<tr><td colspan="4">no distance-from-core document</td></tr>'
   h += '</tbody></table>'
   h += `<h3>9.3 TOWS strategies ← SWOT factors</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Code</th><th>Strategy</th><th>History</th><th>← SWOT factors</th></tr></thead><tbody>`
@@ -524,7 +547,27 @@ function traceHTML(t, r) {
   if (t.pestelFactors.length) t.pestelFactors.forEach(p => h += `<tr><td>${escHtml(p.code || '—')}</td><td>${escHtml(p.text)}</td><td>${escHtml(p.cat)}</td><td>${escHtml(relatesTo(p.text))}</td></tr>`)
   else h += '<tr><td colspan="4">no PESTEL factors</td></tr>'
   h += '</tbody></table>'
-  h += `<h3>9.6 Normative foundation</h3><p><b>Vision [V]:</b> ${escHtml(r.vision?.title || '—')} · <b>Mission [M]:</b> ${escHtml(r.mission?.title || '—')} · <b>Corporate Values [CV]:</b> ${escHtml(values)}</p>`
+  h += `<h3>9.6 Normative foundation</h3><p><b>Vision [V]:</b> ${escHtml(r.vision?.title || '—')} · <b>Mission [M]:</b> ${escHtml(r.mission?.title || '—')}</p><ul>`
+  t.values.forEach(v => {
+    h += `<li><b>[${escHtml(v.code)}] ${escHtml(v.name)}</b>${v.desc ? ' — ' + escHtml(v.desc) : ''}<ul>`
+    v.issues.forEach(i => {
+      h += `<li><b>[${escHtml(i.code)}] Issue:</b> ${escHtml(i.name)}${i.desc ? ' — ' + escHtml(i.desc) : ''}<ul>`
+      i.goals.forEach(g => {
+        h += `<li><b>[${escHtml(g.code)}] Goal:</b> ${escHtml(g.name)}${g.desc ? ' — ' + escHtml(g.desc) : ''}<ul>`
+        g.activities.forEach(a => {
+          h += `<li><b>[${escHtml(a.code)}] Activity:</b> ${escHtml(a.name)}${a.desc ? ' — ' + escHtml(a.desc) : ''}<ul>`
+          a.norms.forEach(n => {
+            h += `<li><b>[${escHtml(n.code)} (${escHtml(n.short)})] Norm:</b> ${escHtml(n.name)}${n.desc ? ' — ' + escHtml(n.desc) : ''}</li>`
+          })
+          h += '</ul></li>'
+        })
+        h += '</ul></li>'
+      })
+      h += '</ul></li>'
+    })
+    h += '</ul></li>'
+  })
+  h += '</ul>'
   return h
 }
 
