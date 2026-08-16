@@ -9,7 +9,7 @@ import { resolveDocPouchUrl } from './docpouchUrl.js'
 
 // URL einmalig beim Start ermitteln (lokal oder remote)
 export const DOCPOUCH_URL = await resolveDocPouchUrl()
-const client = new DocPouchClient(DOCPOUCH_URL)
+const client = new DocPouchClient(DOCPOUCH_URL, 0)
 
 // =============================================================================
 // OIDC-Konfiguration
