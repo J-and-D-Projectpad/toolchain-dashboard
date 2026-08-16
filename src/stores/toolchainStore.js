@@ -6,6 +6,107 @@ import { ref, watch } from 'vue'
 
 export const useToolchainStore = defineStore('toolchain', () => {
 
+    // ── Standard-Datenfluss für die PawCam-Kette (Beispiel + Default) ──
+    // sourceTool/targetTool sind Namens-Schlüssel, die auf platzierte Instanzen gemappt werden.
+    const DEFAULT_DATA_FLOW = [
+        {
+            sourceTool: 'Vision', targetTool: 'PESTEL',
+            sourceStructure: 'VMCV-normativeCore', sourceType: 1, sourceSubType: 0,
+            targetField: 'description',
+            fieldMappings: [{ source: 'mission', target: 'description' }],
+            forwarded: true,
+        },
+        {
+            sourceTool: 'PESTEL', targetTool: 'SWOT',
+            sourceStructure: 'PESTLE � Stakeholder Input', sourceType: 11, sourceSubType: 1,
+            targetField: 'opportunities',
+            fieldMappings: [
+                { source: 'political', target: 'opportunities' },
+                { source: 'economic', target: 'opportunities' },
+                { source: 'social', target: 'opportunities' },
+                { source: 'technological', target: 'opportunities' },
+                { source: 'environmental', target: 'opportunities' },
+                { source: 'legal', target: 'opportunities' },
+            ],
+            forwarded: false,
+        },
+        {
+            sourceTool: 'SWOT', targetTool: 'TOWS',
+            sourceStructure: 'SWOT', sourceType: 3, sourceSubType: 0,
+            targetField: 'swotFactors',
+            fieldMappings: [
+                { source: 'strengths', target: 'swotFactors' },
+                { source: 'weaknesses', target: 'swotFactors' },
+                { source: 'opportunities', target: 'swotFactors' },
+                { source: 'threats', target: 'swotFactors' },
+            ],
+            forwarded: false,
+        },
+        {
+            sourceTool: 'TOWS', targetTool: 'DistanceCore',
+            sourceStructure: 'TOWS Analysis', sourceType: 2, sourceSubType: 0,
+            targetField: 'opportunities',
+            fieldMappings: [{ source: 'strategies', target: 'opportunities' }],
+            forwarded: false,
+        },
+        {
+            sourceTool: 'DistanceCore', targetTool: 'TAMSAMSOM',
+            sourceStructure: 'DistanceCore-Mapper', sourceType: 4, sourceSubType: 0,
+            targetField: 'marketDefinition',
+            fieldMappings: [
+                { source: 'customerSegments', target: 'targetText' },
+                { source: 'geographies', target: 'filterText' },
+                { source: 'products', target: 'marketName' },
+            ],
+            forwarded: false,
+        },
+    ]
+
+    const toolKeyword = (name) => {
+        const n = (name || '').toLowerCase()
+        if (n.includes('vision')) return 'Vision'
+        if (n.includes('pestel') || n.includes('pestle')) return 'PESTEL'
+        if (n.includes('swot')) return 'SWOT'
+        if (n.includes('tows')) return 'TOWS'
+        if (n.includes('distance')) return 'DistanceCore'
+        if (n.includes('tam')) return 'TAMSAMSOM'
+        return null
+    }
+
+    // Wendet den Standard-Datenfluss auf die platzierten Instanzen an (nur wenn noch leer).
+    const applyDefaultDataFlow = () => {
+        const nameToInstance = {}
+        placedTools.value.forEach((t) => {
+            const k = toolKeyword(t.name)
+            if (k && nameToInstance[k] == null) nameToInstance[k] = t.instanceId
+        })
+        let added = 0
+        DEFAULT_DATA_FLOW.forEach((df) => {
+            const src = nameToInstance[df.sourceTool]
+            const tgt = nameToInstance[df.targetTool]
+            if (src == null || tgt == null) return
+            const exists = dataFlow.value.some((m) =>
+                m.sourceInstanceId === src && m.targetInstanceId === tgt &&
+                m.sourceStructure === df.sourceStructure && m.targetField === df.targetField)
+            if (exists) return
+            dataFlow.value.push({
+                id: 'df-' + (dataFlow.value.length + 1) + '-' + Date.now(),
+                sourceInstanceId: src,
+                targetInstanceId: tgt,
+                sourceToolName: df.sourceTool,
+                targetToolName: df.targetTool,
+                sourceStructure: df.sourceStructure,
+                sourceType: df.sourceType,
+                sourceSubType: df.sourceSubType,
+                targetField: df.targetField,
+                forwarded: df.forwarded,
+                fieldMappings: df.fieldMappings,
+            })
+            added++
+        })
+        return added
+    }
+
     // ── State ────────────────────────────────────────────────
     const placedTools   = ref([])
     const connections   = ref([])
@@ -57,6 +158,10 @@ export const useToolchainStore = defineStore('toolchain', () => {
             }
         } catch (e) {
             console.warn('Toolchain konnte nicht geladen werden:', e)
+        }
+        // Standard-Datenfluss (PawCam-Beispiel) einfügen, wenn Verbindungen ohne Mappings existieren
+        if (connections.value.length && dataFlow.value.length === 0) {
+            applyDefaultDataFlow()
         }
     }
 
@@ -204,6 +309,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
         addConnection, removeConnection,
         addDataFlowMapping, removeDataFlowMapping, setDataFlow, recordDocumentsUsed,
         setChainDoc, loadChainDoc, setCreatedAt,
+        applyDefaultDataFlow,
         getSuggestions,
         save, loadForCase
     }
