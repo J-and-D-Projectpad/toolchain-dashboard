@@ -42,7 +42,13 @@
       <!-- Header -->
       <div class="bg-white border-b border-gray-200 px-4 py-2 flex justify-between items-center">
         <div class="flex items-center gap-3">
-          <h1 class="text-base font-semibold">ToolChain Workspace</h1>
+          <h1 class="text-base font-semibold">
+            ToolChain Workspace
+            <span class="text-gray-500 font-normal text-sm">
+              · {{ caseStore.activeCase?.name || 'Case' }}
+              <span v-if="formattedDate" class="text-gray-400"> · {{ formattedDate }}</span>
+            </span>
+          </h1>
           <span v-if="isConnecting"
                 class="text-xs bg-yellow-100 border border-yellow-400 text-yellow-800 px-2 py-1 rounded">
             🔗 Connection mode: click target tool
@@ -185,6 +191,15 @@ const saveMsgType = ref('ok')
 
 const toolCount = computed(() => placedTools.value.length)
 const connectionCount = computed(() => connections.value.length)
+
+// Letzter Speicherzeitpunkt im Format Jahr-Monat-Tag (YYYY-MM-DD)
+const formattedDate = computed(() => {
+  const iso = store.lastSaved || ''
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return ''
+  return d.toISOString().slice(0, 10)
+})
 
 // ── Tools laden ──
 async function loadTools() {
