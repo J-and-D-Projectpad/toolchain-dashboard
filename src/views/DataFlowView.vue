@@ -12,11 +12,11 @@
       <button @click="loadExample" class="ml-3 px-3 py-1 bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs rounded-lg hover:bg-indigo-100">
         🐾 Load Example
       </button>
-      <button @click="exportMarkdown" class="ml-2 px-3 py-1 bg-gray-50 border border-gray-300 text-gray-700 text-xs rounded-lg hover:bg-gray-100" title="Overview as Markdown">
-        📄 Overview MD
+      <button @click="exportMarkdown" class="ml-2 px-3 py-1 bg-gray-50 border border-gray-300 text-gray-700 text-xs rounded-lg hover:bg-gray-100" title="Complete strategic assessment as Markdown">
+        📄 Strategy MD
       </button>
-      <button @click="exportPDF" class="ml-1 px-3 py-1 bg-gray-50 border border-gray-300 text-gray-700 text-xs rounded-lg hover:bg-gray-100" title="Overview as PDF (print)">
-        🖨 Overview PDF
+      <button @click="exportPDF" class="ml-1 px-3 py-1 bg-gray-50 border border-gray-300 text-gray-700 text-xs rounded-lg hover:bg-gray-100" title="Complete strategic assessment as PDF (print)">
+        🖨 Strategy PDF
       </button>
     </div>
 
@@ -259,77 +259,186 @@ function loadExample() {
   alert('PawCam example toolchain loaded (tools, links and data flow reset).')
 }
 
-// ── Übersicht über die gesamte Toolchain (welches Tool, welches Feld, Inhalt) ──
-function formatValue(v) {
-  if (Array.isArray(v)) {
-    return v.map((x) => x && typeof x === 'object'
-      ? (x.text || x.title || x.label || JSON.stringify(x))
-      : String(x)).join('; ')
-  }
-  if (v && typeof v === 'object') return JSON.stringify(v)
-  return String(v ?? '')
+// ── Strategie-Bericht: aus den Dokumenten der Kette ein durchgängiges Strategie-Dokument bauen ──
+function factorLabel(f) { return f?.factorText || f?.text || f?.title || f?.label || (typeof f === 'string' ? f : '') }
+function factorDesc(f) { return f?.description || '' }
+function escHtml(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }
+
+async function fetchDoc(type, subType) {
+  try {
+    const docs = await loadDocuments(type, subType)
+    return docs && docs.length ? docs[0] : null
+  } catch { return null }
 }
 
-async function buildOverview() {
-  const out = []
-  for (const t of toolchain.placedTools) {
-    const tool = toolForName(t.name)
-    const assign = tool?.assignments ? Object.values(tool.assignments).find(a => a && a.type != null) : null
-    if (!assign) continue
-    try {
-      const docs = await loadDocuments(assign.type, assign.subType)
-      if (!docs || !docs.length) continue
-      const content = docs[0].content || {}
-      const rows = Object.entries(content)
-        .filter(([k]) => !META_FIELDS.has(k))
-        .map(([k, v]) => ({ field: k, value: formatValue(v) }))
-      out.push({ tool: t.name, docId: docs[0]._id, rows })
-    } catch (e) { /* einzelnes Tool ignorieren */ }
+async function buildStrategyReport() {
+  const r = { vision: null, mission: null, values: [], pestel: {}, swot: {}, tows: { SO: [], ST: [], WO: [], WT: [] }, distance: null, market: null }
+  const v = await fetchDoc(1, 0)   // VMCV normativeCore
+  if (v) {
+    const c = v.content || {}
+    r.vision = c.vision || null
+    r.mission = c.mission || null
+    r.values = Array.isArray(c.values) ? c.values.map(x => ({ name: x?.name || x?.title || x?._id, desc: x?.desc || x?.description || '' })) : []
   }
-  return out
+  const p = await fetchDoc(11, 1) || await fetchDoc(11, 0)  // PESTEL stakeholder input
+  if (p) {
+    const c = p.content || {}
+    ;['political','economic','social','technological','environmental','legal'].forEach(k => {
+      r.pestel[k] = Array.isArray(c[k]) ? c[k] : []
+    })
+  }
+  const s = await fetchDoc(3, 0)   // SWOT
+  if (s) {
+    const c = s.content || {}
+    r.swot = { strengths: c.strengths || [], weaknesses: c.weaknesses || [], opportunities: c.opportunities || [], threats: c.threats || [] }
+  }
+  const t = await fetchDoc(2, 0)   // TOWS
+  if (t) {
+    const c = t.content || {}
+    ;(c.strategies || []).forEach(st => {
+      const k = String(st?.type || '').toUpperCase()
+      if (r.tows[k]) r.tows[k].push(st)
+    })
+  }
+  r.distance = (await fetchDoc(4, 0))?.content || null   // DistanceCore
+  r.market = (await fetchDoc(5, 0))?.content || null      // TAM-SAM-SOM
+  return r
+}
+
+const PESTEL_LABELS = { political: 'Political', economic: 'Economic', social: 'Social', technological: 'Technological', environmental: 'Environmental', legal: 'Legal' }
+const SWOT_LABELS = { strengths: 'Strengths', weaknesses: 'Weaknesses', opportunities: 'Opportunities', threats: 'Threats' }
+const TOWS_LABELS = { SO: 'SO — Strengths × Opportunities', ST: 'ST — Strengths × Threats', WO: 'WO — Weaknesses × Opportunities', WT: 'WT — Weaknesses × Threats' }
+
+function renderMarkdown(r, caseName) {
+  let md = `# Strategic Assessment — ${caseName || 'Toolchain'}\n\n`
+  md += `## 1. Vision\n\n${r.vision ? `> ${r.vision.text || ''}` : '_No vision document._'}\n\n`
+  md += `## 2. Mission\n\n${r.mission ? `> ${r.mission.text || ''}` : '_No mission document._'}\n\n`
+  md += `## 3. Corporate Values\n\n`
+  md += r.values.length
+    ? r.values.map(x => `- **${x.name}** — ${x.desc}`).join('\n')
+    : '_No values document._'
+  md += `\n\n## 4. External Environment (PESTEL)\n\n`
+  const hasPestel = Object.values(r.pestel).some(a => a.length)
+  if (hasPestel) {
+    Object.keys(r.pestel).forEach(k => {
+      const items = r.pestel[k]
+      if (!items.length) return
+      md += `### ${PESTEL_LABELS[k]}\n${items.map(f => `- ${factorLabel(f)}${factorDesc(f) ? ' — ' + factorDesc(f) : ''}`).join('\n')}\n\n`
+    })
+  } else md += '_No PESTEL document._\n\n'
+  md += `## 5. SWOT Analysis\n\n`
+  const hasSwot = Object.values(r.swot).some(a => a.length)
+  if (hasSwot) {
+    Object.keys(r.swot).forEach(k => {
+      const items = r.swot[k]
+      if (!items.length) return
+      md += `### ${SWOT_LABELS[k]}\n${items.map(f => `- ${factorLabel(f)}${factorDesc(f) ? ' — ' + factorDesc(f) : ''}`).join('\n')}\n\n`
+    })
+  } else md += '_No SWOT document._\n\n'
+  md += `## 6. Strategy Portfolio (TOWS)\n\n`
+  const hasTows = Object.values(r.tows).some(a => a.length)
+  if (hasTows) {
+    Object.keys(r.tows).forEach(k => {
+      const items = r.tows[k]
+      if (!items.length) return
+      md += `### ${TOWS_LABELS[k]}\n${items.map(x => `- **${x.title}** — ${x.description || ''}`).join('\n')}\n\n`
+    })
+  } else md += '_No TOWS document._\n\n'
+  md += `## 7. Distance from Core\n\n`
+  if (r.distance) {
+    if (Array.isArray(r.distance.coreElements) && r.distance.coreElements.length) md += `**Core elements:** ${r.distance.coreElements.join(', ')}\n\n`
+    if (Array.isArray(r.distance.opportunities) && r.distance.opportunities.length) md += `**Opportunities:**\n${r.distance.opportunities.map(x => `- ${factorLabel(x)}`).join('\n')}\n\n`
+    const keys = ['customerSegments','products','geographies','capabilities','verticalIntegration','channels','needs']
+    keys.forEach(k => { if (r.distance[k]) md += `- **${k}:** ${r.distance[k]}\n` })
+    md += '\n'
+  } else md += '_No distance-from-core document._\n\n'
+  md += `## 8. Market Assessment (TAM-SAM-SOM)\n\n`
+  if (r.market) {
+    const rows = [['Market','marketName'],['Sector','marketSector'],['Population','marketPopulation'],['Price / unit','pricePerUnit'],['SAM %','samPercentage'],['Target segment','targetText'],['Timeframe','timeframe'],['Filter','filterText']]
+    rows.forEach(([label, key]) => { if (r.market[key] != null && r.market[key] !== '') md += `- **${label}:** ${r.market[key]}\n` })
+  } else md += '_No market document._\n'
+  return md
+}
+
+function renderHTML(r, caseName) {
+  const list = (items, fn) => items.length ? `<ul>${items.map(x => `<li>${fn(x)}</li>`).join('')}</ul>` : ''
+  let h = `<html><head><title>Strategic Assessment — ${escHtml(caseName || 'Toolchain')}</title>
+    <style>
+      body{font-family:Helvetica,Arial,sans-serif;margin:30px;color:#222;line-height:1.5}
+      h1{color:#2b6cb0;border-bottom:2px solid #2b6cb0;padding-bottom:6px}
+      h2{color:#2c3e50;margin-top:26px;border-bottom:1px solid #eee;padding-bottom:4px}
+      h3{color:#2b6cb0;margin-top:16px}
+      blockquote{color:#444;font-style:italic;border-left:4px solid #2b6cb0;margin:8px 0;padding:6px 14px;background:#f7fafc}
+      ul{margin:6px 0;padding-left:22px}
+      li{margin:3px 0}
+      @media print{body{margin:10mm}}
+    </style></head><body>
+    <h1>Strategic Assessment — ${escHtml(caseName || 'Toolchain')}</h1>`
+  h += `<h2>1. Vision</h2>${r.vision ? `<blockquote>${escHtml(r.vision.text || '')}</blockquote>` : '<p><i>No vision document.</i></p>'}`
+  h += `<h2>2. Mission</h2>${r.mission ? `<blockquote>${escHtml(r.mission.text || '')}</blockquote>` : '<p><i>No mission document.</i></p>'}`
+  h += `<h2>3. Corporate Values</h2>${r.values.length
+    ? list(r.values, x => `<b>${escHtml(x.name)}</b> — ${escHtml(x.desc)}`)
+    : '<p><i>No values document.</i></p>'}`
+  h += `<h2>4. External Environment (PESTEL)</h2>`
+  const hasPestel = Object.values(r.pestel).some(a => a.length)
+  if (hasPestel) {
+    Object.keys(r.pestel).forEach(k => {
+      const items = r.pestel[k]
+      if (!items.length) return
+      h += `<h3>${PESTEL_LABELS[k]}</h3>${list(items, f => `<b>${escHtml(factorLabel(f))}</b>${factorDesc(f) ? ' — ' + escHtml(factorDesc(f)) : ''}`)}`
+    })
+  } else h += '<p><i>No PESTEL document.</i></p>'
+  h += `<h2>5. SWOT Analysis</h2>`
+  const hasSwot = Object.values(r.swot).some(a => a.length)
+  if (hasSwot) {
+    Object.keys(r.swot).forEach(k => {
+      const items = r.swot[k]
+      if (!items.length) return
+      h += `<h3>${SWOT_LABELS[k]}</h3>${list(items, f => `<b>${escHtml(factorLabel(f))}</b>${factorDesc(f) ? ' — ' + escHtml(factorDesc(f)) : ''}`)}`
+    })
+  } else h += '<p><i>No SWOT document.</i></p>'
+  h += `<h2>6. Strategy Portfolio (TOWS)</h2>`
+  const hasTows = Object.values(r.tows).some(a => a.length)
+  if (hasTows) {
+    Object.keys(r.tows).forEach(k => {
+      const items = r.tows[k]
+      if (!items.length) return
+      h += `<h3>${TOWS_LABELS[k]}</h3>${list(items, x => `<b>${escHtml(x.title)}</b> — ${escHtml(x.description || '')}`)}`
+    })
+  } else h += '<p><i>No TOWS document.</i></p>'
+  h += `<h2>7. Distance from Core</h2>`
+  if (r.distance) {
+    if (Array.isArray(r.distance.coreElements) && r.distance.coreElements.length) h += `<p><b>Core elements:</b> ${escHtml(r.distance.coreElements.join(', '))}</p>`
+    if (Array.isArray(r.distance.opportunities) && r.distance.opportunities.length) h += `<h3>Opportunities</h3>${list(r.distance.opportunities, x => escHtml(factorLabel(x)))}`
+    const keys = ['customerSegments','products','geographies','capabilities','verticalIntegration','channels','needs']
+    keys.forEach(k => { if (r.distance[k]) h += `<p><b>${escHtml(k)}:</b> ${escHtml(r.distance[k])}</p>` })
+  } else h += '<p><i>No distance-from-core document.</i></p>'
+  h += `<h2>8. Market Assessment (TAM-SAM-SOM)</h2>`
+  if (r.market) {
+    h += '<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;font-size:13px">'
+    const rows = [['Market','marketName'],['Sector','marketSector'],['Population','marketPopulation'],['Price / unit','pricePerUnit'],['SAM %','samPercentage'],['Target segment','targetText'],['Timeframe','timeframe'],['Filter','filterText']]
+    rows.forEach(([label, key]) => { if (r.market[key] != null && r.market[key] !== '') h += `<tr><th align="left" bgcolor="#f6f8fa">${label}</th><td>${escHtml(r.market[key])}</td></tr>` })
+    h += '</table>'
+  } else h += '<p><i>No market document.</i></p>'
+  h += '</body></html>'
+  return h
 }
 
 async function exportMarkdown() {
-  const overview = await buildOverview()
-  let md = `# Toolchain Overview\n\nCase: ${caseStore.activeCase?.name || '—'}\n\n`
-  if (!overview.length) md += '_No documents found._\n'
-  for (const o of overview) {
-    md += `## ${o.tool}\n\nDoc: ${o.docId}\n\n| Field | Content |\n|---|---|\n`
-    for (const r of o.rows) md += `| ${r.field} | ${String(r.value).replace(/\|/g, '\\|')} |\n`
-    md += '\n'
-  }
+  const r = await buildStrategyReport()
+  const md = renderMarkdown(r, caseStore.activeCase?.name)
   const blob = new Blob([md], { type: 'text/markdown' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = 'toolchain-overview.md'
+  a.download = 'strategic-assessment.md'
   a.click()
   URL.revokeObjectURL(url)
 }
 
 async function exportPDF() {
-  const overview = await buildOverview()
-  let html = `<html><head><title>Toolchain Overview</title>
-    <style>
-      body{font-family:Helvetica,Arial,sans-serif;margin:30px;color:#222}
-      h1{color:#2b6cb0;border-bottom:2px solid #2b6cb0;padding-bottom:6px}
-      h2{color:#2c3e50;margin-top:26px}
-      p.doc{color:#888;font-size:12px}
-      table{border-collapse:collapse;width:100%;margin-top:6px;font-size:13px}
-      th,td{border:1px solid #d0d7de;padding:5px 8px;text-align:left;vertical-align:top}
-      th{background:#f6f8fa;font-weight:600}
-      tr:nth-child(even) td{background:#fafbfc}
-      @media print{body{margin:10mm}}
-    </style></head><body>
-    <h1>Toolchain Overview</h1><p>Case: ${caseStore.activeCase?.name || '—'}</p>`
-  if (!overview.length) html += '<p><i>No documents found.</i></p>'
-  for (const o of overview) {
-    html += `<h2>${o.tool}</h2><p class="doc">Doc: ${o.docId}</p>
-      <table><thead><tr><th>Field</th><th>Content</th></tr></thead><tbody>`
-    for (const r of o.rows) html += `<tr><td>${r.field}</td><td>${r.value}</td></tr>`
-    html += '</tbody></table>'
-  }
-  html += '</body></html>'
+  const r = await buildStrategyReport()
+  const html = renderHTML(r, caseStore.activeCase?.name)
   const win = window.open('', '_blank')
   if (!win) { alert('Popup blocked'); return }
   win.document.write(html)
