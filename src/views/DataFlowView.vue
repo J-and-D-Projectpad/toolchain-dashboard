@@ -310,9 +310,12 @@ const SWOT_LABELS = { strengths: 'Strengths', weaknesses: 'Weaknesses', opportun
 const TOWS_LABELS = { SO: 'SO — Strengths × Opportunities', ST: 'ST — Strengths × Threats', WO: 'WO — Weaknesses × Opportunities', WT: 'WT — Weaknesses × Threats' }
 
 function renderMarkdown(r, caseName) {
+  const quote = (o) => o && (o.title || o.text)
+    ? `> **${o.title || ''}**${o.text ? '\n>\n> ' + o.text : ''}`
+    : null
   let md = `# Strategic Assessment — ${caseName || 'Toolchain'}\n\n`
-  md += `## 1. Vision\n\n${r.vision ? `> ${r.vision.text || ''}` : '_No vision document._'}\n\n`
-  md += `## 2. Mission\n\n${r.mission ? `> ${r.mission.text || ''}` : '_No mission document._'}\n\n`
+  md += `## 1. Vision\n\n${quote(r.vision) || '_No vision document._'}\n\n`
+  md += `## 2. Mission\n\n${quote(r.mission) || '_No mission document._'}\n\n`
   md += `## 3. Corporate Values\n\n`
   md += r.values.length
     ? r.values.map(x => `- **${x.name}** — ${x.desc}`).join('\n')
@@ -374,8 +377,12 @@ function renderHTML(r, caseName) {
       @media print{body{margin:10mm}}
     </style></head><body>
     <h1>Strategic Assessment — ${escHtml(caseName || 'Toolchain')}</h1>`
-  h += `<h2>1. Vision</h2>${r.vision ? `<blockquote>${escHtml(r.vision.text || '')}</blockquote>` : '<p><i>No vision document.</i></p>'}`
-  h += `<h2>2. Mission</h2>${r.mission ? `<blockquote>${escHtml(r.mission.text || '')}</blockquote>` : '<p><i>No mission document.</i></p>'}`
+  h += `<h2>1. Vision</h2>${r.vision && (r.vision.title || r.vision.text)
+    ? `<blockquote><b>${escHtml(r.vision.title || '')}</b>${r.vision.text ? '<br>' + escHtml(r.vision.text) : ''}</blockquote>`
+    : '<p><i>No vision document.</i></p>'}`
+  h += `<h2>2. Mission</h2>${r.mission && (r.mission.title || r.mission.text)
+    ? `<blockquote><b>${escHtml(r.mission.title || '')}</b>${r.mission.text ? '<br>' + escHtml(r.mission.text) : ''}</blockquote>`
+    : '<p><i>No mission document.</i></p>'}`
   h += `<h2>3. Corporate Values</h2>${r.values.length
     ? list(r.values, x => `<b>${escHtml(x.name)}</b> — ${escHtml(x.desc)}`)
     : '<p><i>No values document.</i></p>'}`
