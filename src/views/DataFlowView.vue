@@ -448,76 +448,88 @@ function buildContributionTrace(r) {
   return { tows, distanceOpps, marketFields, pestelFactors, swotProvenance, values: r.values }
 }
 
+// Heuristik: welchem normativen Element ein PESTEL-Faktor zuzuordnen ist
+function relatesTo(text) {
+  const t = (text || '').toLowerCase()
+  if (/(privacy|gdpr|data|pixel|surveillance|biometric|consent)/.test(t)) return 'Corporate Value: Data Privacy & Tech Ethics'
+  if (/(animal welfare|welfare|pet care|care|sitter)/.test(t)) return 'Corporate Value: Animal Welfare & Safety / Service Quality'
+  if (/(trust|transparen|humaniz|family|anxiety)/.test(t)) return 'Corporate Value: Trust & Transparency'
+  if (/(mission|purpose|combine|care|serve)/.test(t)) return 'Mission'
+  if (/(vision|world|future|see)/.test(t)) return 'Vision'
+  return 'Mission / Vision'
+}
+
 function traceMarkdown(t, r) {
   const values = t.values.length ? t.values.map(v => v.name).join(', ') : '—'
-  const mission = r.mission?.title ? '“' + r.mission.title + '”' : '—'
-  const vision = r.vision?.title ? '“' + r.vision.title + '”' : '—'
-
-  // Vollkette: jede Strategie → verknüpfte SWOT-Faktoren → PESTEL-Ursprung
+  let md = `## 9. Traceability (from the last tool back to the Vision)\n\n`
+  // 9.1 Market ← DistanceCore
+  md += `### 9.1 TAM-SAM-SOM markets ← Distance-from-Core\n\n`
+  md += `| Market field | Value | ← Distance-from-Core |\n|---|---|---|\n`
+  if (t.marketFields.length) t.marketFields.forEach(m => md += `| ${m.label} | ${m.value} | mapped from Distance-from-Core |\n`)
+  else md += `| _no market document_ | | |\n`
+  // 9.2 DistanceCore ← TOWS
+  md += `\n### 9.2 Distance-from-Core factors ← TOWS strategies\n\n`
+  md += `| Distance-from-Core factor | ← TOWS strategies |\n|---|---|\n`
+  if (t.distanceOpps.length) t.distanceOpps.forEach(x => md += `| ${x} | ${t.tows.length ? t.tows.map(s => s.title).join('; ') : '—'} |\n`)
+  else md += `| _no distance-from-core document_ | |\n`
+  // 9.3 TOWS ← SWOT
+  md += `\n### 9.3 TOWS strategies ← SWOT factors\n\n`
+  md += `| Strategy | ← SWOT factors |\n|---|---|\n`
+  if (t.tows.length) t.tows.forEach(s => md += `| ${s.id} ${s.title} | ${s.linked.map(x => `${x.id} ${x.text}`).join('; ')} |\n`)
+  else md += `| _no strategies_ | |\n`
+  // 9.4 SWOT ← PESTEL
   const provBySwot = {}
   t.swotProvenance.forEach(p => { provBySwot[p.swot.id] = `[${p.pestel.cat}] ${p.pestel.text}` })
-  const rows = []
-  t.tows.forEach(s => {
-    if (!s.linked.length) rows.push({ strategy: `${s.id} ${s.title}`, swot: '—', pestel: '—' })
-    s.linked.forEach(f => {
-      rows.push({ strategy: `${s.id} ${s.title}`, swot: `${f.id} ${f.text}`, pestel: provBySwot[f.id] || '—' })
-    })
-  })
-
-  let md = `## 9. Contribution Trace — full chain (last → first)\n\n`
-  md += `### 9.1 Strategy chain\n\n`
-  md += `| Strategy | ← SWOT factor | ← PESTEL factor | ← Corporate Values | ← Mission | ← Vision |\n`
-  md += `|---|---|---|---|---|---|\n`
-  if (rows.length) {
-    rows.forEach(r => { md += `| ${r.strategy} | ${r.swot} | ${r.pestel} | ${values} | ${mission} | ${vision} |\n` })
-  } else {
-    md += `| _no strategies_ | | | | | |\n`
-  }
-  md += `\n### 9.2 Market derivation (last tool)\n\n`
-  md += `| Market field | ← Distance-from-Core | ← TOWS strategy |\n|---|---|---|\n`
-  if (t.marketFields.length) {
-    t.marketFields.forEach(m => {
-      md += `| ${m.label}: ${m.value} | _mapped from Distance-from-Core_ | ${t.tows.length ? t.tows.map(x => x.title).join('; ') : '—'} |\n`
-    })
-  } else {
-    md += `| _no market document_ | | |\n`
-  }
-  md += `\n### 9.3 Normative foundation (flows through the whole chain)\n`
-  md += `**Vision:** ${vision} · **Mission:** ${mission} · **Corporate Values:** ${values}\n`
+  const swotAll = {}
+  t.tows.forEach(s => s.linked.forEach(f => { if (!swotAll[f.id]) swotAll[f.id] = `${f.id} ${f.text}` }))
+  md += `\n### 9.4 SWOT factors ← PESTEL factors\n\n`
+  md += `| SWOT factor | ← PESTEL factor |\n|---|---|\n`
+  const swotEntries = Object.entries(swotAll)
+  if (swotEntries.length) swotEntries.forEach(([id, text]) => md += `| ${text} | ${provBySwot[id] || '—'} |\n`)
+  else md += `| _no SWOT factors_ | |\n`
+  // 9.5 PESTEL → normative foundation
+  md += `\n### 9.5 PESTEL factors → normative foundation (Values / Mission / Vision)\n\n`
+  md += `| PESTEL factor | Category | Relates to |\n|---|---|---|\n`
+  if (t.pestelFactors.length) t.pestelFactors.forEach(p => md += `| ${p.text} | ${p.cat} | ${relatesTo(p.text)} |\n`)
+  else md += `| _no PESTEL factors_ | | |\n`
+  // 9.6 Normative foundation
+  md += `\n### 9.6 Normative foundation\n`
+  md += `**Vision:** ${r.vision?.title || '—'}\n`
+  md += `**Mission:** ${r.mission?.title || '—'}\n`
+  md += `**Corporate Values:** ${values}\n`
   return md
 }
 
 function traceHTML(t, r) {
   const values = t.values.length ? t.values.map(v => v.name).join(', ') : '—'
-  const mission = r.mission?.title ? '“' + r.mission.title + '”' : '—'
-  const vision = r.vision?.title ? '“' + r.vision.title + '”' : '—'
   const provBySwot = {}
   t.swotProvenance.forEach(p => { provBySwot[p.swot.id] = `[${p.pestel.cat}] ${p.pestel.text}` })
-  const rows = []
-  t.tows.forEach(s => {
-    if (!s.linked.length) rows.push({ strategy: `${s.id} ${s.title}`, swot: '—', pestel: '—' })
-    s.linked.forEach(f => rows.push({ strategy: `${s.id} ${s.title}`, swot: `${f.id} ${f.text}`, pestel: provBySwot[f.id] || '—' }))
-  })
-  let h = `<h2>9. Contribution Trace — full chain (last → first)</h2>`
-  h += `<h3>9.1 Strategy chain</h3>`
-  h += `<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;font-size:12px;width:100%">`
-  h += `<thead><tr bgcolor="#f6f8fa"><th align="left">Strategy</th><th align="left">← SWOT factor</th><th align="left">← PESTEL factor</th><th align="left">← Corporate Values</th><th align="left">← Mission</th><th align="left">← Vision</th></tr></thead><tbody>`
-  rows.forEach(r => {
-    h += `<tr><td>${escHtml(r.strategy)}</td><td>${escHtml(r.swot)}</td><td>${escHtml(r.pestel)}</td><td>${escHtml(values)}</td><td>${escHtml(mission)}</td><td>${escHtml(vision)}</td></tr>`
-  })
+  const swotAll = {}
+  t.tows.forEach(s => s.linked.forEach(f => { if (!swotAll[f.id]) swotAll[f.id] = `${f.id} ${f.text}` }))
+  const tbl = () => '<table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;font-size:12px;width:100%">'
+  let h = `<h2>9. Traceability (from the last tool back to the Vision)</h2>`
+  h += `<h3>9.1 TAM-SAM-SOM markets ← Distance-from-Core</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Market field</th><th>Value</th><th>← Distance-from-Core</th></tr></thead><tbody>`
+  if (t.marketFields.length) t.marketFields.forEach(m => h += `<tr><td>${escHtml(m.label)}</td><td>${escHtml(m.value)}</td><td>mapped from Distance-from-Core</td></tr>`)
+  else h += '<tr><td colspan="3">no market document</td></tr>'
   h += '</tbody></table>'
-  h += `<h3>9.2 Market derivation (last tool)</h3>`
-  h += `<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;font-size:12px;width:100%">`
-  h += `<thead><tr bgcolor="#f6f8fa"><th align="left">Market field</th><th align="left">← Distance-from-Core</th><th align="left">← TOWS strategy</th></tr></thead><tbody>`
-  if (t.marketFields.length) {
-    const strat = t.tows.length ? t.tows.map(x => x.title).join('; ') : '—'
-    t.marketFields.forEach(m => { h += `<tr><td>${escHtml(m.label)}: ${escHtml(m.value)}</td><td>mapped from Distance-from-Core</td><td>${escHtml(strat)}</td></tr>` })
-  } else {
-    h += '<tr><td colspan="3">no market document</td></tr>'
-  }
+  h += `<h3>9.2 Distance-from-Core factors ← TOWS strategies</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Distance-from-Core factor</th><th>← TOWS strategies</th></tr></thead><tbody>`
+  if (t.distanceOpps.length) t.distanceOpps.forEach(x => h += `<tr><td>${escHtml(x)}</td><td>${escHtml(t.tows.map(s => s.title).join('; '))}</td></tr>`)
+  else h += '<tr><td colspan="2">no distance-from-core document</td></tr>'
   h += '</tbody></table>'
-  h += `<h3>9.3 Normative foundation (flows through the whole chain)</h3>`
-  h += `<p><b>Vision:</b> ${escHtml(vision)} · <b>Mission:</b> ${escHtml(mission)} · <b>Corporate Values:</b> ${escHtml(values)}</p>`
+  h += `<h3>9.3 TOWS strategies ← SWOT factors</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Strategy</th><th>← SWOT factors</th></tr></thead><tbody>`
+  if (t.tows.length) t.tows.forEach(s => h += `<tr><td>${escHtml(`${s.id} ${s.title}`)}</td><td>${escHtml(s.linked.map(x => `${x.id} ${x.text}`).join('; '))}</td></tr>`)
+  else h += '<tr><td colspan="2">no strategies</td></tr>'
+  h += '</tbody></table>'
+  h += `<h3>9.4 SWOT factors ← PESTEL factors</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>SWOT factor</th><th>← PESTEL factor</th></tr></thead><tbody>`
+  const se = Object.entries(swotAll)
+  if (se.length) se.forEach(([id, text]) => h += `<tr><td>${escHtml(text)}</td><td>${escHtml(provBySwot[id] || '—')}</td></tr>`)
+  else h += '<tr><td colspan="2">no SWOT factors</td></tr>'
+  h += '</tbody></table>'
+  h += `<h3>9.5 PESTEL factors → normative foundation (Values / Mission / Vision)</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>PESTEL factor</th><th>Category</th><th>Relates to</th></tr></thead><tbody>`
+  if (t.pestelFactors.length) t.pestelFactors.forEach(p => h += `<tr><td>${escHtml(p.text)}</td><td>${escHtml(p.cat)}</td><td>${escHtml(relatesTo(p.text))}</td></tr>`)
+  else h += '<tr><td colspan="3">no PESTEL factors</td></tr>'
+  h += '</tbody></table>'
+  h += `<h3>9.6 Normative foundation</h3><p><b>Vision:</b> ${escHtml(r.vision?.title || '—')} · <b>Mission:</b> ${escHtml(r.mission?.title || '—')} · <b>Corporate Values:</b> ${escHtml(values)}</p>`
   return h
 }
 
@@ -640,26 +652,34 @@ function renderHTML(r, caseName) {
 }
 
 async function exportMarkdown() {
-  const r = await buildStrategyReport()
-  const md = renderMarkdown(r, caseStore.activeCase?.name)
-  const blob = new Blob([md], { type: 'text/markdown' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'strategic-assessment.md'
-  a.click()
-  URL.revokeObjectURL(url)
+  try {
+    const r = await buildStrategyReport()
+    const md = renderMarkdown(r, caseStore.activeCase?.name)
+    const blob = new Blob([md], { type: 'text/markdown' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'strategic-assessment.md'
+    a.click()
+    URL.revokeObjectURL(url)
+  } catch (e) {
+    alert('Export failed: ' + (e?.message || e))
+  }
 }
 
 async function exportPDF() {
-  const r = await buildStrategyReport()
-  const html = renderHTML(r, caseStore.activeCase?.name)
-  const win = window.open('', '_blank')
-  if (!win) { alert('Popup blocked'); return }
-  win.document.write(html)
-  win.document.close()
-  win.focus()
-  setTimeout(() => { try { win.print() } catch (e) { /* ignore */ } }, 400)
+  try {
+    const r = await buildStrategyReport()
+    const html = renderHTML(r, caseStore.activeCase?.name)
+    const win = window.open('', '_blank')
+    if (!win) { alert('Popup blocked'); return }
+    win.document.write(html)
+    win.document.close()
+    win.focus()
+    setTimeout(() => { try { win.print() } catch (e) { /* ignore */ } }, 400)
+  } catch (e) {
+    alert('Export failed: ' + (e?.message || e))
+  }
 }
 
 // Strukturen des Quell-Tools dieser Verbindung
