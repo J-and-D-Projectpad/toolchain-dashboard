@@ -146,6 +146,7 @@ import { useToolsStore } from '../stores/toolsStore.js'
 import { useCaseStore } from '../stores/caseStore.js'
 import { useAuthStore } from '../stores/auth.js'
 import { listStructures, loadDocuments } from '../services/docpouchService.js'
+import client from '../services/docpouchService.js'
 
 const toolchain = useToolchainStore()
 const toolsStore = useToolsStore()
@@ -271,6 +272,54 @@ async function fetchDoc(type, subType) {
   } catch { return null }
 }
 
+async function fetchDocById(id) {
+  try {
+    const docs = await client.fetchDocuments({ _id: id })
+    return docs && docs.length ? docs[0] : null
+  } catch { return null }
+}
+
+// Corporate-Values-Hierarchie: corporateValue -> issues -> goals -> activities -> norms
+async function buildValues(valueIds) {
+  const out = []
+  for (const vid of valueIds || []) {
+    const v = await fetchDocById(vid)
+    if (!v) continue
+    const vc = v.content || {}
+    const issues = []
+    for (const iid of (vc.issues || [])) {
+      const issue = await fetchDocById(iid)
+      if (!issue) continue
+      const ic = issue.content || {}
+      const goals = []
+      for (const gid of (ic.goals || [])) {
+        const goal = await fetchDocById(gid)
+        if (!goal) continue
+        const gc = goal.content || {}
+        const activities = []
+        for (const aid of (gc.activities || [])) {
+          const act = await fetchDocById(aid)
+          if (!act) continue
+          const ac = act.content || {}
+          const norms = []
+          for (const nid of (ac.norms || [])) {
+            const norm = await fetchDocById(nid)
+            if (norm) {
+              const nc = norm.content || {}
+              norms.push({ name: nc.name, desc: nc.description || '' })
+            }
+          }
+          activities.push({ name: ac.name, desc: ac.desc || '', norms })
+        }
+        goals.push({ name: gc.Name || gc.name, desc: gc.desc || '', activities })
+      }
+      issues.push({ name: ic.name, desc: ic.desc || '', goals })
+    }
+    out.push({ name: vc.name, desc: vc.desc || '', issues })
+  }
+  return out
+}
+
 async function buildStrategyReport() {
   const r = { vision: null, mission: null, values: [], pestel: {}, swot: {}, tows: { SO: [], ST: [], WO: [], WT: [] }, distance: null, market: null }
   const v = await fetchDoc(1, 0)   // VMCV normativeCore
@@ -278,7 +327,7 @@ async function buildStrategyReport() {
     const c = v.content || {}
     r.vision = c.vision || null
     r.mission = c.mission || null
-    r.values = Array.isArray(c.values) ? c.values.map(x => ({ name: x?.name || x?.title || x?._id, desc: x?.desc || x?.description || '' })) : []
+    r.values = await buildValues(Array.isArray(c.values) ? c.values : [])
   }
   const p = await fetchDoc(11, 1) || await fetchDoc(11, 0)  // PESTEL stakeholder input
   if (p) {
@@ -309,6 +358,53 @@ const PESTEL_LABELS = { political: 'Political', economic: 'Economic', social: 'S
 const SWOT_LABELS = { strengths: 'Strengths', weaknesses: 'Weaknesses', opportunities: 'Opportunities', threats: 'Threats' }
 const TOWS_LABELS = { SO: 'SO — Strengths × Opportunities', ST: 'ST — Strengths × Threats', WO: 'WO — Weaknesses × Opportunities', WT: 'WT — Weaknesses × Threats' }
 
+// Corporate-Values-Hierarchie als verschachtelte Markdown-Liste (Ebenen klar gekennzeichnet)
+function valuesMarkdown(values) {
+  if (!values.length) return '_No values document._'
+  const lines = []
+  values.forEach(v => {
+    lines.push(`**${v.name}**${v.desc ? ' — ' + v.desc : ''}`)
+    v.issues.forEach(i => {
+      lines.push(`  - **Issue:** ${i.name}${i.desc ? ' — ' + i.desc : ''}`)
+      i.goals.forEach(g => {
+        lines.push(`    - **Goal:** ${g.name}${g.desc ? ' — ' + g.desc : ''}`)
+        g.activities.forEach(a => {
+          lines.push(`      - **Activity:** ${a.name}${a.desc ? ' — ' + a.desc : ''}`)
+          a.norms.forEach(n => {
+            lines.push(`        - **Norm:** ${n.name}${n.desc ? ' — ' + n.desc : ''}`)
+          })
+        })
+      })
+    })
+  })
+  return lines.join('\n')
+}
+
+function valuesHTML(values) {
+  if (!values.length) return '<p><i>No values document.</i></p>'
+  let h = ''
+  values.forEach(v => {
+    h += `<h3>${escHtml(v.name)}</h3>${v.desc ? `<p>${escHtml(v.desc)}</p>` : ''}<ul>`
+    v.issues.forEach(i => {
+      h += `<li><b>Issue:</b> ${escHtml(i.name)}${i.desc ? ' — ' + escHtml(i.desc) : ''}<ul>`
+      i.goals.forEach(g => {
+        h += `<li><b>Goal:</b> ${escHtml(g.name)}${g.desc ? ' — ' + escHtml(g.desc) : ''}<ul>`
+        g.activities.forEach(a => {
+          h += `<li><b>Activity:</b> ${escHtml(a.name)}${a.desc ? ' — ' + escHtml(a.desc) : ''}<ul>`
+          a.norms.forEach(n => {
+            h += `<li><b>Norm:</b> ${escHtml(n.name)}${n.desc ? ' — ' + escHtml(n.desc) : ''}</li>`
+          })
+          h += '</ul></li>'
+        })
+        h += '</ul></li>'
+      })
+      h += '</ul></li>'
+    })
+    h += '</ul>'
+  })
+  return h
+}
+
 function renderMarkdown(r, caseName) {
   const quote = (o) => o && (o.title || o.text)
     ? `> **${o.title || ''}**${o.text ? '\n>\n> ' + o.text : ''}`
@@ -316,11 +412,7 @@ function renderMarkdown(r, caseName) {
   let md = `# Strategic Assessment — ${caseName || 'Toolchain'}\n\n`
   md += `## 1. Vision\n\n${quote(r.vision) || '_No vision document._'}\n\n`
   md += `## 2. Mission\n\n${quote(r.mission) || '_No mission document._'}\n\n`
-  md += `## 3. Corporate Values\n\n`
-  md += r.values.length
-    ? r.values.map(x => `- **${x.name}** — ${x.desc}`).join('\n')
-    : '_No values document._'
-  md += `\n\n## 4. External Environment (PESTEL)\n\n`
+  md += `## 3. Corporate Values\n\n${valuesMarkdown(r.values)}\n\n## 4. External Environment (PESTEL)\n\n`
   const hasPestel = Object.values(r.pestel).some(a => a.length)
   if (hasPestel) {
     Object.keys(r.pestel).forEach(k => {
@@ -383,9 +475,7 @@ function renderHTML(r, caseName) {
   h += `<h2>2. Mission</h2>${r.mission && (r.mission.title || r.mission.text)
     ? `<blockquote><b>${escHtml(r.mission.title || '')}</b>${r.mission.text ? '<br>' + escHtml(r.mission.text) : ''}</blockquote>`
     : '<p><i>No mission document.</i></p>'}`
-  h += `<h2>3. Corporate Values</h2>${r.values.length
-    ? list(r.values, x => `<b>${escHtml(x.name)}</b> — ${escHtml(x.desc)}`)
-    : '<p><i>No values document.</i></p>'}`
+  h += `<h2>3. Corporate Values</h2>${valuesHTML(r.values)}`
   h += `<h2>4. External Environment (PESTEL)</h2>`
   const hasPestel = Object.values(r.pestel).some(a => a.length)
   if (hasPestel) {
