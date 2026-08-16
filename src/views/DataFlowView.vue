@@ -112,15 +112,17 @@
 </template>
 
 <script setup>
-import { reactive, ref, onMounted } from 'vue'
+import { reactive, ref, onMounted, watch } from 'vue'
 import { useToolchainStore } from '../stores/toolchainStore.js'
 import { useToolsStore } from '../stores/toolsStore.js'
 import { useCaseStore } from '../stores/caseStore.js'
+import { useAuthStore } from '../stores/auth.js'
 import { listStructures } from '../services/docpouchService.js'
 
 const toolchain = useToolchainStore()
 const toolsStore = useToolsStore()
 const caseStore = useCaseStore()
+const auth = useAuthStore()
 const structures = ref([])
 const structuresError = ref('')
 
@@ -145,7 +147,11 @@ async function loadAll() {
     if (!form[c.id]) form[c.id] = { targetField: '', forwarded: false, selectedFields: [] }
   })
 }
-onMounted(loadAll)
+
+// Warten bis eingeloggt, dann laden
+watch(() => auth.loggedIn, (v) => { if (v) loadAll() }, { immediate: true })
+onMounted(() => { if (!auth.loggedIn) loadAll() })
+</script>
 
 const toolName = (instanceId) => {
   const t = toolchain.placedTools.find(x => x.instanceId === instanceId)
@@ -153,10 +159,11 @@ const toolName = (instanceId) => {
 }
 
 // Strukturen eines Tools über dessen Tool-Manager-assignments (Rolle -> type/subType).
-// Keine Namens-Zuordnung im Code - alles kommt aus den registrierten Daten.
+// Bevorzugt die FRISCHEN Tool-Daten aus toolsStore (mit aktualisierten assignments),
+// Fallback auf die gespeicherten Platzierungen.
 function toolForName(name) {
-  return toolchain.placedTools.find(x => x.name === name)
-      || toolsStore.tools.find(x => x.name === name)
+  return toolsStore.tools.find(x => x.name === name)
+      || toolchain.placedTools.find(x => x.name === name)
 }
 
 function toolStructures(name) {
