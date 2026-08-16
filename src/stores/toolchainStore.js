@@ -14,6 +14,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
     const nextId        = ref(1)
     const nextConnId    = ref(1)
     const chainDoc      = ref(null)   // Letztes ausgeführtes Gesamtdokument
+    const lastSaved     = ref('')     // Letzter Speicherzeitpunkt (ISO)
     let _currentCaseId  = null
 
     function storageKey() {
@@ -34,6 +35,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
                 documentsUsed.value= saved.documentsUsed || {}
                 nextId.value       = saved.nextId       || 1
                 nextConnId.value   = saved.nextConnId   || 1
+                lastSaved.value    = saved.savedAt      || ''
             } else {
                 placedTools.value  = []
                 connections.value  = []
@@ -50,6 +52,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
     // ── Speichern in localStorage ────────────────────────────
     const save = () => {
         if (!_currentCaseId) return
+        lastSaved.value = new Date().toISOString()
         try {
             localStorage.setItem(storageKey(), JSON.stringify({
                 placedTools:  placedTools.value,
@@ -58,7 +61,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
                 documentsUsed: documentsUsed.value,
                 nextId:       nextId.value,
                 nextConnId:   nextConnId.value,
-                savedAt:      new Date().toISOString()
+                savedAt:      lastSaved.value
             }))
         } catch (e) {
             console.warn('Toolchain konnte nicht gespeichert werden:', e)
@@ -170,7 +173,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
     }
 
     return {
-        placedTools, connections, dataFlow, documentsUsed, nextId, nextConnId, chainDoc,
+        placedTools, connections, dataFlow, documentsUsed, nextId, nextConnId, chainDoc, lastSaved,
         addTool, removeTool, clearAll,
         addConnection, removeConnection,
         addDataFlowMapping, removeDataFlowMapping, setDataFlow, recordDocumentsUsed,

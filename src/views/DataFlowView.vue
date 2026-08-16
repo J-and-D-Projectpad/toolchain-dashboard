@@ -13,6 +13,9 @@
         Ticke die Felder eines Quell-Tools, die als Input in das nächste Tool fliessen.
         Weitervererbte (forwarded) Daten reichen bis ans Ende der Kette.
       </p>
+      <label class="inline-flex items-center gap-1.5 text-xs text-gray-600 mt-2">
+        <input type="checkbox" v-model="hideMeta" /> Metadaten ausblenden (name, desc, title, …)
+      </label>
     </div>
 
     <!-- Chain overview -->
@@ -195,16 +198,23 @@ function targetFields(instanceId) {
   return [...set]
 }
 
-const META_FIELDS = new Set(['analysisId', 'sourceDocs', 'inheritedData', '_id', 'id'])
+const form = reactive({})
+const hideMeta = ref(true)  // Metadaten-Felder standardmäßig ausblenden
+
+const META_FIELDS = new Set([
+  '_id', 'id', 'name', 'desc', 'description', 'title', 'status',
+  'createdAt', 'updatedAt', 'analysisId', 'owner', 'responsible',
+  'icon', 'source', 'promptUsed', 'sourceDocs', 'inheritedData',
+])
 
 // Strukturen des Quell-Tools dieser Verbindung
 function sourceStructuresFor(conn) {
   return toolStructures(toolName(conn.startId))
 }
 
-// Daten-Felder einer Struktur (ohne Meta-Felder)
+// Daten-Felder einer Struktur (Meta-Felder werden bei hideMeta ausgeblendet)
 function structureFields(s) {
-  return (s.fields || []).map(x => x.name).filter(n => !META_FIELDS.has(n))
+  return (s.fields || []).map(x => x.name).filter(n => !hideMeta.value || !META_FIELDS.has(n))
 }
 
 function canAdd(conn) {
