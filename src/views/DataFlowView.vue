@@ -1,12 +1,5 @@
 <template>
   <div class="px-6 py-6 space-y-6">
-    <!-- DEBUG: Zustandsanzeige, damit wir sehen, was geladen ist -->
-    <div class="bg-amber-50 border border-amber-300 rounded-lg p-3 text-xs text-gray-700 font-mono">
-      DEBUG: loggedIn={{ auth.loggedIn }} | cases={{ caseStore.cases.length }} | tools={{ toolsStore.tools.length }}
-      | structures={{ structures.length }} | connections={{ toolchain.connections.length }} | placed={{ toolchain.placedTools.length }}
-      <div v-if="structuresError" class="text-red-600">Structures error: {{ structuresError }}</div>
-    </div>
-
     <div>
       <h2 class="text-2xl font-bold text-gray-900">🔀 Data Flow</h2>
       <p class="text-sm text-gray-500 mt-1">
@@ -16,6 +9,9 @@
       <label class="inline-flex items-center gap-1.5 text-xs text-gray-600 mt-2">
         <input type="checkbox" v-model="hideMeta" /> Metadaten ausblenden (name, desc, title, …)
       </label>
+      <button @click="loadExample" class="ml-3 px-3 py-1 bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs rounded-lg hover:bg-indigo-100">
+        🐾 PawCam-Beispiel laden
+      </button>
     </div>
 
     <!-- Chain overview -->
@@ -248,6 +244,12 @@ const META_FIELDS = new Set([
 
 function toggleStructures(connId) {
   collapsed[connId] = !collapsed[connId]
+}
+
+function loadExample() {
+  const added = toolchain.applyDefaultDataFlow()
+  loadReferencedDocs()
+  alert(added > 0 ? `PawCam-Beispiel angewendet (${added} Mappings)` : 'Keine neuen Mappings (schon vorhanden oder Tools nicht verknüpft)')
 }
 
 // Strukturen des Quell-Tools dieser Verbindung
