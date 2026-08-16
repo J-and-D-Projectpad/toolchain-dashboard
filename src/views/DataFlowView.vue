@@ -115,10 +115,12 @@
 import { reactive, ref, onMounted } from 'vue'
 import { useToolchainStore } from '../stores/toolchainStore.js'
 import { useToolsStore } from '../stores/toolsStore.js'
+import { useCaseStore } from '../stores/caseStore.js'
 import { listStructures } from '../services/docpouchService.js'
 
 const toolchain = useToolchainStore()
 const toolsStore = useToolsStore()
+const caseStore = useCaseStore()
 const structures = ref([])
 const structuresError = ref('')
 
@@ -132,7 +134,18 @@ async function loadStructures() {
     console.warn('Strukturen konnten nicht geladen werden:', e)
   }
 }
-onMounted(loadStructures)
+
+async function loadAll() {
+  if (!caseStore.cases.length) await caseStore.loadCases()
+  toolchain.loadForCase(caseStore.activeCaseId)
+  if (!toolsStore.tools.length) await toolsStore.loadTools()
+  await loadStructures()
+  // Formular-Slots pro Verbindung anlegen (nachdem die Toolchain geladen ist)
+  toolchain.connections.forEach((c) => {
+    if (!form[c.id]) form[c.id] = { targetField: '', forwarded: false, selectedFields: [] }
+  })
+}
+onMounted(loadAll)
 
 const toolName = (instanceId) => {
   const t = toolchain.placedTools.find(x => x.instanceId === instanceId)
@@ -229,9 +242,4 @@ function addMapping(conn) {
 function removeMapping(id) {
   toolchain.removeDataFlowMapping(id)
 }
-
-// Initialisieren: pro Verbindung ein Formular-Slot anlegen
-toolchain.connections.forEach((c) => {
-  if (!form[c.id]) form[c.id] = { targetField: '', forwarded: false, selectedFields: [] }
-})
 </script>
