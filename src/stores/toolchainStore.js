@@ -74,8 +74,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
     }
 
     // Wendet den Standard-Datenfluss auf die platzierten Instanzen an (nur wenn noch leer).
-    const applyDefaultDataFlow = () => {
-        const nameToInstance = {}
+    const applyDefaultDataFlow = () => {        const nameToInstance = {}
         placedTools.value.forEach((t) => {
             const k = toolKeyword(t.name)
             if (k && nameToInstance[k] == null) nameToInstance[k] = t.instanceId
@@ -105,6 +104,22 @@ export const useToolchainStore = defineStore('toolchain', () => {
             added++
         })
         return added
+    }
+
+    // Baut die komplette PawCam-Beispiel-Toolchain auf (setzt vorherige Links zurück):
+    // platziert die 6 Kettenglieder, verbindet sie und legt den Standard-Datenfluss an.
+    const buildExampleToolchain = (allTools) => {
+        const pick = (key) => allTools.find((t) => toolKeyword(t.name) === key)
+        const chain = [pick('Vision'), pick('PESTEL'), pick('SWOT'), pick('TOWS'), pick('DistanceCore'), pick('TAMSAMSOM')]
+        if (chain.some((t) => !t)) return false
+        clearAll()
+        const instances = chain.map((t) => addTool(t))
+        for (let i = 0; i < instances.length - 1; i++) {
+            addConnection(instances[i], instances[i + 1])
+        }
+        applyDefaultDataFlow()
+        save()
+        return true
     }
 
     // ── State ────────────────────────────────────────────────
@@ -298,7 +313,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
         addConnection, removeConnection,
         addDataFlowMapping, removeDataFlowMapping, setDataFlow, recordDocumentsUsed,
         setChainDoc, loadChainDoc, setCreatedAt,
-        applyDefaultDataFlow,
+        applyDefaultDataFlow, buildExampleToolchain,
         getSuggestions,
         save, loadForCase
     }
