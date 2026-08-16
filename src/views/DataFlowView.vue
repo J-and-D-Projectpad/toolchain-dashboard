@@ -268,7 +268,17 @@ function escHtml(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,
 async function fetchDoc(type, subType) {
   try {
     const docs = await loadDocuments(type, subType)
-    return docs && docs.length ? docs[0] : null
+    if (!docs || !docs.length) return null
+    // Wenn mehrere Dokumente existieren, das zum aktiven Case (z. B. "PawCam") passende bevorzugen
+    const caseName = (caseStore.activeCase?.name || '').toLowerCase()
+    if (caseName) {
+      const match = docs.find((d) => {
+        const t = (d.title || (d.content || {}).name || '').toLowerCase()
+        return t.includes(caseName)
+      })
+      if (match) return match
+    }
+    return docs[0]
   } catch { return null }
 }
 

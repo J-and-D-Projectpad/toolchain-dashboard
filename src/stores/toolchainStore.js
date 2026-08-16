@@ -111,7 +111,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
     const buildExampleToolchain = (allTools) => {
         const pick = (key) => allTools.find((t) => toolKeyword(t.name) === key)
         const chain = [pick('Vision'), pick('PESTEL'), pick('SWOT'), pick('TOWS'), pick('DistanceCore'), pick('TAMSAMSOM')]
-        if (chain.some((t) => !t)) return false
+        if (chain.some((t) => !t)) return false   // erst prüfen, dann erst zurücksetzen
         clearAll()
         const instances = chain.map((t) => addTool(t))
         for (let i = 0; i < instances.length - 1; i++) {
