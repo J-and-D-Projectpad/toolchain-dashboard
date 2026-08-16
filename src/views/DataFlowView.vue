@@ -151,7 +151,6 @@ async function loadAll() {
 // Warten bis eingeloggt, dann laden
 watch(() => auth.loggedIn, (v) => { if (v) loadAll() }, { immediate: true })
 onMounted(() => { if (!auth.loggedIn) loadAll() })
-</script>
 
 const toolName = (instanceId) => {
   const t = toolchain.placedTools.find(x => x.instanceId === instanceId)
