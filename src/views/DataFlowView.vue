@@ -198,7 +198,6 @@ function targetFields(instanceId) {
   return [...set]
 }
 
-const form = reactive({})
 const hideMeta = ref(true)  // Metadaten-Felder standardmäßig ausblenden
 
 const META_FIELDS = new Set([
