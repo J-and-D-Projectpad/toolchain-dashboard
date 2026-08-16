@@ -1,5 +1,12 @@
 <template>
   <div class="px-6 py-6 space-y-6">
+    <!-- DEBUG: Zustandsanzeige, damit wir sehen, was geladen ist -->
+    <div class="bg-amber-50 border border-amber-300 rounded-lg p-3 text-xs text-gray-700 font-mono">
+      DEBUG: loggedIn={{ auth.loggedIn }} | cases={{ caseStore.cases.length }} | tools={{ toolsStore.tools.length }}
+      | structures={{ structures.length }} | connections={{ toolchain.connections.length }} | placed={{ toolchain.placedTools.length }}
+      <div v-if="structuresError" class="text-red-600">Structures error: {{ structuresError }}</div>
+    </div>
+
     <div>
       <h2 class="text-2xl font-bold text-gray-900">🔀 Data Flow</h2>
       <p class="text-sm text-gray-500 mt-1">
