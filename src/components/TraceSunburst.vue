@@ -1,14 +1,28 @@
 <template>
-  <v-chart
-    class="trace-sunburst"
-    :option="option"
-    autoresize
-    @click="onClick"
-  />
+  <div class="trace-sunburst-wrap">
+    <v-chart
+      class="trace-sunburst"
+      :option="option"
+      autoresize
+      @click="onClick"
+    />
+    <div v-if="detail" class="sunburst-detail">
+      <div class="flex items-center gap-2 mb-1">
+        <span class="sunburst-level">{{ detail.level }}</span>
+        <span class="sunburst-code">[{{ detail.code }}]</span>
+        <span class="sunburst-cat" v-if="detail.cat">{{ detail.cat }}</span>
+      </div>
+      <div class="sunburst-label">{{ detail.label }}</div>
+      <div v-if="detail.desc" class="sunburst-desc">{{ detail.desc }}</div>
+    </div>
+    <div v-else class="text-xs text-gray-400 mt-2">
+      Click a segment to see the full factor.
+    </div>
+  </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { SunburstChart } from 'echarts/charts'
@@ -36,23 +50,47 @@ const CHAIN_COLORS = {
   PESTEL: GROUP_COLOR, SWOT: GROUP_COLOR, TOWS: GROUP_COLOR,
   'Distance-from-Core': GROUP_COLOR, Market: GROUP_COLOR,
 }
+const LEVEL_LABELS = { political: 'Political', economic: 'Economic', social: 'Social', technological: 'Technological', environmental: 'Environmental', legal: 'Legal', strengths: 'Strengths', weaknesses: 'Weaknesses', opportunities: 'Opportunities', threats: 'Threats' }
 
+function ftext(f) { return f?.factorText || f?.text || f?.title || f?.label || (typeof f === 'string' ? f : '') }
+function fdesc(f) { return f?.description || f?.desc || '' }
 function esc(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-function leaf(name, color) {
-  return { name, value: 1, itemStyle: color ? { color } : undefined }
+function factorInfo(r) {
+  const m = {}
+  const add = (code, label, desc, cat, level) => { if (code) m[code] = { code, label, desc, cat, level } }
+  if (r.vision) add('V', r.vision.title || 'Vision', r.vision.text || r.vision.description || '', '', 'Vision')
+  if (r.mission) add('M', r.mission.title || 'Mission', r.mission.text || r.mission.description || '', '', 'Mission')
+  r.values.forEach((v, i) => add('CV' + (i + 1), v.name, v.desc || '', '', 'Values'))
+  Object.entries(r.pestel || {}).forEach(([cat, list]) => (list || []).forEach(f => add(f.code, ftext(f), fdesc(f), LEVEL_LABELS[cat] || cat, 'PESTEL')))
+  Object.entries(r.swot || {}).forEach(([cat, list]) => (list || []).forEach(f => add(f.code, ftext(f), fdesc(f), LEVEL_LABELS[cat] || cat, 'SWOT')))
+  Object.values(r.tows || {}).flat().forEach(s => add(s.code, s.title, s.description || '', s.type, 'TOWS'))
+  ;(r.distance?.opportunities || []).forEach(o => add(o.code, ftext(o), '', '', 'Distance-from-Core'))
+  if (r.market) add('MKT1', r.market.marketName || 'Market', '', '', 'Market')
+  return m
 }
 
-function buildTree(r) {
+function leaf(name, color, info) {
+  return {
+    name,
+    value: 1,
+    itemStyle: color ? { color } : undefined,
+    _label: info?.label || name,
+    _desc: info?.desc || '',
+    _cat: info?.cat || '',
+  }
+}
+
+function buildTree(r, info) {
   const pItems = []
-  Object.entries(r.pestel || {}).forEach(([cat, list]) => (list || []).forEach(f => pItems.push(leaf(f.code, PESTEL_COLORS[cat]))))
+  Object.entries(r.pestel || {}).forEach(([cat, list]) => (list || []).forEach(f => pItems.push(leaf(f.code, PESTEL_COLORS[cat], info[f.code]))))
   const sItems = []
-  Object.entries(r.swot || {}).forEach(([cat, list]) => (list || []).forEach(f => sItems.push(leaf(f.code, SWOT_COLORS[cat]))))
-  const tItems = Object.values(r.tows || {}).flat().map(s => leaf(s.code))
-  const dItems = (r.distance?.opportunities || []).map(o => leaf(o.code))
-  const mItems = r.market ? [leaf('MKT1')] : []
+  Object.entries(r.swot || {}).forEach(([cat, list]) => (list || []).forEach(f => sItems.push(leaf(f.code, SWOT_COLORS[cat], info[f.code]))))
+  const tItems = Object.values(r.tows || {}).flat().map(s => leaf(s.code, undefined, info[s.code]))
+  const dItems = (r.distance?.opportunities || []).map(o => leaf(o.code, undefined, info[o.code]))
+  const mItems = r.market ? [leaf('MKT1', undefined, info.MKT1)] : []
 
   const level = (name, items, next) => ({ name, children: next ? [...items, next] : items })
   let node = null
@@ -66,12 +104,13 @@ function buildTree(r) {
   return { name: 'Vision', children: [node] }
 }
 
+const info = computed(() => factorInfo(props.report || {}))
+
 const option = computed(() => {
   const r = props.report
   if (!r) return {}
-  const tree = buildTree(r)
-  const maxDepth = 8
-  const levels = Array.from({ length: maxDepth }, () => ({}))
+  const tree = buildTree(r, info.value)
+  const levels = Array.from({ length: 8 }, () => ({}))
   levels[0] = { itemStyle: { color: CHAIN_COLORS.Vision } }
   levels[1] = { itemStyle: { color: CHAIN_COLORS.Mission } }
   levels[2] = { itemStyle: { color: CHAIN_COLORS.Values } }
@@ -82,8 +121,12 @@ const option = computed(() => {
       borderColor: '#e2e8f0',
       textStyle: { color: '#1a202c', fontSize: 12 },
       formatter: (p) => {
-        const c = p.data?.itemStyle?.color
-        return `<b style="color:${c || '#1a202c'}">[${esc(p.name)}]</b><br/>${esc(p.name)}${p.value != null ? ` — ${p.value}` : ''}`
+        const d = p.data || {}
+        const c = d.itemStyle?.color
+        let html = `<b style="color:${c || '#1a202c'}">[${esc(p.name)}]</b>`
+        if (d._label && d._label !== p.name) html += `<br/>${esc(d._label)}`
+        if (d._desc) html += `<br/><i style="color:#718096">${esc(d._desc)}</i>`
+        return html
       },
     },
     series: [{
@@ -111,17 +154,66 @@ const option = computed(() => {
   }
 })
 
+const detail = ref(null)
+
 function onClick(params) {
   const name = params?.name
-  if (name && /^(MKT1|D\d+|T\d+|P\d+|S\d+|W\d+|O\d+|H\d+|CV1|M|V)$/.test(name)) {
+  const inf = info.value[name]
+  if (inf) {
+    detail.value = inf
     emit('select', name)
+  } else if (name) {
+    detail.value = { code: name, label: name, desc: '', cat: '', level: 'Level' }
   }
 }
 </script>
 
 <style scoped>
+.trace-sunburst-wrap {
+  display: flex;
+  flex-direction: column;
+}
 .trace-sunburst {
   width: 100%;
   height: 520px;
+}
+.sunburst-detail {
+  margin-top: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #f8fafc;
+}
+.sunburst-level {
+  background: #6366f1;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 9999px;
+  padding: 1px 8px;
+}
+.sunburst-code {
+  font-family: ui-monospace, Menlo, monospace;
+  font-weight: 700;
+  color: #6366f1;
+  font-size: 13px;
+}
+.sunburst-cat {
+  font-size: 10px;
+  color: #475569;
+  background: #e2e8f0;
+  border-radius: 9999px;
+  padding: 1px 8px;
+}
+.sunburst-label {
+  font-weight: 600;
+  color: #1a202c;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.sunburst-desc {
+  color: #4a5568;
+  font-size: 12px;
+  margin-top: 2px;
 }
 </style>
