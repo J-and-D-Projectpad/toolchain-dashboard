@@ -761,35 +761,75 @@ function traceSources(r, toolNode, factor) {
 }
 
 
+// ── Fliesstext-Generierung (narratives Strategie-Dokument) ─────────
+// English sentences; "A; B and C" joining so the text reads as prose.
+function proseJoin(items) {
+  const arr = (items || []).filter(Boolean)
+  if (!arr.length) return ''
+  if (arr.length === 1) return arr[0]
+  return arr.slice(0, -1).join('; ') + ' and ' + arr[arr.length - 1]
+}
+
+function factorProse(r, t, f) {
+  const toolNoun = t.name.toLowerCase()
+  let s = `“${f.label}”`
+  if (f.desc) s += ` — ${f.desc}`
+  const srcs = explicitSources(r, t, f)
+  if (srcs.length) {
+    s += `, drawing on ${proseJoin(srcs.map(x => `“${x.factor.label}” from the ${x.tool.name}`))}`
+  }
+  return s
+}
+
+function groupProse(r, t, g) {
+  if (!g.factors.length) return `No ${g.field} factors were identified in the ${t.name}.`
+  const parts = g.factors.map(f => factorProse(r, t, f))
+  const first = parts[0]
+  const rest = parts.slice(1)
+  let s = `Concerning ${g.field}, the ${t.name} step identified ${first}`
+  if (rest.length === 1) s += ` and ${rest[0]}.`
+  else if (rest.length > 1) s += `; ${rest.slice(0, -1).join('; ')}; and ${rest[rest.length - 1]}.`
+  else s += '.'
+  return s
+}
+
+function toolIntro(t, prevName) {
+  const n = t.groups.reduce((sum, g) => sum + g.factors.length, 0)
+  const fields = proseJoin(t.groups.map(g => `the ${g.field} aspect`))
+  const basis = t.doc?.title ? ` based on the document “${t.doc.title}”` : ''
+  const prev = prevName ? `Building on the ${prevName} step, ` : ''
+  return `${prev}the ${t.name} step${basis} examined ${n} factor${n === 1 ? '' : 's'} across ${fields}.`
+}
+
+// Großbuchstabe am Satzanfang für Markdown/HTML (nach dem H2-Heading)
+function capitalize(s) {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s
+}
+
+function execSummary(r, caseName, names) {
+  const list = names.map(n => `the ${n}`)
+  const chainProse = list.length === 1 ? list[0]
+    : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]
+  return `This strategy document for ${caseName || 'the company'} was developed along a toolchain of ${names.length} linked analysis tools: ${chainProse}. The assessment starts from the normative foundation — vision, mission and values — and then works outwards: the external environment is scanned, the internal situation is assessed, strategies are derived from the SWOT factors, and market decisions are finally evaluated against the distance from the company's core. Throughout the document, each factor states why it exists: wherever a decision builds on upstream input, that provenance is made explicit, so every strategy and every market decision can be traced back to the reasons that produced it.`
+}
+
 function renderMarkdown(r, caseName) {
   const md = []
   const names = r.chain.map(iid => r.byId[iid]?.name).filter(Boolean)
   md.push(`# Strategic Assessment — ${caseName || 'Toolchain'}\n`)
-  // ── Executive summary (Warum / Wie) ──
   md.push(`## Executive summary`)
-  md.push(`This strategy document for **${caseName || 'the company'}** was produced by a toolchain of ${names.length} analysis tools, linked in this order:`)
-  md.push(names.map((n, i) => `${i + 1}. **${n}**`).join(' '))
-  md.push('')
-  md.push(`Starting from the **normative foundation** (vision, mission, values), the **external environment** was analysed, the **internal situation** assessed, **strategies** were derived from the SWOT factors, and **market decisions** were evaluated against the distance-from-core. Every decision below states **why** it was made — the upstream factors it is based on.\n`)
-  // ── Tools in Kettenreihenfolge ──
+  md.push(execSummary(r, caseName, names) + '\n')
+  let prev = null
   r.chain.forEach(iid => {
     const t = r.byId[iid]
     if (!t) return
     md.push(`## ${t.name}`)
-    md.push(`_Source document: ${t.doc?.title || '—'} (structure ${t.type}/${t.subType})_\n`)
+    md.push(capitalize(toolIntro(t, prev)) + '\n')
     t.groups.forEach(g => {
-      md.push(`### ${g.field}`)
-      g.factors.forEach(f => {
-        let line = `- **${f.label}**`
-        if (f.desc) line += ` — ${f.desc}`
-        const srcs = explicitSources(r, t, f)
-        if (srcs.length) {
-          line += `\n  _Rationale:_ derived from ${srcs.map(s => `[${s.factor.code}] ${s.factor.label} (${s.tool.name})`).join(', ')}`
-        }
-        md.push(line)
-      })
+      md.push(groupProse(r, t, g))
       md.push('')
     })
+    prev = t.name
   })
   // ── Traceability (Anhang, nur explizite Herkunft) ──
   md.push(`## Traceability (appendix)`)
@@ -802,7 +842,7 @@ function renderMarkdown(r, caseName) {
       const srcs = explicitSources(r, t, f)
       if (!srcs.length) return
       any = true
-      md.push(`- **${t.name} — ${f.label}** ← ${srcs.map(s => `${s.tool.name} (${s.factor.label})`).join('; ')}`)
+      md.push(`- **${t.name} — ${f.label}** ← ${srcs.map(s => `${s.tool.name} (“${s.factor.label}”)`).join('; ')}`)
     }))
   })
   if (!any) md.push('_No explicit provenance found._')
@@ -814,40 +854,30 @@ function renderHTML(r, caseName) {
   const names = r.chain.map(iid => r.byId[iid]?.name).filter(Boolean)
   let h = `<html><head><title>Strategic Assessment — ${esc(caseName || 'Toolchain')}</title>
     <style>
-      body{font-family:Helvetica,Arial,sans-serif;margin:30px;color:#222;line-height:1.5}
-      h1{color:#2b6cb0;border-bottom:2px solid #2b6cb0;padding-bottom:6px}
-      h2{color:#2c3e50;margin-top:26px;border-bottom:1px solid #eee;padding-bottom:4px}
-      h3{color:#2b6cb0;margin-top:16px}
-      ul{margin:6px 0;padding-left:22px}
-      li{margin:3px 0}
-      .rationale{color:#6b7280;font-size:12px;margin:2px 0 6px 14px}
-      table{border-collapse:collapse;width:100%;font-size:12px}
+      body{font-family:Georgia,'Times New Roman',serif;margin:30px;color:#222;line-height:1.7;max-width:820px}
+      h1{color:#2b6cb0;border-bottom:2px solid #2b6cb0;padding-bottom:6px;font-family:Helvetica,Arial,sans-serif}
+      h2{color:#2c3e50;margin-top:30px;border-bottom:1px solid #eee;padding-bottom:4px;font-family:Helvetica,Arial,sans-serif}
+      h3{color:#2b6cb0;margin-top:20px;font-family:Helvetica,Arial,sans-serif}
+      p{margin:8px 0;text-align:justify}
+      table{border-collapse:collapse;width:100%;font-size:12px;font-family:Helvetica,Arial,sans-serif}
       th,td{border:1px solid #d1d5db;padding:4px 8px;text-align:left;vertical-align:top}
       th{background:#f6f8fa}
-      @media print{body{margin:10mm}}
+      @media print{body{margin:12mm}}
     </style></head><body>
-    <h1>Strategic Assessment — ${esc(caseName || 'Toolchain')}</h1>`
-  h += `<h2>Executive summary</h2>`
-  h += `<p>This strategy document for <b>${esc(caseName || 'the company')}</b> was produced by a toolchain of ${names.length} analysis tools, linked in this order:</p>`
-  h += `<ol>${names.map(n => `<li>${esc(n)}</li>`).join('')}</ol>`
-  h += `<p>Starting from the <b>normative foundation</b>, the <b>external environment</b> was analysed, the <b>internal situation</b> assessed, <b>strategies</b> were derived from the SWOT factors, and <b>market decisions</b> were evaluated. Every decision below states <b>why</b> it was made.</p>`
+    <h1>Strategic Assessment — ${esc(caseName || 'Toolchain')}</h1>
+    <h2>Executive summary</h2>
+    <p>${esc(execSummary(r, caseName, names))}</p>`
+  let prev = null
   r.chain.forEach(iid => {
     const t = r.byId[iid]
     if (!t) return
     h += `<h2>${esc(t.name)}</h2>`
-    h += `<p><i>Source document: ${esc(t.doc?.title || '—')} (structure ${t.type}/${t.subType})</i></p>`
+    h += `<p>${esc(capitalize(toolIntro(t, prev)))}</p>`
     t.groups.forEach(g => {
-      h += `<h3>${esc(g.field)}</h3><ul>`
-      g.factors.forEach(f => {
-        h += `<li><b>${esc(f.label)}</b>${f.desc ? ' — ' + esc(f.desc) : ''}`
-        const srcs = explicitSources(r, t, f)
-        if (srcs.length) {
-          h += `<div class="rationale"><i>Rationale:</i> derived from ${srcs.map(s => `[${esc(s.factor.code)}] ${esc(s.factor.label)} (${esc(s.tool.name)})`).join(', ')}</div>`
-        }
-        h += '</li>'
-      })
-      h += '</ul>'
+      h += `<h3>${esc(g.field)}</h3>`
+      h += `<p>${esc(groupProse(r, t, g))}</p>`
     })
+    prev = t.name
   })
   h += `<h2>Traceability (appendix)</h2>`
   h += `<table><thead><tr><th>Factor</th><th>← Explicit sources</th></tr></thead><tbody>`
@@ -859,7 +889,7 @@ function renderHTML(r, caseName) {
       const srcs = explicitSources(r, t, f)
       if (!srcs.length) return
       any = true
-      h += `<tr><td>${esc(t.name)} — ${esc(f.label)}</td><td>${srcs.map(s => `${esc(s.tool.name)} (${esc(s.factor.label)})`).join('; ')}</td></tr>`
+      h += `<tr><td>${esc(t.name)} — ${esc(f.label)}</td><td>${srcs.map(s => `${esc(s.tool.name)} (“${esc(s.factor.label)}”)`).join('; ')}</td></tr>`
     }))
   })
   if (!any) h += '<tr><td colspan="2">No explicit provenance found.</td></tr>'
