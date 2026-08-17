@@ -78,6 +78,16 @@ function factorSources(r, t, f) {
       })
     })
   }
+  if (!out.length) {
+    const m = incoming[0]
+    const src = m ? r.byId[m.sourceInstanceId] : null
+    if (src) {
+      const srcFields = new Set((m.fieldMappings || []).map(fm => fm.source))
+      const mapped = src.groups.filter(g => srcFields.has(g.field))
+      const groups = mapped.length ? mapped : src.groups
+      groups.forEach(g => g.factors.forEach(fx => push({ tool: src, factor: fx })))
+    }
+  }
   return out
 }
 

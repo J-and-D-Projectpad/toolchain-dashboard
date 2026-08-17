@@ -708,6 +708,18 @@ function traceSources(r, toolNode, factor) {
       })
     })
   }
+  // d) Ketten-Fallback: kein Ursprung gefunden -> die importierten Daten des vorgelagerten
+  //    Tools als grobe Quelle (damit JEDER Faktor eine Historie bis zum Kettenstart bekommt).
+  if (out.length === 0) {
+    const m = incoming[0]
+    const src = m ? r.byId[m.sourceInstanceId] : null
+    if (src) {
+      const srcFields = new Set((m.fieldMappings || []).map(fm => fm.source))
+      const mapped = src.groups.filter(g => srcFields.has(g.field))
+      const groups = mapped.length ? mapped : src.groups
+      groups.forEach(g => g.factors.forEach(f => push({ tool: src, group: g, factor: f, docId: src.doc?._id })))
+    }
+  }
   return out
 }
 
