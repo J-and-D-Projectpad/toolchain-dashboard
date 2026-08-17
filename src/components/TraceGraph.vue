@@ -2,8 +2,9 @@
   <div class="trace-graph-wrap">
     <div class="trace-graph">
       <VueFlow
-        :nodes="nodes"
-        :edges="edges"
+        :key="factorKey"
+        v-model:nodes="nodes"
+        v-model:edges="edges"
         :default-viewport="{ zoom: 0.9, x: 10, y: 10 }"
         fit-view-on-init
         :min-zoom="0.2"
@@ -30,7 +31,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { VueFlow } from '@vue-flow/core'
 import '@vue-flow/core/dist/style.css'
 import '@vue-flow/core/dist/theme-default.css'
@@ -96,78 +97,83 @@ const NODE_H = 64
 const GAP_X = 90
 const GAP_Y = 26
 
-const graph = computed(() => {
-  const r = props.report
-  const key = props.factorKey
-  if (!r || !key) return { nodes: [], edges: [], truncated: false }
-  const start = factorRef(r, key)
-  if (!start) return { nodes: [], edges: [], truncated: false }
+const nodes = ref([])
+const edges = ref([])
+const truncated = ref(false)
 
-  const nodesMap = {}   // fkey -> { tool, factor, field }
-  const edges = []      // { source, target }
-  const queue = [{ key: key, ref: start }]
-  while (queue.length && Object.keys(nodesMap).length < MAX_NODES) {
-    const cur = queue.shift()
-    const fkey = cur.key
-    if (nodesMap[fkey]) continue
-    nodesMap[fkey] = cur.ref
-    const srcs = factorSources(r, cur.ref.tool, cur.ref.factor)
-    srcs.forEach(s => {
-      const sk = s.tool.instanceId + '::' + s.factor.code
-      edges.push({ source: sk, target: fkey })
-      queue.push({ key: sk, ref: { tool: s.tool, factor: s.factor } })
+watch(
+  () => [props.report, props.factorKey],
+  () => {
+    const r = props.report
+    const key = props.factorKey
+    nodes.value = []
+    edges.value = []
+    truncated.value = false
+    if (!r || !key) return
+    const start = factorRef(r, key)
+    if (!start) return
+
+    const nodesMap = {}
+    const edgeList = []
+    const queue = [{ key, ref: start }]
+    while (queue.length && Object.keys(nodesMap).length < MAX_NODES) {
+      const cur = queue.shift()
+      const fkey = cur.key
+      if (nodesMap[fkey]) continue
+      nodesMap[fkey] = cur.ref
+      const srcs = factorSources(r, cur.ref.tool, cur.ref.factor)
+      srcs.forEach(s => {
+        const sk = s.tool.instanceId + '::' + s.factor.code
+        edgeList.push({ source: sk, target: fkey })
+        queue.push({ key: sk, ref: { tool: s.tool, factor: s.factor } })
+      })
+    }
+    const kept = edgeList.filter(e => nodesMap[e.source] && nodesMap[e.target])
+    truncated.value = Object.keys(nodesMap).length >= MAX_NODES
+
+    const depth = {}
+    depth[key] = 0
+    let changed = true
+    while (changed) {
+      changed = false
+      kept.forEach(e => {
+        if (depth[e.source] == null && depth[e.target] != null) { depth[e.source] = depth[e.target] + 1; changed = true }
+      })
+    }
+    const maxDepth = Math.max(0, ...Object.values(depth))
+
+    const byCol = {}
+    Object.keys(nodesMap).forEach(k => {
+      const col = maxDepth - (depth[k] ?? 0)
+      ;(byCol[col] = byCol[col] || []).push(k)
     })
-  }
-  const kept = edges.filter(e => nodesMap[e.source] && nodesMap[e.target])
-  const truncated = Object.keys(nodesMap).length >= MAX_NODES
-
-  // Tiefe (Distanz vom Ziel) via Propagation
-  const depth = {}
-  depth[key] = 0
-  let changed = true
-  while (changed) {
-    changed = false
-    kept.forEach(e => {
-      if (depth[e.source] == null && depth[e.target] != null) { depth[e.source] = depth[e.target] + 1; changed = true }
-    })
-  }
-  const maxDepth = Math.max(0, ...Object.values(depth))
-
-  const byCol = {}
-  Object.keys(nodesMap).forEach(k => {
-    const col = maxDepth - (depth[k] ?? 0)
-    ;(byCol[col] = byCol[col] || []).push(k)
-  })
-  const rows = {}
-  const nodes = []
-  Object.keys(byCol).forEach(col => {
-    byCol[col].sort((a, b) => a.localeCompare(b))
-    byCol[col].forEach((k, i) => {
-      rows[k] = i
-      const ref = nodesMap[k]
-      nodes.push({
-        id: k,
-        type: 'lineage',
-        position: { x: Number(col) * (NODE_W + GAP_X), y: i * (NODE_H + GAP_Y) },
-        data: { code: ref.factor.code, label: ref.factor.label, tool: ref.tool.name, color: colorOf(r, ref.tool.instanceId) },
+    const rows = {}
+    const nodeArr = []
+    Object.keys(byCol).forEach(col => {
+      byCol[col].sort((a, b) => a.localeCompare(b))
+      byCol[col].forEach((k, i) => {
+        rows[k] = i
+        const ref = nodesMap[k]
+        nodeArr.push({
+          id: k,
+          type: 'lineage',
+          position: { x: Number(col) * (NODE_W + GAP_X), y: i * (NODE_H + GAP_Y) },
+          data: { code: ref.factor.code, label: ref.factor.label, tool: ref.tool.name, color: colorOf(r, ref.tool.instanceId) },
+        })
       })
     })
-  })
 
-  const edgesOut = kept.map(e => ({
-    id: e.source + '->' + e.target,
-    source: e.source,
-    target: e.target,
-    animated: true,
-    style: { stroke: '#94a3b8', strokeWidth: 1.5 },
-  }))
-
-  return { nodes, edges: edgesOut, truncated }
-})
-
-const nodes = computed(() => graph.value.nodes)
-const edges = computed(() => graph.value.edges)
-const truncated = computed(() => graph.value.truncated)
+    nodes.value = nodeArr
+    edges.value = kept.map(e => ({
+      id: e.source + '->' + e.target,
+      source: e.source,
+      target: e.target,
+      animated: true,
+      style: { stroke: '#94a3b8', strokeWidth: 1.5 },
+    }))
+  },
+  { immediate: true },
+)
 </script>
 
 <style scoped>
