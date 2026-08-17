@@ -16,7 +16,7 @@
           >
             <div class="lg-head">
               <span class="lg-code" :style="{ background: nodeProps.data.color }">[{{ nodeProps.data.code }}]</span>
-              <span class="lg-type">{{ nodeProps.data.level }}</span>
+              <span class="lg-type">{{ nodeProps.data.tool }}</span>
             </div>
             <div class="lg-label" :title="nodeProps.data.label">{{ nodeProps.data.label }}</div>
           </div>
@@ -37,84 +37,58 @@ import '@vue-flow/core/dist/theme-default.css'
 
 const props = defineProps({
   report: { type: Object, default: null },
-  factorCode: { type: String, default: '' },
+  factorKey: { type: String, default: '' },
 })
 
 const MAX_NODES = 12
+const TOOL_COLORS = ['#7c3aed', '#2b6cb0', '#10b981', '#d97706', '#db2777', '#0d9488', '#4f46e5', '#b45309', '#059669', '#c026d3']
 
-const PESTEL_COLORS = {
-  political: '#3b82f6', economic: '#eab308', social: '#ec4899',
-  technological: '#6366f1', environmental: '#22c55e', legal: '#f97316',
+function colorOf(r, instanceId) {
+  const i = r.chain.indexOf(instanceId)
+  return TOOL_COLORS[Math.max(0, i) % TOOL_COLORS.length]
 }
-const SWOT_COLORS = {
-  strengths: '#10b981', weaknesses: '#ef4444',
-  opportunities: '#3b82f6', threats: '#f59e0b',
-}
-const LEVEL_COLORS = {
-  Vision: '#7c3aed', Mission: '#8b5cf6', Values: '#a78bfa',
-  'Distance-from-Core': '#7c3aed', Market: '#64748b',
-}
-const LEVEL_LABELS = { political: 'Political', economic: 'Economic', social: 'Social', technological: 'Technological', environmental: 'Environmental', legal: 'Legal', strengths: 'Strengths', weaknesses: 'Weaknesses', opportunities: 'Opportunities', threats: 'Threats' }
 
-function ftext(f) { return f?.factorText || f?.text || f?.title || f?.label || (typeof f === 'string' ? f : '') }
+function factorSources(r, t, f) {
+  const incoming = r.flow.filter(m => m.targetInstanceId === t.instanceId)
+  const out = []
+  const push = (ref) => { if (ref && !out.some(o => o.factor === ref.factor)) out.push(ref) }
+  if (f._from && f._from.docId) {
+    r.tools.forEach(x => x.groups.forEach(g => g.factors.forEach(fx => {
+      if (fx.id === f._from.id || fx.code === f._from.code) push({ tool: x, factor: fx })
+    })))
+  }
+  if (!out.length && f.links && f.links.length) {
+    incoming.forEach(m => {
+      const src = r.byId[m.sourceInstanceId]
+      if (!src) return
+      f.links.forEach(needle => src.groups.forEach(g => g.factors.forEach(fx => {
+        if (fx.id === needle || fx.code === needle || fx.label === needle) push({ tool: src, factor: fx })
+      })))
+    })
+  }
+  if (!out.length) {
+    incoming.forEach(m => {
+      const src = r.byId[m.sourceInstanceId]
+      if (!src) return
+      const srcFields = (m.fieldMappings || []).filter(fm => fm.target === f.field).map(fm => fm.source)
+      srcFields.forEach(sf => {
+        const g = src.groups.find(x => x.field === sf)
+        ;(g?.factors || []).forEach(fx => push({ tool: src, factor: fx }))
+      })
+    })
+  }
+  return out
+}
 
-function resolve(r, code) {
-  if (code === 'V' && r.vision) return { code: 'V', label: r.vision.title || 'Vision', level: 'Vision', color: LEVEL_COLORS.Vision }
-  if (code === 'M' && r.mission) return { code: 'M', label: r.mission.title || 'Mission', level: 'Mission', color: LEVEL_COLORS.Mission }
-  if (code === 'MKT1' && r.market) return { code: 'MKT1', label: r.market.marketName || 'Market', level: 'Market', color: LEVEL_COLORS.Market }
-  if (code === 'CV1' && r.values[0]) return { code: 'CV1', label: `Corporate Value: ${r.values[0].name}`, level: 'Values', color: LEVEL_COLORS.Values }
-  if (code.startsWith('P')) {
-    for (const [cat, list] of Object.entries(r.pestel || {})) {
-      const f = (list || []).find(x => x.code === code)
-      if (f) return { code, label: ftext(f), level: LEVEL_LABELS[cat] || cat, color: PESTEL_COLORS[cat] }
-    }
-  }
-  if (code.startsWith('D')) {
-    const o = (r.distance?.opportunities || []).find(x => x.code === code)
-    if (o) return { code, label: ftext(o), level: 'Distance', color: LEVEL_COLORS['Distance-from-Core'] }
-  }
-  if (code.startsWith('T')) {
-    for (const list of Object.values(r.tows || {})) {
-      const s = (list || []).find(x => x.code === code)
-      if (s) return { code, label: s.title, level: 'TOWS', color: LEVEL_COLORS['Distance-from-Core'] }
-    }
-  }
-  for (const [cat, list] of Object.entries(r.swot || {})) {
-    const f = (list || []).find(x => x.code === code)
-    if (f) return { code, label: ftext(f), level: LEVEL_LABELS[cat] || cat, color: SWOT_COLORS[cat] }
+function factorRef(r, key) {
+  if (!key) return null
+  const [iid, code] = key.split('::')
+  const t = r.byId[Number(iid)]
+  if (!t) return null
+  for (const g of t.groups) for (const f of g.factors) {
+    if (f.code === code || f.id === code) return { tool: t, factor: f, field: g.field }
   }
   return null
-}
-
-function sources(r, node) {
-  const t = node.level
-  if (t === 'Market') return (r.distance?.opportunities || []).map(o => ({ code: o.code }))
-  if (t === 'Distance') {
-    const o = (r.distance?.opportunities || []).find(x => x.code === node.code)
-    return (o?.linkedStrategies || []).map(c => ({ code: c }))
-  }
-  if (t === 'TOWS') {
-    for (const list of Object.values(r.tows || {})) {
-      const s = (list || []).find(x => x.code === node.code)
-      if (s) return (s.linkedFactors || []).map(id => {
-        for (const flist of Object.values(r.swot || {})) {
-          const f = (flist || []).find(x => x.id === id)
-          if (f) return { code: f.code || id }
-        }
-        return { code: id }
-      })
-    }
-  }
-  if (t === 'Strengths' || t === 'Weaknesses' || t === 'Opportunities' || t === 'Threats') {
-    for (const flist of Object.values(r.swot || {})) {
-      const f = (flist || []).find(x => x.code === node.code)
-      if (f) return f._from && f._from.code ? [{ code: f._from.code }] : []
-    }
-  }
-  if (/^(Political|Economic|Social|Technological|Environmental|Legal)$/.test(t)) return [{ code: 'CV1' }]
-  if (t === 'Values') return [{ code: 'M' }]
-  if (t === 'Mission') return [{ code: 'V' }]
-  return []
 }
 
 const NODE_W = 230
@@ -124,61 +98,58 @@ const GAP_Y = 26
 
 const graph = computed(() => {
   const r = props.report
-  const target = props.factorCode
-  if (!r || !target) return { nodes: [], edges: [] }
+  const key = props.factorKey
+  if (!r || !key) return { nodes: [], edges: [], truncated: false }
+  const start = factorRef(r, key)
+  if (!start) return { nodes: [], edges: [], truncated: false }
 
-  const nodesMap = {}
-  const edges = []
-  const queue = [{ code: target }]
+  const nodesMap = {}   // fkey -> { tool, factor, field }
+  const edges = []      // { source, target }
+  const queue = [{ key: key, ref: start }]
   while (queue.length && Object.keys(nodesMap).length < MAX_NODES) {
     const cur = queue.shift()
-    if (nodesMap[cur.code]) continue
-    const info = resolve(r, cur.code)
-    if (!info) continue
-    nodesMap[cur.code] = info
-    const srcs = sources(r, info)
+    const fkey = cur.key
+    if (nodesMap[fkey]) continue
+    nodesMap[fkey] = cur.ref
+    const srcs = factorSources(r, cur.ref.tool, cur.ref.factor)
     srcs.forEach(s => {
-      edges.push({ source: s.code, target: cur.code })
-      queue.push(s)
+      const sk = s.tool.instanceId + '::' + s.factor.code
+      edges.push({ source: sk, target: fkey })
+      queue.push({ key: sk, ref: { tool: s.tool, factor: s.factor } })
     })
   }
-  // Kanten zu nicht gesammelten Knoten entfernen (Cap)
   const kept = edges.filter(e => nodesMap[e.source] && nodesMap[e.target])
   const truncated = Object.keys(nodesMap).length >= MAX_NODES
 
-  // Tiefe (Distanz vom Ziel) via iterativem Propagieren über die Kanten
+  // Tiefe (Distanz vom Ziel) via Propagation
   const depth = {}
-  depth[target] = 0
+  depth[key] = 0
   let changed = true
   while (changed) {
     changed = false
     kept.forEach(e => {
-      if (depth[e.source] == null && depth[e.target] != null) {
-        depth[e.source] = depth[e.target] + 1
-        changed = true
-      }
+      if (depth[e.source] == null && depth[e.target] != null) { depth[e.source] = depth[e.target] + 1; changed = true }
     })
   }
   const maxDepth = Math.max(0, ...Object.values(depth))
 
-  // Spalten: 0 = tiefster Vorfahr (links), maxDepth = Ziel (rechts)
   const byCol = {}
-  Object.keys(nodesMap).forEach(code => {
-    const col = maxDepth - (depth[code] ?? 0)
-    ;(byCol[col] = byCol[col] || []).push(code)
+  Object.keys(nodesMap).forEach(k => {
+    const col = maxDepth - (depth[k] ?? 0)
+    ;(byCol[col] = byCol[col] || []).push(k)
   })
   const rows = {}
   const nodes = []
   Object.keys(byCol).forEach(col => {
-    byCol[col].sort((a, b) => nodesMap[a].code.localeCompare(nodesMap[b].code))
-    byCol[col].forEach((code, i) => {
-      rows[code] = i
-      const info = nodesMap[code]
+    byCol[col].sort((a, b) => a.localeCompare(b))
+    byCol[col].forEach((k, i) => {
+      rows[k] = i
+      const ref = nodesMap[k]
       nodes.push({
-        id: code,
+        id: k,
         type: 'lineage',
-        position: { x: col * (NODE_W + GAP_X), y: i * (NODE_H + GAP_Y) },
-        data: { code, label: info.label, level: info.level, color: info.color },
+        position: { x: Number(col) * (NODE_W + GAP_X), y: i * (NODE_H + GAP_Y) },
+        data: { code: ref.factor.code, label: ref.factor.label, tool: ref.tool.name, color: colorOf(r, ref.tool.instanceId) },
       })
     })
   })
@@ -187,13 +158,11 @@ const graph = computed(() => {
     id: e.source + '->' + e.target,
     source: e.source,
     target: e.target,
-    type: 'default',
     animated: true,
-    label: '',
     style: { stroke: '#94a3b8', strokeWidth: 1.5 },
   }))
 
-  return { nodes, edges: edgesOut, truncated, width: (maxDepth + 1) * (NODE_W + GAP_X), height: (Math.max(1, Object.keys(rows).length)) * (NODE_H + GAP_Y) }
+  return { nodes, edges: edgesOut, truncated }
 })
 
 const nodes = computed(() => graph.value.nodes)
