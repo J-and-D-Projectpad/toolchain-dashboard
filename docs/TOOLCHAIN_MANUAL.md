@@ -389,7 +389,34 @@ language, so a retrofit is straightforward.
 
 ---
 
-## 8. Tips for Master-level coursework
+## 8. Dynamic, tool-agnostic traceability
+
+The Dashboard's **report and trace views are fully dynamic** — nothing about the tool *set* or the
+*chain* is hardcoded. Everything is derived from the current Toolchain configuration:
+
+- **Which tools exist** — from the tools registered in DocPouch (`+ Add Tool`, structure assignments).
+- **Which documents each tool reads** — its **structure** (`type`/`subType`) is resolved from
+  (1) the data-flow mappings where the tool is the source, (2) its structure assignments,
+  (3) a structure with the same name, (4) a document whose title matches the tool name.
+- **Chain order** — computed **topologically** from the connections (source → target), so any
+  graph of linked tools is ordered correctly.
+- **Factors** — extracted generically from each document: every **array field** yields one factor
+  per entry (code from the factor's `code` or `field-index`); every **scalar field** yields an
+  attribute factor. Meta fields (`sourceDocs`, `inheritedData`, `title`, …) are skipped.
+- **Provenance (where a factor comes from)** — resolved from, in priority order:
+  1. explicit `_from` links on the factor (precise, factor-level),
+  2. `linkedFactors` / `linkedStrategies` on the factor (IDs/codes resolved in upstream tools),
+  3. the **data-flow field mappings** (`source field → target field`) — factors in the mapped
+     source fields are the coarse sources.
+
+Because of this, a **newly added tool** (e.g. "Beachhead Market" or "Causal-Looper") shows up
+automatically in the **Trace Sunburst** (one ring per tool in chain order), the **Lineage Graph**
+(factor → sources), the **Trace Path** (call-stack from the chain start) and the
+**Strategy Markdown/PDF export** — no code changes required.
+
+---
+
+## 9. Tips for Master-level coursework
 
 - **Always work inside a case** (e.g., PawCam) so the toolchain document is persisted to DocPouch.
 - **Define data-flow mappings explicitly** in the Data Flow view — they make the chain reproducible
