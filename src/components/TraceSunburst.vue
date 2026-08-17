@@ -187,7 +187,15 @@ function onClick(params) {
     }
     emit('select', d._key)
   } else if (name) {
-    detail.value = { code: name, tool: name, field: '', label: name, desc: '', sources: [], key: '' }
+    detail.value = {
+      code: name,
+      tool: name,
+      field: '',
+      label: 'Tool ring — click a factor segment in the outer ring to see its provenance',
+      desc: '',
+      sources: [],
+      key: '',
+    }
   }
 }
 </script>

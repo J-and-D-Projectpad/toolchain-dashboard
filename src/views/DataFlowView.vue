@@ -551,18 +551,30 @@ function extractFactorGroups(content) {
   Object.entries(content || {}).forEach(([field, value]) => {
     if (FACTOR_SKIP_FIELDS.has(field)) return
     if (Array.isArray(value)) {
-      const factors = value.map((item, i) => ({
-        id: (item && (item.id || item._id)) || `${field}-${i}`,
-        code: (item && item.code) || `${field}-${i + 1}`,
-        label: factorLabel(item) || `(${field} ${i + 1})`,
-        desc: factorDesc(item),
-        field,
-        _from: (item && item._from) ? { ...item._from } : null,
-        links: (item && (item.linkedFactors || item.linkedStrategies)) ? [...(item.linkedFactors || item.linkedStrategies)] : [],
-      }))
+      const factors = value.map((item, i) => {
+        let label = factorLabel(item) || `(${field} ${i + 1})`
+        // Referenz-IDs (z. B. Werte-Doc-IDs in VMCV) über den Doc-Cache auflösen
+        if (typeof item === 'string' && docById.has(item)) {
+          const ref = docById.get(item)
+          label = ref.title || (ref.content || {}).name || item
+        }
+        return {
+          id: (item && (item.id || item._id)) || `${field}-${i}`,
+          code: (item && item.code) || `${field}-${i + 1}`,
+          label,
+          desc: factorDesc(item),
+          field,
+          _from: (item && item._from) ? { ...item._from } : null,
+          links: (item && (item.linkedFactors || item.linkedStrategies)) ? [...(item.linkedFactors || item.linkedStrategies)] : [],
+        }
+      })
       if (factors.length) groups.push({ field, factors })
     } else if (value != null && value !== '') {
-      groups.push({ field, factors: [{ id: field, code: field, label: String(value), desc: '', field, _from: null, links: [] }] })
+      // Skalar-Feld -> Attribut-Gruppe mit einem Faktor (Objekte: title/text/name extrahieren)
+      const label = typeof value === 'object'
+        ? (value.title || value.text || value.name || value.description || JSON.stringify(value).slice(0, 80))
+        : String(value)
+      groups.push({ field, factors: [{ id: field, code: field, label, desc: factorDesc(value), field, _from: null, links: [] }] })
     }
   })
   return groups
