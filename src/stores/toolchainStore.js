@@ -235,8 +235,10 @@ export const useToolchainStore = defineStore('toolchain', () => {
         nextDitId.value   = 1
     }
 
-    // ── Data Import Types (DIT) ─────────────────────────────
-    // dit: { id, name, sourceTool, sourceStructure, sourceType, sourceSubType, fields:[fieldName] }
+    // ── Data Import Templates (DIT) ───────────────────────────
+    // dit: { id, name, sourceTool, sourceStructure, sourceType, sourceSubType,
+    //        targetTool, mappings:[{source, target}] }  — was ein Tool (targetTool)
+    //        aus welcher Struktur importieren kann und wie (source->target).
     const addDit = (dit) => {
         dits.value.push({ id: 'dit-' + (nextDitId.value++) + '-' + Date.now(), ...dit })
     }
