@@ -9,15 +9,21 @@
       <label class="inline-flex items-center gap-1.5 text-xs text-gray-600 mt-2">
         <input type="checkbox" v-model="hideMeta" /> Hide metadata fields (name, desc, title, …)
       </label>
-      <button @click="loadExample" class="ml-3 px-3 py-1 bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs rounded-lg hover:bg-indigo-100">
-        🐾 Load Example
-      </button>
-      <button @click="exportMarkdown" class="ml-2 px-3 py-1 bg-gray-50 border border-gray-300 text-gray-700 text-xs rounded-lg hover:bg-gray-100" title="Complete strategic assessment as Markdown">
-        📄 Strategy MD
-      </button>
-      <button @click="exportPDF" class="ml-1 px-3 py-1 bg-gray-50 border border-gray-300 text-gray-700 text-xs rounded-lg hover:bg-gray-100" title="Complete strategic assessment as PDF (print)">
-        🖨 Strategy PDF
-      </button>
+      <Tooltip text="Rebuild the PawCam example toolchain: 6 linked tools, connections, data-flow mappings and DITs (previous links are reset).">
+        <button @click="loadExample" class="ml-3 px-3 py-1 bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs rounded-lg hover:bg-indigo-100">
+          🐾 Load Example
+        </button>
+      </Tooltip>
+      <Tooltip text="Export the complete strategic assessment as Markdown (all tools, factors and their provenance).">
+        <button @click="exportMarkdown" class="ml-2 px-3 py-1 bg-gray-50 border border-gray-300 text-gray-700 text-xs rounded-lg hover:bg-gray-100">
+          📄 Strategy MD
+        </button>
+      </Tooltip>
+      <Tooltip text="Export the complete strategic assessment as PDF (opens a printable page).">
+        <button @click="exportPDF" class="ml-1 px-3 py-1 bg-gray-50 border border-gray-300 text-gray-700 text-xs rounded-lg hover:bg-gray-100">
+          🖨 Strategy PDF
+        </button>
+      </Tooltip>
     </div>
 
     <!-- Chain overview -->
@@ -53,8 +59,12 @@
             <span class="font-medium text-gray-700">{{ m.sourceStructure }}</span>
             <span class="text-gray-400">→</span>
             <span class="text-gray-700">{{ targetLabel(m) }}</span>
-            <span v-if="m.forwarded" class="ml-auto text-xs px-2 py-0.5 bg-indigo-100 text-indigo-700 rounded-full">↗ forwarded</span>
-            <button @click="removeMapping(m.id)" class="ml-auto text-red-500 hover:text-red-700 text-xs" title="Remove mapping">✕</button>
+            <Tooltip v-if="m.forwarded" text="Forwarded: this mapping's data keeps flowing further down the chain.">
+              <span class="ml-auto text-xs px-2 py-0.5 bg-indigo-100 text-indigo-700 rounded-full">↗ forwarded</span>
+            </Tooltip>
+            <Tooltip text="Remove this mapping.">
+              <button @click="removeMapping(m.id)" class="ml-auto text-red-500 hover:text-red-700 text-xs">✕</button>
+            </Tooltip>
           </div>
         </div>
         <p v-else class="text-xs text-gray-400 mb-3">No data flow defined for this connection yet.</p>
@@ -63,32 +73,43 @@
         <div class="border-t border-gray-100 pt-3">
           <div class="flex flex-wrap items-center gap-2 text-sm mb-3">
             <span class="font-medium text-gray-700">Input into {{ toolName(conn.endId) }}:</span>
-            <select v-model="formFor(conn).targetField"
-                    class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white">
-              <option value="" disabled>target field…</option>
-              <option v-for="f in targetFields(conn.endId)" :key="f" :value="f">{{ f }}</option>
-            </select>
-            <label class="flex items-center gap-1 text-xs text-gray-600">
-              <input type="checkbox" v-model="formFor(conn).forwarded" /> forwarded
-            </label>
-            <select v-if="ditPresetsFor(conn).length" @change="applyDitPreset(conn, $event.target.value)"
-                    class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white text-gray-600">
-              <option value="">⚡ Apply DIT (creates mappings)…</option>
-              <option v-for="d in ditPresetsFor(conn)" :key="d.id" :value="d.id">{{ d.name }} ({{ (d.mappings || []).length }} mapping(s))</option>
-            </select>
-            <button @click="addMapping(conn)" :disabled="!canAdd(conn)"
-                    class="px-3 py-1.5 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700 disabled:opacity-50">
-              + Add mapping
-            </button>
-            <button @click="saveCurrentAsDit(conn)" :disabled="!canAdd(conn)"
-                    class="px-3 py-1.5 bg-emerald-600 text-white text-xs rounded-lg hover:bg-emerald-700 disabled:opacity-50"
-                    title="Save the current selection (structure, fields, target field) as a reusable Data Import Template">
-              💾 Save DIT
-            </button>
-            <button @click="toggleStructures(conn.id)"
-                    class="px-3 py-1.5 border border-gray-300 text-gray-600 text-xs rounded-lg hover:bg-gray-50">
-              {{ collapsed[conn.id] ? '▸ Show structures' : '▾ Hide structures' }}
-            </button>
+            <Tooltip text="Choose which field of the target tool receives the mapped data from the source structure.">
+              <select v-model="formFor(conn).targetField"
+                      class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white">
+                <option value="" disabled>target field…</option>
+                <option v-for="f in targetFields(conn.endId)" :key="f" :value="f">{{ f }}</option>
+              </select>
+            </Tooltip>
+            <Tooltip text="If ticked, the mapped data keeps flowing further down the chain (the next connection can forward it again).">
+              <label class="flex items-center gap-1 text-xs text-gray-600 cursor-pointer">
+                <input type="checkbox" v-model="formFor(conn).forwarded" /> forwarded
+              </label>
+            </Tooltip>
+            <Tooltip v-if="ditPresetsFor(conn).length" text="Apply a saved Data Import Template for this connection — the field mappings are created directly (grouped by target field).">
+              <select @change="applyDitPreset(conn, $event.target.value)"
+                      class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white text-gray-600">
+                <option value="">⚡ Apply DIT (creates mappings)…</option>
+                <option v-for="d in ditPresetsFor(conn)" :key="d.id" :value="d.id">{{ d.name }} ({{ (d.mappings || []).length }} mapping(s))</option>
+              </select>
+            </Tooltip>
+            <Tooltip text="Create a data-flow mapping: the ticked source fields flow into the selected target field.">
+              <button @click="addMapping(conn)" :disabled="!canAdd(conn)"
+                      class="px-3 py-1.5 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700 disabled:opacity-50">
+                + Add mapping
+              </button>
+            </Tooltip>
+            <Tooltip text="Save the current selection (structure, ticked fields, target field) as a reusable Data Import Template — no need to rebuild it per connection.">
+              <button @click="saveCurrentAsDit(conn)" :disabled="!canAdd(conn)"
+                      class="px-3 py-1.5 bg-emerald-600 text-white text-xs rounded-lg hover:bg-emerald-700 disabled:opacity-50">
+                💾 Save DIT
+              </button>
+            </Tooltip>
+            <Tooltip text="Show or hide the source structure field lists (the checkboxes you tick to map).">
+              <button @click="toggleStructures(conn.id)"
+                      class="px-3 py-1.5 border border-gray-300 text-gray-600 text-xs rounded-lg hover:bg-gray-50">
+                {{ collapsed[conn.id] ? '▸ Show structures' : '▾ Hide structures' }}
+              </button>
+            </Tooltip>
           </div>
 
           <!-- Alle Quell-Strukturen mit ihren Feldern als Checkbox-Listen -->
@@ -120,10 +141,12 @@
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
       <div class="flex items-center justify-between mb-1">
         <h3 class="text-base font-semibold text-gray-800">📥 Data Import Templates (DIT)</h3>
-        <button @click="toggleDitForm"
-                class="px-3 py-1 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700">
-          {{ showDitForm ? '✕ Cancel' : '+ New DIT' }}
-        </button>
+        <Tooltip text="A DIT defines which data structures a tool can import and how (source tool &amp; structure → importing tool → field mapping). Reusable across connections.">
+          <button @click="toggleDitForm"
+                  class="px-3 py-1 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700">
+            {{ showDitForm ? '✕ Cancel' : '+ New DIT' }}
+          </button>
+        </Tooltip>
       </div>
       <p class="text-xs text-gray-500 mb-3">
         A DIT defines <b>which data structures a tool can import and how</b>: source tool &amp; structure,
@@ -188,8 +211,10 @@
 
         <div class="flex justify-end gap-2">
           <button @click="toggleDitForm" class="px-3 py-1.5 border border-gray-300 text-gray-600 text-xs rounded-lg">Cancel</button>
-          <button @click="saveDit" :disabled="!canSaveDit"
-                  class="px-3 py-1.5 bg-indigo-600 text-white text-xs rounded-lg disabled:opacity-50">💾 Save DIT</button>
+          <Tooltip text="Save the Data Import Template with the selected source/target tool, structure and field mapping.">
+            <button @click="saveDit" :disabled="!canSaveDit"
+                    class="px-3 py-1.5 bg-indigo-600 text-white text-xs rounded-lg disabled:opacity-50">💾 Save DIT</button>
+          </Tooltip>
         </div>
       </div>
 
@@ -204,7 +229,9 @@
               {{ (d.mappings || []).length }} mapping(s): {{ (d.mappings || []).map(m => `${m.source}→${m.target}`).join(', ') }}
             </div>
           </div>
-          <button @click="removeDit(d.id)" class="text-red-500 hover:text-red-700 text-xs" title="Delete DIT">🗑️</button>
+          <Tooltip text="Delete this Data Import Template.">
+            <button @click="removeDit(d.id)" class="text-red-500 hover:text-red-700 text-xs">🗑️</button>
+          </Tooltip>
         </div>
       </div>
       <p v-else-if="!showDitForm" class="text-sm text-gray-400">No Data Import Templates defined yet.</p>
@@ -285,15 +312,19 @@
     <div id="trace-path-section" class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
       <h3 class="text-base font-semibold text-gray-800 mb-3">🪜 Trace Path <span class="text-xs text-gray-400 font-normal">(call-stack — chain start above, selected factor below)</span></h3>
       <div class="flex items-center gap-2 mb-3">
-        <select v-model="activeTraceKey"
-                class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white max-w-xl">
-          <option value="" disabled>choose a factor…</option>
-          <option v-for="o in traceOptionsList" :key="o.key" :value="o.key">{{ o.label }}</option>
-        </select>
-        <button v-if="traceReport" @click="loadTraceTree"
-                class="px-3 py-1.5 border border-gray-300 text-gray-600 text-xs rounded-lg hover:bg-gray-50">
-          ↻ Reload
-        </button>
+        <Tooltip text="Pick any factor of any tool to see its full upstream chain (call-stack from the chain start down to it).">
+          <select v-model="activeTraceKey"
+                  class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white max-w-xl">
+            <option value="" disabled>choose a factor…</option>
+            <option v-for="o in traceOptionsList" :key="o.key" :value="o.key">{{ o.label }}</option>
+          </select>
+        </Tooltip>
+        <Tooltip text="Reload the documents and rebuild the report (e.g. after creating new analyses in the tools).">
+          <button v-if="traceReport" @click="loadTraceTree"
+                  class="px-3 py-1.5 border border-gray-300 text-gray-600 text-xs rounded-lg hover:bg-gray-50">
+            ↻ Reload
+          </button>
+        </Tooltip>
       </div>
       <div v-if="!traceReport" class="text-sm text-gray-400">
         Loading documents …
@@ -319,6 +350,7 @@ import client from '../services/docpouchService.js'
 import TraceNode from '../components/TraceNode.vue'
 import TraceSunburst from '../components/TraceSunburst.vue'
 import TraceGraph from '../components/TraceGraph.vue'
+import Tooltip from '../components/Tooltip.vue'
 
 const toolchain = useToolchainStore()
 const toolsStore = useToolsStore()
