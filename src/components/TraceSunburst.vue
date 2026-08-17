@@ -8,12 +8,15 @@
     />
     <div v-if="detail" class="sunburst-detail">
       <div class="flex items-center gap-2 mb-1">
-        <span class="sunburst-level">{{ detail.level }}</span>
+        <span class="sunburst-level">{{ detail.tool }}</span>
         <span class="sunburst-code">[{{ detail.code }}]</span>
-        <span class="sunburst-cat" v-if="detail.cat">{{ detail.cat }}</span>
+        <span class="sunburst-cat" v-if="detail.field">{{ detail.field }}</span>
       </div>
       <div class="sunburst-label">{{ detail.label }}</div>
       <div v-if="detail.desc" class="sunburst-desc">{{ detail.desc }}</div>
+      <div v-if="detail.sources.length" class="sunburst-sources">
+        ← {{ detail.sources.map(s => `[${s.code}] ${s.tool}`).join('; ') }}
+      </div>
     </div>
     <div v-else class="text-xs text-gray-400 mt-2">
       Click a segment to see the full factor.
@@ -36,84 +39,72 @@ const props = defineProps({
 })
 const emit = defineEmits(['select'])
 
-const PESTEL_COLORS = {
-  political: '#93c5fd', economic: '#fcd34d', social: '#f9a8d4',
-  technological: '#a5b4fc', environmental: '#86efac', legal: '#fdba74',
-}
-const SWOT_COLORS = {
-  strengths: '#34d399', weaknesses: '#f87171',
-  opportunities: '#60a5fa', threats: '#fbbf24',
-}
-const GROUP_COLOR = '#e2e8f0'
-const CHAIN_COLORS = {
-  Vision: '#7c3aed', Mission: '#8b5cf6', Values: '#a78bfa',
-  PESTEL: GROUP_COLOR, SWOT: GROUP_COLOR, TOWS: GROUP_COLOR,
-  'Distance-from-Core': GROUP_COLOR, Market: GROUP_COLOR,
-}
-const LEVEL_LABELS = { political: 'Political', economic: 'Economic', social: 'Social', technological: 'Technological', environmental: 'Environmental', legal: 'Legal', strengths: 'Strengths', weaknesses: 'Weaknesses', opportunities: 'Opportunities', threats: 'Threats' }
+// Tool-basierte Farbpalette (wird über die Kettenreihenfolge vergeben)
+const TOOL_COLORS = ['#7c3aed', '#2b6cb0', '#10b981', '#d97706', '#db2777', '#0d9488', '#4f46e5', '#b45309', '#059669', '#c026d3']
 
-function ftext(f) { return f?.factorText || f?.text || f?.title || f?.label || (typeof f === 'string' ? f : '') }
-function fdesc(f) { return f?.description || f?.desc || '' }
 function esc(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-function factorInfo(r) {
-  const m = {}
-  const add = (code, label, desc, cat, level) => { if (code) m[code] = { code, label, desc, cat, level } }
-  if (r.vision) add('V', r.vision.title || 'Vision', r.vision.text || r.vision.description || '', '', 'Vision')
-  if (r.mission) add('M', r.mission.title || 'Mission', r.mission.text || r.mission.description || '', '', 'Mission')
-  r.values.forEach((v, i) => add('CV' + (i + 1), v.name, v.desc || '', '', 'Values'))
-  Object.entries(r.pestel || {}).forEach(([cat, list]) => (list || []).forEach(f => add(f.code, ftext(f), fdesc(f), LEVEL_LABELS[cat] || cat, 'PESTEL')))
-  Object.entries(r.swot || {}).forEach(([cat, list]) => (list || []).forEach(f => add(f.code, ftext(f), fdesc(f), LEVEL_LABELS[cat] || cat, 'SWOT')))
-  Object.values(r.tows || {}).flat().forEach(s => add(s.code, s.title, s.description || '', s.type, 'TOWS'))
-  ;(r.distance?.opportunities || []).forEach(o => add(o.code, ftext(o), '', '', 'Distance-from-Core'))
-  if (r.market) add('MKT1', r.market.marketName || 'Market', '', '', 'Market')
-  return m
-}
-
-function leaf(name, color, info) {
-  return {
-    name,
-    value: 1,
-    itemStyle: color ? { color } : undefined,
-    _label: info?.label || name,
-    _desc: info?.desc || '',
-    _cat: info?.cat || '',
-  }
-}
-
-function buildTree(r, info) {
-  const pItems = []
-  Object.entries(r.pestel || {}).forEach(([cat, list]) => (list || []).forEach(f => pItems.push(leaf(f.code, PESTEL_COLORS[cat], info[f.code]))))
-  const sItems = []
-  Object.entries(r.swot || {}).forEach(([cat, list]) => (list || []).forEach(f => sItems.push(leaf(f.code, SWOT_COLORS[cat], info[f.code]))))
-  const tItems = Object.values(r.tows || {}).flat().map(s => leaf(s.code, undefined, info[s.code]))
-  const dItems = (r.distance?.opportunities || []).map(o => leaf(o.code, undefined, info[o.code]))
-  const mItems = r.market ? [leaf('MKT1', undefined, info.MKT1)] : []
-
-  const level = (name, items, next) => ({ name, children: next ? [...items, next] : items })
+function buildTree(r) {
+  const colorOf = {}
+  r.chain.forEach((iid, i) => { colorOf[iid] = TOOL_COLORS[i % TOOL_COLORS.length] })
+  // Ringe von innen (Kettenstart) nach außen: jede Ebene = ein Tool mit seinen Faktoren
   let node = null
-  if (mItems.length) node = level('Market', mItems, node)
-  if (dItems.length) node = level('Distance-from-Core', dItems, node)
-  if (tItems.length) node = level('TOWS', tItems, node)
-  if (sItems.length) node = level('SWOT', sItems, node)
-  if (pItems.length) node = level('PESTEL', pItems, node)
-  if (node) node = { name: 'Values', children: [node] }
-  if (node) node = { name: 'Mission', children: [node] }
-  return { name: 'Vision', children: [node] }
+  for (let i = r.chain.length - 1; i >= 0; i--) {
+    const t = r.byId[r.chain[i]]
+    if (!t) continue
+    const segs = t.groups.flatMap(g => g.factors.map(f => ({
+      name: f.code,
+      value: 1,
+      itemStyle: { color: colorOf[t.instanceId] },
+      _tool: t.name,
+      _field: g.field,
+      _label: f.label,
+      _desc: f.desc,
+      _key: t.instanceId + '::' + f.code,
+    })))
+    const kids = node ? [...segs, node] : segs
+    node = { name: t.name, children: kids }
+  }
+  return { tree: node, colorOf }
 }
 
-const info = computed(() => factorInfo(props.report || {}))
+function factorSources(r, t, f) {
+  const incoming = r.flow.filter(m => m.targetInstanceId === t.instanceId)
+  const out = []
+  if (f._from && f._from.docId) {
+    r.tools.forEach(x => x.groups.forEach(g => g.factors.forEach(fx => {
+      if (fx.id === f._from.id || fx.code === f._from.code) out.push({ code: fx.code, tool: x.name })
+    })))
+  }
+  if (!out.length && f.links && f.links.length) {
+    incoming.forEach(m => {
+      const src = r.byId[m.sourceInstanceId]
+      if (!src) return
+      f.links.forEach(needle => src.groups.forEach(g => g.factors.forEach(fx => {
+        if (fx.id === needle || fx.code === needle || fx.label === needle) out.push({ code: fx.code, tool: src.name })
+      })))
+    })
+  }
+  if (!out.length) {
+    incoming.forEach(m => {
+      const src = r.byId[m.sourceInstanceId]
+      if (!src) return
+      const srcFields = (m.fieldMappings || []).filter(fm => fm.target === f.field).map(fm => fm.source)
+      srcFields.forEach(sf => {
+        const g = src.groups.find(x => x.field === sf)
+        ;(g?.factors || []).forEach(fx => out.push({ code: fx.code, tool: src.name }))
+      })
+    })
+  }
+  return [...new Map(out.map(o => [o.code + '|' + o.tool, o])).values()]
+}
 
 const option = computed(() => {
   const r = props.report
-  if (!r) return {}
-  const tree = buildTree(r, info.value)
-  const levels = Array.from({ length: 8 }, () => ({}))
-  levels[0] = { itemStyle: { color: CHAIN_COLORS.Vision } }
-  levels[1] = { itemStyle: { color: CHAIN_COLORS.Mission } }
-  levels[2] = { itemStyle: { color: CHAIN_COLORS.Values } }
+  if (!r || !r.tools?.length) return {}
+  const { tree } = buildTree(r)
   return {
     tooltip: {
       trigger: 'item',
@@ -124,6 +115,7 @@ const option = computed(() => {
         const d = p.data || {}
         const c = d.itemStyle?.color
         let html = `<b style="color:${c || '#1a202c'}">[${esc(p.name)}]</b>`
+        if (d._tool && d._tool !== p.name) html += ` · ${esc(d._tool)}`
         if (d._label && d._label !== p.name) html += `<br/>${esc(d._label)}`
         if (d._desc) html += `<br/><i style="color:#718096">${esc(d._desc)}</i>`
         return html
@@ -145,11 +137,10 @@ const option = computed(() => {
         fontWeight: 600,
         formatter: (p) => {
           const name = p.name || ''
-          if (/^(PESTEL|SWOT|TOWS|Distance-from-Core|Market|Values|Mission|Vision)$/.test(name)) return name
-          return `[${name}]`
+          const d = p.data || {}
+          return d._tool && d._tool === name ? name : `[${name}]`
         },
       },
-      levels,
     }],
   }
 })
@@ -158,12 +149,28 @@ const detail = ref(null)
 
 function onClick(params) {
   const name = params?.name
-  const inf = info.value[name]
-  if (inf) {
-    detail.value = inf
-    emit('select', name)
+  const r = props.report
+  if (!r) return
+  // Faktor-Segment oder Tool-Ring?
+  if (params?.data?._key) {
+    const d = params.data
+    detail.value = {
+      code: d.name,
+      tool: d._tool,
+      field: d._field,
+      label: d._label,
+      desc: d._desc,
+      sources: [],
+    }
+    const t = r.byId[Number(d._key.split('::')[0])]
+    if (t) {
+      for (const g of t.groups) for (const f of g.factors) {
+        if (f.code === d.name) { detail.value.sources = factorSources(r, t, f); break }
+      }
+    }
+    emit('select', d._key)
   } else if (name) {
-    detail.value = { code: name, label: name, desc: '', cat: '', level: 'Level' }
+    detail.value = { code: name, tool: name, field: '', label: name, desc: '', sources: [] }
   }
 }
 </script>
@@ -215,5 +222,10 @@ function onClick(params) {
   color: #4a5568;
   font-size: 12px;
   margin-top: 2px;
+}
+.sunburst-sources {
+  color: #7c3aed;
+  font-size: 12px;
+  margin-top: 4px;
 }
 </style>

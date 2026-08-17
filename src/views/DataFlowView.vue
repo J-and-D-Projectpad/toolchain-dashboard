@@ -63,13 +63,13 @@
         <div class="border-t border-gray-100 pt-3">
           <div class="flex flex-wrap items-center gap-2 text-sm mb-3">
             <span class="font-medium text-gray-700">Input into {{ toolName(conn.endId) }}:</span>
-            <select v-model="form[conn.id].targetField"
+            <select v-model="formFor(conn).targetField"
                     class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white">
               <option value="" disabled>target field…</option>
               <option v-for="f in targetFields(conn.endId)" :key="f" :value="f">{{ f }}</option>
             </select>
             <label class="flex items-center gap-1 text-xs text-gray-600">
-              <input type="checkbox" v-model="form[conn.id].forwarded" /> forwarded
+              <input type="checkbox" v-model="formFor(conn).forwarded" /> forwarded
             </label>
             <select v-if="ditPresetsFor(conn).length" @change="applyDitPreset(conn, $event.target.value)"
                     class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white text-gray-600">
@@ -100,7 +100,7 @@
               <div class="flex flex-wrap gap-x-4 gap-y-1 mt-1">
                 <label v-for="f in structureFields(conn, s)" :key="f"
                        class="inline-flex items-center gap-1.5 text-xs text-gray-600">
-                  <input type="checkbox" :value="s.name + '::' + f" v-model="form[conn.id].selectedFields" />
+                  <input type="checkbox" :value="s.name + '::' + f" v-model="formFor(conn).selectedFields" />
                   {{ f }}
                 </label>
               </div>
@@ -251,14 +251,7 @@
         <div class="font-medium mb-1">📊 Report status <span class="text-green-600">✓ loaded</span></div>
         <div class="flex flex-wrap gap-x-4 gap-y-0.5 text-xs">
           <span>Case: <b>{{ reportSummary.case }}</b></span>
-          <span>Vision: <b>{{ reportSummary.vision }}</b></span>
-          <span>Mission: <b>{{ reportSummary.mission }}</b></span>
-          <span>Values: <b>{{ reportSummary.values }}</b></span>
-          <span>PESTEL: <b>{{ reportSummary.pestel }}</b></span>
-          <span>SWOT: <b>{{ reportSummary.swot }}</b></span>
-          <span>TOWS: <b>{{ reportSummary.tows }}</b></span>
-          <span>Distance: <b>{{ reportSummary.distance }}</b></span>
-          <span>Market: <b>{{ reportSummary.market }}</b></span>
+          <span v-if="reportSummary.chain" class="max-w-full">Chain: <b>{{ reportSummary.chain }}</b></span>
         </div>
       </div>
     </div>
@@ -279,23 +272,23 @@
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
       <h3 class="text-base font-semibold text-gray-800 mb-1">🧬 Lineage Graph <span class="text-xs text-gray-400 font-normal">(focused — chain of the selected factor upward, max {{ 12 }} nodes)</span></h3>
       <p class="text-xs text-gray-500 mb-2">
-        Shows only the upstream chain of <b>[{{ activeTraceCode || '…' }}]</b>: TOWS ← SWOT ← PESTEL ← Values.
+        Shows only the upstream chain of <b>[{{ (activeTraceKey || '').split('::')[1] || '…' }}]</b>.
         Select a factor in the Trace Path dropdown or click a segment in the Sunburst.
       </p>
       <div v-if="!traceReport" class="text-sm text-gray-400">
         Loading documents …
       </div>
-      <TraceGraph v-else :report="traceReport" :factor-code="activeTraceCode" />
+      <TraceGraph v-else :report="traceReport" :factor-key="activeTraceKey" />
     </div>
 
-    <!-- Trace-Pfad (Call-Stack-Ansicht): Faktor anklicken -> Pfad von der Vision bis zum Faktor -->
+    <!-- Trace-Pfad (Call-Stack-Ansicht): Faktor anklicken -> Pfad vom Kettenstart bis zum Faktor -->
     <div id="trace-path-section" class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
-      <h3 class="text-base font-semibold text-gray-800 mb-3">🪜 Trace Path <span class="text-xs text-gray-400 font-normal">(call-stack — Vision above, selected factor below)</span></h3>
+      <h3 class="text-base font-semibold text-gray-800 mb-3">🪜 Trace Path <span class="text-xs text-gray-400 font-normal">(call-stack — chain start above, selected factor below)</span></h3>
       <div class="flex items-center gap-2 mb-3">
-        <select v-model="activeTraceCode"
+        <select v-model="activeTraceKey"
                 class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white max-w-xl">
           <option value="" disabled>choose a factor…</option>
-          <option v-for="o in traceOptionsList" :key="o.code" :value="o.code">{{ o.label }}</option>
+          <option v-for="o in traceOptionsList" :key="o.key" :value="o.key">{{ o.label }}</option>
         </select>
         <button v-if="traceReport" @click="loadTraceTree"
                 class="px-3 py-1.5 border border-gray-300 text-gray-600 text-xs rounded-lg hover:bg-gray-50">
@@ -335,6 +328,12 @@ const structures = ref([])
 const structuresError = ref('')
 
 const form = reactive({})
+
+// Formular-Slot einer Verbindung lazy anlegen (stabil auch nach Load Example / neuen IDs)
+function formFor(conn) {
+  if (!form[conn.id]) form[conn.id] = { targetField: '', forwarded: false, selectedFields: [] }
+  return form[conn.id]
+}
 
 async function loadStructures() {
   try {
@@ -465,27 +464,126 @@ function loadExample() {
   alert('PawCam example toolchain loaded (tools, links and data flow reset).')
 }
 
-// ── Strategie-Bericht: aus den Dokumenten der Kette ein durchgängiges Strategie-Dokument bauen ──
-function factorLabel(f) { return f?.factorText || f?.text || f?.title || f?.label || (typeof f === 'string' ? f : '') }
-function factorDesc(f) { return f?.description || '' }
+// ═══════════════════════════════════════════════════════════════
+// GENERISCHES TOOLCHAIN-REPORT-MODELL (tool-agnostisch)
+// Alles wird aus der Toolchain-Konfiguration abgeleitet:
+//   - platzierten Tools + deren Struktur-Assignments (type/subType)
+//   - Verbindungen (Kettenreihenfolge, topologisch)
+//   - dataFlow-Mappings (Provenienz: Quelle -> Ziel-Feld)
+//   - DITs (Data Import Templates)
+// Keine fixen Tool-Namen, keine festen type/subType im Code.
+// ═══════════════════════════════════════════════════════════════
+function factorLabel(f) { return f?.factorText || f?.text || f?.title || f?.label || f?.name || (typeof f === 'string' ? f : '') }
+function factorDesc(f) { return f?.description || f?.desc || '' }
 function escHtml(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }
 
-const TOOL_KEYWORDS = { '1/0': 'vision', '11/1': 'pestel', '3/0': 'swot', '2/0': 'tows', '4/0': 'distance', '5/0': 'market' }
+const FACTOR_SKIP_FIELDS = new Set([
+  'title','name','desc','description','status','createdAt','updatedAt','analysisId',
+  'owner','responsible','icon','source','promptUsed','sourceDocs','inheritedData',
+  'code','history','_id','id','swotFactors','meta','stakeholderName',
+])
+
+// Struktur (type/subType) eines platzierten Tools bestimmen (tool-agnostisch, robust):
+// 1) dataFlow (dieses Tool ist Quelle einer Mapping) — braucht keine Assignments/Strukturen
+// 2) Tool-Assignments (toolStructures), bevorzugt Struktur mit passendem Namen
+// 3) Struktur mit exakt gleichem Namen
+// 4) Dokument-Scan im Cache (Titel enthält Tool-Namen, normalisiert) — fürs Kettenende
+function toolOutputStructure(placed) {
+  const src = toolchain.dataFlow.find(m => m.sourceInstanceId === placed.instanceId && m.sourceType != null)
+  if (src) {
+    const s = structures.value.find(x => x.type === src.sourceType && x.subType === src.sourceSubType)
+    return s || { type: src.sourceType, subType: src.sourceSubType, name: src.sourceStructure || placed.name }
+  }
+  const structs = toolStructures(placed.name)
+  if (structs.length) {
+    const byName = structs.find(s => (s.name || '').toLowerCase().includes(placed.name.toLowerCase()))
+    return byName || structs[0]
+  }
+  const sn = structures.value.find(st => (st.name || '').toLowerCase() === placed.name.toLowerCase())
+  if (sn) return sn
+  const norm = placed.name.toLowerCase().replace(/[^a-z0-9]/g, '')
+  if (norm && docList.value.length) {
+    const doc = docList.value.find(d => {
+      const t = ((d.title || '') + ' ' + ((d.content || {}).name || '')).toLowerCase().replace(/[^a-z0-9]/g, '')
+      return t.includes(norm) && t.includes('pawcam') === false
+    })
+    if (doc && doc.type != null) return { type: doc.type, subType: doc.subType, name: doc.title || placed.name }
+  }
+  return null
+}
+
+// Faktoren generisch aus dem Dokument extrahieren:
+// Array-Felder -> je Eintrag ein Faktor; Skalar-Felder -> Attribut-Gruppe mit einem Faktor.
+function extractFactorGroups(content) {
+  const groups = []
+  Object.entries(content || {}).forEach(([field, value]) => {
+    if (FACTOR_SKIP_FIELDS.has(field)) return
+    if (Array.isArray(value)) {
+      const factors = value.map((item, i) => ({
+        id: (item && (item.id || item._id)) || `${field}-${i}`,
+        code: (item && item.code) || `${field}-${i + 1}`,
+        label: factorLabel(item) || `(${field} ${i + 1})`,
+        desc: factorDesc(item),
+        field,
+        _from: (item && item._from) ? { ...item._from } : null,
+        links: (item && (item.linkedFactors || item.linkedStrategies)) ? [...(item.linkedFactors || item.linkedStrategies)] : [],
+      }))
+      if (factors.length) groups.push({ field, factors })
+    } else if (value != null && value !== '') {
+      groups.push({ field, factors: [{ id: field, code: field, label: String(value), desc: '', field, _from: null, links: [] }] })
+    }
+  })
+  return groups
+}
+
+// Kettenreihenfolge: topologisches Sortieren über die Verbindungen (Quellen zuerst)
+function toolchainOrder(tools) {
+  const ids = new Set(tools.map(t => t.instanceId))
+  const adj = {}, indeg = {}
+  tools.forEach(t => { adj[t.instanceId] = []; indeg[t.instanceId] = 0 })
+  toolchain.connections.forEach(c => {
+    if (ids.has(c.startId) && ids.has(c.endId) && !adj[c.startId].includes(c.endId)) {
+      adj[c.startId].push(c.endId); indeg[c.endId]++
+    }
+  })
+  const q = tools.filter(t => indeg[t.instanceId] === 0).map(t => t.instanceId)
+  const order = []
+  while (q.length) { const u = q.shift(); order.push(u); adj[u].forEach(v => { if (--indeg[v] === 0) q.push(v) }) }
+  tools.forEach(t => { if (!order.includes(t.instanceId)) order.push(t.instanceId) })
+  return order
+}
+
+async function buildToolchainReport() {
+  const tools = []
+  const byId = {}
+  for (const placed of toolchain.placedTools) {
+    const struct = toolOutputStructure(placed)
+    if (!struct) continue
+    const doc = await fetchDoc(struct.type, struct.subType)
+    if (!doc) continue
+    const node = {
+      instanceId: placed.instanceId,
+      name: placed.name,
+      type: struct.type,
+      subType: struct.subType,
+      doc,
+      content: doc.content || {},
+      groups: extractFactorGroups(doc.content || {}),
+    }
+    tools.push(node)
+    byId[placed.instanceId] = node
+  }
+  const chain = toolchainOrder(tools)
+  return { tools, byId, chain, flow: toolchain.dataFlow, dits: toolchain.dits, connections: toolchain.connections }
+}
 
 async function fetchDoc(type, subType) {
   try {
     const docs = cachedByType(type, subType) || (await loadDocuments(type, subType))
     if (!docs || !docs.length) return null
-    // Case- + Tool-Keyword bevorzugt (z. B. "PawCam" + "pestel"), dann nur Case, sonst erstes Dokument
+    // Bevorzugt das zum aktiven Case passende Dokument (z. B. "PawCam") — tool-agnostisch.
     const caseName = (caseStore.activeCase?.name || '').toLowerCase()
-    const kw = (TOOL_KEYWORDS[`${type}/${subType}`] || '').toLowerCase()
     const find = (t) => (d) => (d.title || (d.content || {}).name || (d.content || {}).title || '').toLowerCase().includes(t)
-    if (caseName && kw) {
-      const both = docs.filter(d => find(caseName)(d) && find(kw)(d))
-      const fresh = both.filter(d => !/(legacy|draft|copy|kopie|entwurf)/i.test(d.title || ''))
-      const pool = fresh.length ? fresh : both
-      if (pool.length) return pool[0]
-    }
     if (caseName) {
       const match = docs.find(find(caseName))
       if (match) return match
@@ -503,409 +601,165 @@ async function fetchDocById(id) {
   } catch { return null }
 }
 
-// Corporate-Values-Hierarchie: corporateValue -> issues -> goals -> activities -> norms
-async function buildValues(valueIds) {
+// ── Generische Provenienz: Quellen eines Faktors ──────────────
+let _factorIndex = null
+function factorIndex(r) {
+  if (_factorIndex && _factorIndex.report === r) return _factorIndex
+  const byDoc = {}
+  const flat = []
+  r.tools.forEach(t => t.groups.forEach(g => g.factors.forEach(f => {
+    const ref = { tool: t, group: g, factor: f, docId: t.doc?._id, key: t.instanceId + '::' + f.code }
+    flat.push(ref)
+    const did = t.doc?._id
+    if (did) (byDoc[did] = byDoc[did] || []).push(ref)
+  })))
+  _factorIndex = { report: r, byDoc, flat }
+  return _factorIndex
+}
+
+function findFactorInTool(src, needle) {
+  for (const g of src.groups) for (const f of g.factors) {
+    if (f.id === needle || f.code === needle || f.label === needle) return { tool: src, group: g, factor: f, docId: src.doc?._id }
+  }
+  return null
+}
+
+// Quellen eines Faktors:
+//  a) expliziter _from-Link (Faktor-genau, z. B. SWOT-Chance -> PESTEL-Faktor)
+//  b) linkedFactors / linkedStrategies (IDs/Codes im vorgelagerten Tool)
+//  c) Feldebene via dataFlow-Mappings (Ziel-Feld == Faktor-Feld)
+function traceSources(r, toolNode, factor) {
+  const idx = factorIndex(r)
   const out = []
-  for (const [vi, vid] of (valueIds || []).entries()) {
-    const v = await fetchDocById(vid)
-    if (!v) continue
-    const vc = v.content || {}
-    const vcode = `CV${vi + 1}`
-    const issues = []
-    let normCounter = 0
-    for (const [ii, iid] of (vc.issues || []).entries()) {
-      const issue = await fetchDocById(iid)
-      if (!issue) continue
-      const ic = issue.content || {}
-      const icode = `${vcode}-I${ii + 1}`
-      const goals = []
-      for (const [gi, gid] of (ic.goals || []).entries()) {
-        const goal = await fetchDocById(gid)
-        if (!goal) continue
-        const gc = goal.content || {}
-        const gcode = `${icode}-G${gi + 1}`
-        const activities = []
-        for (const [ai, aid] of (gc.activities || []).entries()) {
-          const act = await fetchDocById(aid)
-          if (!act) continue
-          const ac = act.content || {}
-          const acode = `${gcode}-A${ai + 1}`
-          const norms = []
-          for (const nid of (ac.norms || [])) {
-            const norm = await fetchDocById(nid)
-            if (!norm) continue
-            const nc = norm.content || {}
-            normCounter++
-            norms.push({ name: nc.name, desc: nc.description || '', code: `${acode}-N${norms.length + 1}`, short: `${vcode}N${normCounter}` })
-          }
-          activities.push({ name: ac.name, desc: ac.desc || '', code: acode, norms })
-        }
-        goals.push({ name: gc.Name || gc.name, desc: gc.desc || '', code: gcode, activities })
-      }
-      issues.push({ name: ic.name, desc: ic.desc || '', code: icode, goals })
-    }
-    out.push({ name: vc.name, desc: vc.desc || '', code: vcode, issues })
+  const push = (ref) => { if (ref && !out.some(o => o.factor === ref.factor)) out.push(ref) }
+  // a) _from
+  if (factor._from && factor._from.docId) {
+    const refs = idx.byDoc[factor._from.docId] || []
+    const m = refs.find(x => x.factor.id === factor._from.id || x.factor.code === factor._from.code || x.factor.code === factor._from.id)
+    if (m) push(m)
+  } else if (factor._from && factor._from.code) {
+    const m = idx.flat.find(x => x.factor.code === factor._from.code)
+    if (m) push(m)
+  }
+  // b) linkedFactors / linkedStrategies
+  const incoming = r.flow.filter(m => m.targetInstanceId === toolNode.instanceId)
+  if (out.length === 0 && factor.links && factor.links.length) {
+    incoming.forEach(m => {
+      const src = r.byId[m.sourceInstanceId]
+      if (!src) return
+      factor.links.forEach(needle => push(findFactorInTool(src, needle)))
+    })
+  }
+  // c) Feldebene (Fallback, nur wenn keine expliziten Links gefunden)
+  if (out.length === 0) {
+    incoming.forEach(m => {
+      const src = r.byId[m.sourceInstanceId]
+      if (!src) return
+      const srcFields = (m.fieldMappings || []).filter(fm => fm.target === factor.field).map(fm => fm.source)
+      srcFields.forEach(sf => {
+        const g = src.groups.find(x => x.field === sf)
+        ;(g?.factors || []).forEach(f => push({ tool: src, group: g, factor: f, docId: src.doc?._id }))
+      })
+    })
   }
   return out
 }
 
-async function buildStrategyReport() {
-  const r = { vision: null, mission: null, values: [], pestel: {}, swot: {}, tows: { SO: [], ST: [], WO: [], WT: [] }, distance: null, market: null }
-  const v = await fetchDoc(1, 0)   // VMCV normativeCore
-  if (v) {
-    const c = v.content || {}
-    r.vision = c.vision || null
-    r.mission = c.mission || null
-    r.values = await buildValues(Array.isArray(c.values) ? c.values : [])
-  }
-  const p = await fetchDoc(11, 1) || await fetchDoc(11, 0)  // PESTEL stakeholder input
-  if (p) {
-    const c = p.content || {}
-    ;['political','economic','social','technological','environmental','legal'].forEach(k => {
-      r.pestel[k] = Array.isArray(c[k]) ? c[k] : []
-    })
-  }
-  const s = await fetchDoc(3, 0)   // SWOT
-  if (s) {
-    const c = s.content || {}
-    r.swot = { strengths: c.strengths || [], weaknesses: c.weaknesses || [], opportunities: c.opportunities || [], threats: c.threats || [] }
-  }
-  const t = await fetchDoc(2, 0)   // TOWS
-  if (t) {
-    const c = t.content || {}
-    ;(c.strategies || []).forEach(st => {
-      const k = String(st?.type || '').toUpperCase()
-      if (r.tows[k]) r.tows[k].push(st)
-    })
-  }
-  r.distance = (await fetchDoc(4, 0))?.content || null   // DistanceCore
-  r.market = (await fetchDoc(5, 0))?.content || null      // TAM-SAM-SOM
-  return r
-}
-
-const PESTEL_LABELS = { political: 'Political', economic: 'Economic', social: 'Social', technological: 'Technological', environmental: 'Environmental', legal: 'Legal' }
-const SWOT_LABELS = { strengths: 'Strengths', weaknesses: 'Weaknesses', opportunities: 'Opportunities', threats: 'Threats' }
-const TOWS_LABELS = { SO: 'SO — Strengths × Opportunities', ST: 'ST — Strengths × Threats', WO: 'WO — Weaknesses × Opportunities', WT: 'WT — Weaknesses × Threats' }
-
-// Corporate-Values-Hierarchie als verschachtelte Markdown-Liste (Ebenen klar gekennzeichnet)
-function valuesMarkdown(values) {
-  if (!values.length) return '_No values document._'
-  const lines = []
-  values.forEach(v => {
-    lines.push(`**${v.name}**${v.desc ? ' — ' + v.desc : ''}`)
-    v.issues.forEach(i => {
-      lines.push(`  - **Issue:** ${i.name}${i.desc ? ' — ' + i.desc : ''}`)
-      i.goals.forEach(g => {
-        lines.push(`    - **Goal:** ${g.name}${g.desc ? ' — ' + g.desc : ''}`)
-        g.activities.forEach(a => {
-          lines.push(`      - **Activity:** ${a.name}${a.desc ? ' — ' + a.desc : ''}`)
-          a.norms.forEach(n => {
-            lines.push(`        - **Norm:** ${n.name}${n.desc ? ' — ' + n.desc : ''}`)
-          })
-        })
-      })
-    })
-  })
-  return lines.join('\n')
-}
-
-function valuesHTML(values) {
-  if (!values.length) return '<p><i>No values document.</i></p>'
-  let h = ''
-  values.forEach(v => {
-    h += `<h3>${escHtml(v.name)}</h3>${v.desc ? `<p>${escHtml(v.desc)}</p>` : ''}<ul>`
-    v.issues.forEach(i => {
-      h += `<li><b>Issue:</b> ${escHtml(i.name)}${i.desc ? ' — ' + escHtml(i.desc) : ''}<ul>`
-      i.goals.forEach(g => {
-        h += `<li><b>Goal:</b> ${escHtml(g.name)}${g.desc ? ' — ' + escHtml(g.desc) : ''}<ul>`
-        g.activities.forEach(a => {
-          h += `<li><b>Activity:</b> ${escHtml(a.name)}${a.desc ? ' — ' + escHtml(a.desc) : ''}<ul>`
-          a.norms.forEach(n => {
-            h += `<li><b>Norm:</b> ${escHtml(n.name)}${n.desc ? ' — ' + escHtml(n.desc) : ''}</li>`
-          })
-          h += '</ul></li>'
-        })
-        h += '</ul></li>'
-      })
-      h += '</ul></li>'
-    })
-    h += '</ul>'
-  })
-  return h
-}
-
-// ── Contribution Trace: von jedem Faktor im letzten Tool die ganze Historie vorgelagerter Beiträge ──
-function buildContributionTrace(r) {
-  const swotById = {}
-  Object.entries(r.swot).forEach(([cat, list]) => list.forEach(f => {
-    const id = f.id
-    if (id) swotById[id] = { id, code: f.code || id, text: factorLabel(f), cat }
-  }))
-  const pestelById = {}
-  Object.entries(r.pestel).forEach(([cat, list]) => list.forEach(f => {
-    if (f.id) pestelById[f.id] = { cat, id: f.id, text: factorLabel(f), code: f.code }
-  }))
-  // SWOT-Faktoren mit Faktor-genauer Provenienz (via _from -> PESTEL)
-  const swotProvenance = []
-  Object.entries(r.swot).forEach(([cat, list]) => list.forEach(f => {
-    if (f._from && pestelById[f._from.id]) {
-      swotProvenance.push({ swot: { id: f.id, text: factorLabel(f), cat }, pestel: pestelById[f._from.id] })
-    }
-  }))
-  const tows = []
-  Object.entries(r.tows).forEach(([k, list]) => list.forEach(s => {
-    tows.push({ id: s.id, code: s.code, title: s.title, history: s.history, type: k, linked: (s.linkedFactors || []).map(id => swotById[id] ? { id, code: swotById[id].code, text: swotById[id].text } : { id, code: id, text: id }) })
-  }))
-  const towsByCode = {}
-  tows.forEach(s => { towsByCode[s.code] = s })
-  const distanceOpps = ((r.distance && r.distance.opportunities) || []).map(o => {
-    const linked = (o.linkedStrategies || []).map(code => towsByCode[code] ? { code, title: towsByCode[code].title } : { code, title: code }).filter(Boolean)
-    return { code: o?.code, text: factorLabel(o), history: o?.history, linked }
-  })
-  const marketFields = []
-  if (r.market) {
-    const rows = [['Market','marketName'],['Target segment','targetText'],['Filter','filterText'],['Population','marketPopulation'],['Price / unit','pricePerUnit'],['SAM %','samPercentage'],['Timeframe','timeframe']]
-    rows.forEach(([label, key]) => { if (r.market[key] != null && r.market[key] !== '') marketFields.push({ label, value: r.market[key], code: r.market.code, history: r.market.history }) })
-  }
-  const pestelFactors = []
-  Object.entries(r.pestel).forEach(([k, list]) => list.forEach(f => pestelFactors.push({ cat: k, text: factorLabel(f), code: f.code })))
-  return { tows, distanceOpps, marketFields, pestelFactors, swotProvenance, values: r.values }
-}
-
-// Heuristik: welchem normativen Element ein PESTEL-Faktor zuzuordnen ist
-function relatesTo(text) {
-  const t = (text || '').toLowerCase()
-  if (/(privacy|gdpr|data|pixel|surveillance|biometric|consent)/.test(t)) return 'Corporate Value: Data Privacy & Tech Ethics'
-  if (/(animal welfare|welfare|pet care|care|sitter)/.test(t)) return 'Corporate Value: Animal Welfare & Safety / Service Quality'
-  if (/(trust|transparen|humaniz|family|anxiety)/.test(t)) return 'Corporate Value: Trust & Transparency'
-  if (/(mission|purpose|combine|care|serve)/.test(t)) return 'Mission'
-  if (/(vision|world|future|see)/.test(t)) return 'Vision'
-  return 'Mission / Vision'
-}
-
-function traceMarkdown(t, r) {
-  const code = (c, txt) => (c ? `**[${c}]** ${txt}` : txt)
-  let md = `## 9. Traceability (from the last tool back to the Vision)\n\n`
-  md += `### 9.1 TAM-SAM-SOM markets ← Distance-from-Core\n\n`
-  md += `| Code | Market field | Value | ← Distance-from-Core |\n|---|---|---|---|\n`
-  if (t.marketFields.length) t.marketFields.forEach(m => md += `| ${m.code || '—'} | ${m.label} | ${m.value} | mapped from Distance-from-Core |\n`)
-  else md += `| — | _no market document_ | | |\n`
-  md += `\n### 9.2 Distance-from-Core factors ← TOWS strategies\n\n`
-  md += `| Code | Distance-from-Core factor | History | ← TOWS strategies |\n|---|---|---|---|\n`
-  if (t.distanceOpps.length) t.distanceOpps.forEach(x => md += `| ${x.code || '—'} | ${x.text} | ${x.history || '—'} | ${x.linked.length ? x.linked.map(l => `${l.code} ${l.title}`).join('; ') : '—'} |\n`)
-  else md += `| — | _no distance-from-core document_ | | |\n`
-  md += `\n### 9.3 TOWS strategies ← SWOT factors\n\n`
-  md += `| Code | Strategy | History | ← SWOT factors |\n|---|---|---|---|\n`
-  if (t.tows.length) t.tows.forEach(s => md += `| ${s.code || '—'} | ${s.title} | ${s.history || '—'} | ${s.linked.map(x => code(x.code, x.text)).join('; ')} |\n`)
-  else md += `| — | _no strategies_ | | |\n`
-  const provBySwot = {}
-  t.swotProvenance.forEach(p => { provBySwot[p.swot.id] = `[${p.pestel.code || p.pestel.cat}] ${p.pestel.text}` })
-  const swotAll = {}
-  t.tows.forEach(s => s.linked.forEach(f => { if (!swotAll[f.id]) swotAll[f.id] = { code: f.code, text: f.text } }))
-  md += `\n### 9.4 SWOT factors ← PESTEL factors\n\n`
-  md += `| Code | SWOT factor | ← PESTEL factor |\n|---|---|---|\n`
-  const se = Object.entries(swotAll)
-  if (se.length) se.forEach(([id, f]) => md += `| ${f.code} | ${f.text} | ${provBySwot[id] || '—'} |\n`)
-  else md += `| — | _no SWOT factors_ | |\n`
-  md += `\n### 9.5 PESTEL factors → normative foundation (Values / Mission / Vision)\n\n`
-  md += `| Code | PESTEL factor | Category | Relates to |\n|---|---|---|---|\n`
-  if (t.pestelFactors.length) t.pestelFactors.forEach(p => md += `| ${p.code || '—'} | ${p.text} | ${p.cat} | ${relatesTo(p.text)} |\n`)
-  else md += `| — | _no PESTEL factors_ | | |\n`
-  md += `\n### 9.6 Normative foundation\n`
-  md += `**Vision [V]:** ${r.vision?.title || '—'}\n`
-  md += `**Mission [M]:** ${r.mission?.title || '—'}\n`
-  md += `**Corporate Values [CV]:**\n`
-  t.values.forEach(v => {
-    md += `- **[${v.code}] ${v.name}**${v.desc ? ' — ' + v.desc : ''}\n`
-    v.issues.forEach(i => {
-      md += `  - **[${i.code}] Issue:** ${i.name}${i.desc ? ' — ' + i.desc : ''}\n`
-      i.goals.forEach(g => {
-        md += `    - **[${g.code}] Goal:** ${g.name}${g.desc ? ' — ' + g.desc : ''}\n`
-        g.activities.forEach(a => {
-          md += `      - **[${a.code}] Activity:** ${a.name}${a.desc ? ' — ' + a.desc : ''}\n`
-          a.norms.forEach(n => {
-            md += `        - **[${n.code} (${n.short})] Norm:** ${n.name}${n.desc ? ' — ' + n.desc : ''}\n`
-          })
-        })
-      })
-    })
-  })
-  return md
-}
-
-function traceHTML(t, r) {
-  const provBySwot = {}
-  t.swotProvenance.forEach(p => { provBySwot[p.swot.id] = `[${p.pestel.code || p.pestel.cat}] ${p.pestel.text}` })
-  const swotAll = {}
-  t.tows.forEach(s => s.linked.forEach(f => { if (!swotAll[f.id]) swotAll[f.id] = { code: f.id, text: f.text } }))
-  const tbl = () => '<table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;font-size:12px;width:100%">'
-  let h = `<h2>9. Traceability (from the last tool back to the Vision)</h2>`
-  h += `<h3>9.1 TAM-SAM-SOM markets ← Distance-from-Core</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Code</th><th>Market field</th><th>Value</th><th>← Distance-from-Core</th></tr></thead><tbody>`
-  if (t.marketFields.length) t.marketFields.forEach(m => h += `<tr><td>${escHtml(m.code || '—')}</td><td>${escHtml(m.label)}</td><td>${escHtml(m.value)}</td><td>mapped from Distance-from-Core</td></tr>`)
-  else h += '<tr><td colspan="4">no market document</td></tr>'
-  h += '</tbody></table>'
-  h += `<h3>9.2 Distance-from-Core factors ← TOWS strategies</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Code</th><th>Factor</th><th>History</th><th>← TOWS strategies</th></tr></thead><tbody>`
-  if (t.distanceOpps.length) t.distanceOpps.forEach(x => h += `<tr><td>${escHtml(x.code || '—')}</td><td>${escHtml(x.text)}</td><td>${escHtml(x.history || '—')}</td><td>${escHtml(x.linked.map(l => `${l.code} ${l.title}`).join('; '))}</td></tr>`)
-  else h += '<tr><td colspan="4">no distance-from-core document</td></tr>'
-  h += '</tbody></table>'
-  h += `<h3>9.3 TOWS strategies ← SWOT factors</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Code</th><th>Strategy</th><th>History</th><th>← SWOT factors</th></tr></thead><tbody>`
-  if (t.tows.length) t.tows.forEach(s => h += `<tr><td>${escHtml(s.code || '—')}</td><td>${escHtml(s.title)}</td><td>${escHtml(s.history || '—')}</td><td>${escHtml(s.linked.map(x => `[${x.code}] ${x.text}`).join('; '))}</td></tr>`)
-  else h += '<tr><td colspan="4">no strategies</td></tr>'
-  h += '</tbody></table>'
-  h += `<h3>9.4 SWOT factors ← PESTEL factors</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Code</th><th>SWOT factor</th><th>← PESTEL factor</th></tr></thead><tbody>`
-  const se = Object.entries(swotAll)
-  if (se.length) se.forEach(([id, f]) => h += `<tr><td>${escHtml(f.code)}</td><td>${escHtml(f.text)}</td><td>${escHtml(provBySwot[id] || '—')}</td></tr>`)
-  else h += '<tr><td colspan="3">no SWOT factors</td></tr>'
-  h += '</tbody></table>'
-  h += `<h3>9.5 PESTEL factors → normative foundation (Values / Mission / Vision)</h3>${tbl()}<thead><tr bgcolor="#f6f8fa"><th>Code</th><th>PESTEL factor</th><th>Category</th><th>Relates to</th></tr></thead><tbody>`
-  if (t.pestelFactors.length) t.pestelFactors.forEach(p => h += `<tr><td>${escHtml(p.code || '—')}</td><td>${escHtml(p.text)}</td><td>${escHtml(p.cat)}</td><td>${escHtml(relatesTo(p.text))}</td></tr>`)
-  else h += '<tr><td colspan="4">no PESTEL factors</td></tr>'
-  h += '</tbody></table>'
-  h += `<h3>9.6 Normative foundation</h3><p><b>Vision [V]:</b> ${escHtml(r.vision?.title || '—')} · <b>Mission [M]:</b> ${escHtml(r.mission?.title || '—')}</p><ul>`
-  t.values.forEach(v => {
-    h += `<li><b>[${escHtml(v.code)}] ${escHtml(v.name)}</b>${v.desc ? ' — ' + escHtml(v.desc) : ''}<ul>`
-    v.issues.forEach(i => {
-      h += `<li><b>[${escHtml(i.code)}] Issue:</b> ${escHtml(i.name)}${i.desc ? ' — ' + escHtml(i.desc) : ''}<ul>`
-      i.goals.forEach(g => {
-        h += `<li><b>[${escHtml(g.code)}] Goal:</b> ${escHtml(g.name)}${g.desc ? ' — ' + escHtml(g.desc) : ''}<ul>`
-        g.activities.forEach(a => {
-          h += `<li><b>[${escHtml(a.code)}] Activity:</b> ${escHtml(a.name)}${a.desc ? ' — ' + escHtml(a.desc) : ''}<ul>`
-          a.norms.forEach(n => {
-            h += `<li><b>[${escHtml(n.code)} (${escHtml(n.short)})] Norm:</b> ${escHtml(n.name)}${n.desc ? ' — ' + escHtml(n.desc) : ''}</li>`
-          })
-          h += '</ul></li>'
-        })
-        h += '</ul></li>'
-      })
-      h += '</ul></li>'
-    })
-    h += '</ul></li>'
-  })
-  h += '</ul>'
-  return h
-}
 
 function renderMarkdown(r, caseName) {
-  const quote = (o) => o && (o.title || o.text)
-    ? `> **${o.title || ''}**${o.text ? '\n>\n> ' + o.text : ''}`
-    : null
+  const srcLine = (srcs) => srcs.length
+    ? ` ← ${srcs.map(s => `[${s.factor.code}] ${s.tool.name}`).join('; ')}`
+    : ''
   let md = `# Strategic Assessment — ${caseName || 'Toolchain'}\n\n`
-  md += `## 1. Vision\n\n${quote(r.vision) || '_No vision document._'}\n\n`
-  md += `## 2. Mission\n\n${quote(r.mission) || '_No mission document._'}\n\n`
-  md += `## 3. Corporate Values\n\n${valuesMarkdown(r.values)}\n\n## 4. External Environment (PESTEL)\n\n`
-  const hasPestel = Object.values(r.pestel).some(a => a.length)
-  if (hasPestel) {
-    Object.keys(r.pestel).forEach(k => {
-      const items = r.pestel[k]
-      if (!items.length) return
-      md += `### ${PESTEL_LABELS[k]}\n${items.map(f => `- ${factorLabel(f)}${factorDesc(f) ? ' — ' + factorDesc(f) : ''}`).join('\n')}\n\n`
+  md += `## 0. Toolchain (chain order)\n\n`
+  r.chain.forEach((iid, i) => {
+    const t = r.byId[iid]
+    if (t) md += `${i + 1}. **${t.name}** (structure ${t.type}/${t.subType})\n`
+  })
+  md += '\n'
+  r.chain.forEach((iid) => {
+    const t = r.byId[iid]
+    if (!t) return
+    md += `\n## ${t.name}\n\n`
+    if (t.doc?.title) md += `_Source document: ${t.doc.title}_\n\n`
+    t.groups.forEach(g => {
+      md += `### ${g.field}\n`
+      g.factors.forEach(f => {
+        md += `- **[${f.code}]** ${f.label}${f.desc ? ' — ' + f.desc : ''}${srcLine(traceSources(r, t, f))}\n`
+      })
+      md += '\n'
     })
-  } else md += '_No PESTEL document._\n\n'
-  md += `## 5. SWOT Analysis\n\n`
-  const hasSwot = Object.values(r.swot).some(a => a.length)
-  if (hasSwot) {
-    Object.keys(r.swot).forEach(k => {
-      const items = r.swot[k]
-      if (!items.length) return
-      md += `### ${SWOT_LABELS[k]}\n${items.map(f => `- ${factorLabel(f)}${factorDesc(f) ? ' — ' + factorDesc(f) : ''}`).join('\n')}\n\n`
-    })
-  } else md += '_No SWOT document._\n\n'
-  md += `## 6. Strategy Portfolio (TOWS)\n\n`
-  const hasTows = Object.values(r.tows).some(a => a.length)
-  if (hasTows) {
-    Object.keys(r.tows).forEach(k => {
-      const items = r.tows[k]
-      if (!items.length) return
-      md += `### ${TOWS_LABELS[k]}\n${items.map(x => `- **${x.title}** — ${x.description || ''}`).join('\n')}\n\n`
-    })
-  } else md += '_No TOWS document._\n\n'
-  md += `## 7. Distance from Core\n\n`
-  if (r.distance) {
-    if (Array.isArray(r.distance.coreElements) && r.distance.coreElements.length) md += `**Core elements:** ${r.distance.coreElements.join(', ')}\n\n`
-    if (Array.isArray(r.distance.opportunities) && r.distance.opportunities.length) md += `**Opportunities:**\n${r.distance.opportunities.map(x => `- ${factorLabel(x)}`).join('\n')}\n\n`
-    const keys = ['customerSegments','products','geographies','capabilities','verticalIntegration','channels','needs']
-    keys.forEach(k => { if (r.distance[k]) md += `- **${k}:** ${r.distance[k]}\n` })
-    md += '\n'
-  } else md += '_No distance-from-core document._\n\n'
-  md += `## 8. Market Assessment (TAM-SAM-SOM)\n\n`
-  if (r.market) {
-    const rows = [['Market','marketName'],['Sector','marketSector'],['Population','marketPopulation'],['Price / unit','pricePerUnit'],['SAM %','samPercentage'],['Target segment','targetText'],['Timeframe','timeframe'],['Filter','filterText']]
-    rows.forEach(([label, key]) => { if (r.market[key] != null && r.market[key] !== '') md += `- **${label}:** ${r.market[key]}\n` })
-  } else md += '_No market document._\n'
-  md += '\n' + traceMarkdown(buildContributionTrace(r), r)
+  })
+  // Traceability: jeder Faktor mit Herkunft
+  md += `## Traceability (where each factor comes from)\n\n`
+  r.chain.forEach((iid) => {
+    const t = r.byId[iid]
+    if (!t) return
+    t.groups.forEach(g => g.factors.forEach(f => {
+      const srcs = traceSources(r, t, f)
+      if (!srcs.length) return
+      md += `- **${t.name} [${f.code}]** ${f.label} ← ${srcs.map(s => `[${s.factor.code}] ${s.tool.name} · ${s.group.field}`).join('; ')}\n`
+    }))
+  })
   return md
 }
 
 function renderHTML(r, caseName) {
-  const list = (items, fn) => items.length ? `<ul>${items.map(x => `<li>${fn(x)}</li>`).join('')}</ul>` : ''
-  let h = `<html><head><title>Strategic Assessment — ${escHtml(caseName || 'Toolchain')}</title>
+  const esc = escHtml
+  let h = `<html><head><title>Strategic Assessment — ${esc(caseName || 'Toolchain')}</title>
     <style>
       body{font-family:Helvetica,Arial,sans-serif;margin:30px;color:#222;line-height:1.5}
       h1{color:#2b6cb0;border-bottom:2px solid #2b6cb0;padding-bottom:6px}
       h2{color:#2c3e50;margin-top:26px;border-bottom:1px solid #eee;padding-bottom:4px}
       h3{color:#2b6cb0;margin-top:16px}
-      blockquote{color:#444;font-style:italic;border-left:4px solid #2b6cb0;margin:8px 0;padding:6px 14px;background:#f7fafc}
       ul{margin:6px 0;padding-left:22px}
       li{margin:3px 0}
+      table{border-collapse:collapse;width:100%;font-size:13px}
+      th,td{border:1px solid #d1d5db;padding:4px 8px;text-align:left}
+      th{background:#f6f8fa}
       @media print{body{margin:10mm}}
     </style></head><body>
-    <h1>Strategic Assessment — ${escHtml(caseName || 'Toolchain')}</h1>`
-  h += `<h2>1. Vision</h2>${r.vision && (r.vision.title || r.vision.text)
-    ? `<blockquote><b>${escHtml(r.vision.title || '')}</b>${r.vision.text ? '<br>' + escHtml(r.vision.text) : ''}</blockquote>`
-    : '<p><i>No vision document.</i></p>'}`
-  h += `<h2>2. Mission</h2>${r.mission && (r.mission.title || r.mission.text)
-    ? `<blockquote><b>${escHtml(r.mission.title || '')}</b>${r.mission.text ? '<br>' + escHtml(r.mission.text) : ''}</blockquote>`
-    : '<p><i>No mission document.</i></p>'}`
-  h += `<h2>3. Corporate Values</h2>${valuesHTML(r.values)}`
-  h += `<h2>4. External Environment (PESTEL)</h2>`
-  const hasPestel = Object.values(r.pestel).some(a => a.length)
-  if (hasPestel) {
-    Object.keys(r.pestel).forEach(k => {
-      const items = r.pestel[k]
-      if (!items.length) return
-      h += `<h3>${PESTEL_LABELS[k]}</h3>${list(items, f => `<b>${escHtml(factorLabel(f))}</b>${factorDesc(f) ? ' — ' + escHtml(factorDesc(f)) : ''}`)}`
+    <h1>Strategic Assessment — ${esc(caseName || 'Toolchain')}</h1>`
+  h += `<h2>0. Toolchain (chain order)</h2><ol>`
+  r.chain.forEach((iid) => {
+    const t = r.byId[iid]
+    if (t) h += `<li><b>${esc(t.name)}</b> (structure ${t.type}/${t.subType})</li>`
+  })
+  h += '</ol>'
+  r.chain.forEach((iid) => {
+    const t = r.byId[iid]
+    if (!t) return
+    h += `<h2>${esc(t.name)}</h2>`
+    if (t.doc?.title) h += `<p><i>Source document: ${esc(t.doc.title)}</i></p>`
+    t.groups.forEach(g => {
+      h += `<h3>${esc(g.field)}</h3><ul>`
+      g.factors.forEach(f => {
+        const srcs = traceSources(r, t, f)
+        h += `<li><b>[${esc(f.code)}]</b> ${esc(f.label)}${f.desc ? ' — ' + esc(f.desc) : ''}`
+        if (srcs.length) h += ` <span style="color:#718096">← ${srcs.map(s => `[${esc(s.factor.code)}] ${esc(s.tool.name)}`).join('; ')}</span>`
+        h += '</li>'
+      })
+      h += '</ul>'
     })
-  } else h += '<p><i>No PESTEL document.</i></p>'
-  h += `<h2>5. SWOT Analysis</h2>`
-  const hasSwot = Object.values(r.swot).some(a => a.length)
-  if (hasSwot) {
-    Object.keys(r.swot).forEach(k => {
-      const items = r.swot[k]
-      if (!items.length) return
-      h += `<h3>${SWOT_LABELS[k]}</h3>${list(items, f => `<b>${escHtml(factorLabel(f))}</b>${factorDesc(f) ? ' — ' + escHtml(factorDesc(f)) : ''}`)}`
-    })
-  } else h += '<p><i>No SWOT document.</i></p>'
-  h += `<h2>6. Strategy Portfolio (TOWS)</h2>`
-  const hasTows = Object.values(r.tows).some(a => a.length)
-  if (hasTows) {
-    Object.keys(r.tows).forEach(k => {
-      const items = r.tows[k]
-      if (!items.length) return
-      h += `<h3>${TOWS_LABELS[k]}</h3>${list(items, x => `<b>${escHtml(x.title)}</b> — ${escHtml(x.description || '')}`)}`
-    })
-  } else h += '<p><i>No TOWS document.</i></p>'
-  h += `<h2>7. Distance from Core</h2>`
-  if (r.distance) {
-    if (Array.isArray(r.distance.coreElements) && r.distance.coreElements.length) h += `<p><b>Core elements:</b> ${escHtml(r.distance.coreElements.join(', '))}</p>`
-    if (Array.isArray(r.distance.opportunities) && r.distance.opportunities.length) h += `<h3>Opportunities</h3>${list(r.distance.opportunities, x => escHtml(factorLabel(x)))}`
-    const keys = ['customerSegments','products','geographies','capabilities','verticalIntegration','channels','needs']
-    keys.forEach(k => { if (r.distance[k]) h += `<p><b>${escHtml(k)}:</b> ${escHtml(r.distance[k])}</p>` })
-  } else h += '<p><i>No distance-from-core document.</i></p>'
-  h += `<h2>8. Market Assessment (TAM-SAM-SOM)</h2>`
-  if (r.market) {
-    h += '<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;font-size:13px">'
-    const rows = [['Market','marketName'],['Sector','marketSector'],['Population','marketPopulation'],['Price / unit','pricePerUnit'],['SAM %','samPercentage'],['Target segment','targetText'],['Timeframe','timeframe'],['Filter','filterText']]
-    rows.forEach(([label, key]) => { if (r.market[key] != null && r.market[key] !== '') h += `<tr><th align="left" bgcolor="#f6f8fa">${label}</th><td>${escHtml(r.market[key])}</td></tr>` })
-    h += '</table>'
-  } else h += '<p><i>No market document.</i></p>'
-  h += traceHTML(buildContributionTrace(r), r)
+  })
+  h += `<h2>Traceability (where each factor comes from)</h2><table><thead><tr><th>Factor</th><th>← Sources</th></tr></thead><tbody>`
+  r.chain.forEach((iid) => {
+    const t = r.byId[iid]
+    if (!t) return
+    t.groups.forEach(g => g.factors.forEach(f => {
+      const srcs = traceSources(r, t, f)
+      if (!srcs.length) return
+      h += `<tr><td>${esc(t.name)} [${esc(f.code)}] ${esc(f.label)}</td><td>${srcs.map(s => `[${esc(s.factor.code)}] ${esc(s.tool.name)} · ${esc(s.group.field)}`).join('; ')}</td></tr>`
+    }))
+  })
+  h += '</tbody></table>'
   h += '</body></html>'
   return h
 }
 
 async function exportMarkdown() {
   try {
-    const r = await buildStrategyReport()
+    const r = await buildToolchainReport()
     const md = renderMarkdown(r, caseStore.activeCase?.name)
     const blob = new Blob([md], { type: 'text/markdown' })
     const url = URL.createObjectURL(blob)
@@ -921,7 +775,7 @@ async function exportMarkdown() {
 
 async function exportPDF() {
   try {
-    const r = await buildStrategyReport()
+    const r = await buildToolchainReport()
     const html = renderHTML(r, caseStore.activeCase?.name)
     const win = window.open('', '_blank')
     if (!win) { alert('Popup blocked'); return }
@@ -934,119 +788,64 @@ async function exportPDF() {
   }
 }
 
-// ── Trace-Pfad (Call-Stack-Ansicht): Faktor anklicken -> Pfad von der Vision bis zum Faktor ──
+// ── Trace-Pfad (Call-Stack-Ansicht): Faktor anklicken -> Pfad vom Kettenstart bis zum Faktor ──
 const traceReport = ref(null)
-const activeTraceCode = ref('')
+const activeTraceKey = ref('')
 const traceTree = ref(null)
 const traceOptionsList = ref([])
 const reportStatus = ref('loading')
 const reportError = ref('')
 
-function traceResolve(r, code) {
-  if (code === 'V') return { code: 'V', label: r.vision?.title || 'Vision', type: 'vision' }
-  if (code === 'M') return { code: 'M', label: r.mission?.title || 'Mission', type: 'mission' }
-  if (code === 'MKT1' && r.market) return { code: 'MKT1', label: r.market.marketName || 'Market', type: 'market' }
-  if (code === 'CV1') {
-    const v = r.values[0]
-    return { code: 'CV1', label: v ? `Corporate Value: ${v.name}` : 'Corporate Value', type: 'value' }
-  }
-  for (const [cat, list] of Object.entries(r.pestel)) {
-    const f = list.find(x => x.code === code)
-    if (f) return { code, label: factorLabel(f), type: 'pestel', cat }
-  }
-  const d = (r.distance?.opportunities || []).find(x => x.code === code)
-  if (d) return { code, label: factorLabel(d), type: 'distance' }
-  for (const [k, list] of Object.entries(r.tows)) {
-    const s = list.find(x => x.code === code)
-    if (s) return { code, label: s.title, type: 'tows' }
-  }
-  for (const [cat, list] of Object.entries(r.swot)) {
-    const f = list.find(x => x.code === code)
-    if (f) return { code, label: factorLabel(f), type: 'swot', cat }
+function factorRef(r, key) {
+  if (!key) return null
+  const [iid, code] = key.split('::')
+  const t = r.byId[Number(iid)]
+  if (!t) return null
+  for (const g of t.groups) for (const f of g.factors) {
+    if (f.code === code || f.id === code) return { tool: t, group: g, factor: f }
   }
   return null
 }
 
-function traceSources(r, node) {
-  const t = node.type
-  if (t === 'market') return (r.distance?.opportunities || []).map(o => ({ code: o.code }))
-  if (t === 'distance') {
-    const o = (r.distance?.opportunities || []).find(x => x.code === node.code)
-    return (o?.linkedStrategies || []).map(c => ({ code: c }))
-  }
-  if (t === 'tows') {
-    for (const list of Object.values(r.tows)) {
-      const s = list.find(x => x.code === node.code)
-      if (s) return (s.linkedFactors || []).map(id => {
-        for (const flist of Object.values(r.swot)) {
-          const f = flist.find(x => x.id === id)
-          if (f) return { code: f.code || id }
-        }
-        return { code: id }
-      })
-    }
-  }
-  if (t === 'swot') {
-    for (const flist of Object.values(r.swot)) {
-      const f = flist.find(x => x.code === node.code)
-      if (f) return f._from && f._from.code ? [{ code: f._from.code }] : []
-    }
-  }
-  if (t === 'pestel') {
-    for (const flist of Object.values(r.pestel)) {
-      const f = flist.find(x => x.code === node.code)
-      if (f) {
-        const rel = relatesTo(factorLabel(f))
-        if (/Vision/.test(rel)) return [{ code: 'V' }]
-        if (/Mission/.test(rel)) return [{ code: 'M' }]
-        return [{ code: 'CV1' }]
-      }
-    }
-  }
-  if (t === 'value') return [{ code: 'M' }]
-  if (t === 'mission') return [{ code: 'V' }]
-  return []
-}
-
-function buildTracePathNode(r, code, depth = 0) {
-  if (depth > 30) return null
-  const node = traceResolve(r, code)
-  if (!node) return null
-  const srcs = traceSources(r, node)
+function traceNodeOf(r, ref, depth = 0) {
+  if (depth > 30 || !ref) return null
+  const srcs = traceSources(r, ref.tool, ref.factor)
   return {
-    ...node,
+    code: ref.factor.code,
+    label: `${ref.tool.name} · ${ref.group.field}: ${ref.factor.label}`,
+    tool: ref.tool.name,
+    field: ref.group.field,
     target: depth === 0,
-    children: srcs.length ? [buildTracePathNode(r, srcs[0].code, depth + 1)].filter(Boolean) : [],
-    extra: srcs.slice(1).map(s => buildTracePathNode(r, s.code, depth + 1)).filter(Boolean),
+    children: srcs.length ? [traceNodeOf(r, srcs[0], depth + 1)].filter(Boolean) : [],
+    extra: srcs.slice(1).map(s => traceNodeOf(r, s, depth + 1)).filter(Boolean),
   }
 }
 
 function buildTraceOptions(r) {
   const opts = []
-  if (r.market) opts.push({ code: 'MKT1', label: `Market — ${r.market.marketName || 'TAM-SAM-SOM'}` })
-  ;(r.distance?.opportunities || []).forEach(o => opts.push({ code: o.code, label: `Distance [${o.code}] — ${factorLabel(o)}` }))
-  Object.values(r.tows).forEach(list => list.forEach(s => opts.push({ code: s.code, label: `Strategy [${s.code}] — ${s.title}` })))
-  Object.entries(r.swot).forEach(([cat, list]) => list.forEach(f => opts.push({ code: f.code, label: `${SWOT_LABELS[cat]} [${f.code}] — ${factorLabel(f)}` })))
-  Object.entries(r.pestel).forEach(([cat, list]) => list.forEach(f => opts.push({ code: f.code, label: `${PESTEL_LABELS[cat]} [${f.code}] — ${factorLabel(f)}` })))
-  opts.push({ code: 'CV1', label: 'Corporate Values [CV1]' })
-  opts.push({ code: 'M', label: 'Mission [M]' })
-  opts.push({ code: 'V', label: 'Vision [V]' })
+  r.chain.forEach(iid => {
+    const t = r.byId[iid]
+    if (!t) return
+    t.groups.forEach(g => g.factors.forEach(f => {
+      opts.push({ key: t.instanceId + '::' + f.code, label: `${t.name} [${f.code}] — ${f.label}` })
+    }))
+  })
   return opts
 }
 
 async function loadTraceTree() {
   try {
     reportStatus.value = 'loading'
-    const r = await buildStrategyReport()
+    const r = await buildToolchainReport()
     traceReport.value = r
     traceOptionsList.value = buildTraceOptions(r)
     reportStatus.value = 'ok'
-    if (!activeTraceCode.value) activeTraceCode.value = traceOptionsList.value[0]?.code || ''
+    if (!activeTraceKey.value) activeTraceKey.value = traceOptionsList.value[0]?.key || ''
     else buildTraceTree()
   } catch (e) {
     reportError.value = e?.message || String(e)
     reportStatus.value = 'error'
-    console.error('buildStrategyReport failed:', e)
+    console.error('buildToolchainReport failed:', e)
   }
 }
 
@@ -1055,14 +854,10 @@ const reportSummary = computed(() => {
   const r = traceReport.value
   return {
     case: caseStore.activeCase?.name || '—',
-    vision: r.vision?.title || '—',
-    mission: r.mission?.title || '—',
-    values: r.values.length,
-    pestel: Object.values(r.pestel || {}).flat().length,
-    swot: Object.values(r.swot || {}).flat().length,
-    tows: Object.values(r.tows || {}).flat().length,
-    distance: (r.distance?.opportunities || []).length,
-    market: r.market?.marketName || '—',
+    chain: r.chain.map(iid => {
+      const t = r.byId[iid]
+      return t ? `${t.name} (${t.groups.reduce((n, g) => n + g.factors.length, 0)} factors)` : null
+    }).filter(Boolean).join(' → '),
   }
 })
 
@@ -1074,15 +869,15 @@ onErrorCaptured((err, instance, info) => {
 })
 
 function buildTraceTree() {
-  if (!traceReport.value || !activeTraceCode.value) return
-  traceTree.value = buildTracePathNode(traceReport.value, activeTraceCode.value)
+  if (!traceReport.value || !activeTraceKey.value) return
+  traceTree.value = traceNodeOf(traceReport.value, factorRef(traceReport.value, activeTraceKey.value))
 }
 
-watch(activeTraceCode, () => buildTraceTree())
+watch(activeTraceKey, () => buildTraceTree())
 
-function onSunburstSelect(code) {
-  if (!code) return
-  activeTraceCode.value = code
+function onSunburstSelect(key) {
+  if (!key) return
+  activeTraceKey.value = key
   const el = document.querySelector('#trace-path-section')
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
