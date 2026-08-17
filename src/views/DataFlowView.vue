@@ -80,6 +80,11 @@
                     class="px-3 py-1.5 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700 disabled:opacity-50">
               + Add mapping
             </button>
+            <button @click="saveCurrentAsDit(conn)" :disabled="!canAdd(conn)"
+                    class="px-3 py-1.5 bg-emerald-600 text-white text-xs rounded-lg hover:bg-emerald-700 disabled:opacity-50"
+                    title="Save the current selection (structure, fields, target field) as a reusable Data Import Template">
+              💾 Save DIT
+            </button>
             <button @click="toggleStructures(conn.id)"
                     class="px-3 py-1.5 border border-gray-300 text-gray-600 text-xs rounded-lg hover:bg-gray-50">
               {{ collapsed[conn.id] ? '▸ Show structures' : '▾ Hide structures' }}
@@ -1218,6 +1223,38 @@ function applyDitPreset(conn, ditId) {
 
 const mappingsFor = (conn) =>
   toolchain.dataFlow.filter(m => m.sourceInstanceId === conn.startId && m.targetInstanceId === conn.endId)
+
+// Aktuelle Auswahl (Struktur + Felder + Zielfeld) des Verbindungs-Editors als DIT-Template speichern
+function saveCurrentAsDit(conn) {
+  const f = form[conn.id]
+  if (!canAdd(conn)) return
+  const targetField = f.targetField
+  const byStructure = {}
+  ;(f.selectedFields || []).forEach((v) => {
+    const idx = v.lastIndexOf('::')
+    const structName = v.slice(0, idx)
+    const field = v.slice(idx + 2)
+    if (!byStructure[structName]) byStructure[structName] = []
+    byStructure[structName].push(field)
+  })
+  const srcName = toolName(conn.startId)
+  const tgtName = toolName(conn.endId)
+  Object.entries(byStructure).forEach(([structName, fields]) => {
+    const st = structures.value.find(s => s.name === structName)
+    const defaultName = `${tgtName} ← ${structName}`
+    const name = prompt('DIT name', defaultName)?.trim()
+    if (!name) return
+    toolchain.addDit({
+      name,
+      sourceTool: srcName,
+      sourceStructure: structName,
+      sourceType: st?.type,
+      sourceSubType: st?.subType,
+      targetTool: tgtName,
+      mappings: fields.map(source => ({ source, target: targetField })),
+    })
+  })
+}
 
 const targetLabel = (m) => {
   const fms = (m.fieldMappings || []).map(fm => fm.target)
