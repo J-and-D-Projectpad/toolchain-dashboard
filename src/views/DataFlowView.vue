@@ -149,6 +149,19 @@
       <TraceSunburst v-else :report="traceReport" @select="onSunburstSelect" />
     </div>
 
+    <!-- Lineage-Graph (fokussiert, dbt-Stil): nur die Kette des gewählten Faktors nach oben -->
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
+      <h3 class="text-base font-semibold text-gray-800 mb-1">🧬 Lineage Graph <span class="text-xs text-gray-400 font-normal">(focused — chain of the selected factor upward, max {{ 12 }} nodes)</span></h3>
+      <p class="text-xs text-gray-500 mb-2">
+        Shows only the upstream chain of <b>[{{ activeTraceCode || '…' }}]</b>: TOWS ← SWOT ← PESTEL ← Values.
+        Select a factor in the Trace Path dropdown or click a segment in the Sunburst.
+      </p>
+      <div v-if="!traceReport" class="text-sm text-gray-400">
+        Loading documents …
+      </div>
+      <TraceGraph v-else :report="traceReport" :factor-code="activeTraceCode" />
+    </div>
+
     <!-- Trace-Pfad (Call-Stack-Ansicht): Faktor anklicken -> Pfad von der Vision bis zum Faktor -->
     <div id="trace-path-section" class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
       <h3 class="text-base font-semibold text-gray-800 mb-3">🪜 Trace Path <span class="text-xs text-gray-400 font-normal">(call-stack — Vision above, selected factor below)</span></h3>
@@ -186,6 +199,7 @@ import { listStructures, loadDocuments } from '../services/docpouchService.js'
 import client from '../services/docpouchService.js'
 import TraceNode from '../components/TraceNode.vue'
 import TraceSunburst from '../components/TraceSunburst.vue'
+import TraceGraph from '../components/TraceGraph.vue'
 
 const toolchain = useToolchainStore()
 const toolsStore = useToolsStore()
