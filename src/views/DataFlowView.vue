@@ -670,10 +670,47 @@ function findFactorInTool(src, needle) {
   return null
 }
 
-// Quellen eines Faktors:
+// Quellen eines Faktors NUR über explizite Provenienz (für den Dokument-Export):
+// _from / linkedFactors / linkedStrategies / Feld-Mapping. Kein Ketten-Fallback -> keine Rausch-Listen.
+function explicitSources(r, toolNode, factor) {
+  const idx = factorIndex(r)
+  const out = []
+  const push = (ref) => { if (ref && !out.some(o => o.factor === ref.factor)) out.push(ref) }
+  if (factor._from && factor._from.docId) {
+    const refs = idx.byDoc[factor._from.docId] || []
+    const m = refs.find(x => x.factor.id === factor._from.id || x.factor.code === factor._from.code || x.factor.code === factor._from.id)
+    if (m) push(m)
+  } else if (factor._from && factor._from.code) {
+    const m = idx.flat.find(x => x.factor.code === factor._from.code)
+    if (m) push(m)
+  }
+  const incoming = r.flow.filter(m => m.targetInstanceId === toolNode.instanceId)
+  if (out.length === 0 && factor.links && factor.links.length) {
+    incoming.forEach(m => {
+      const src = r.byId[m.sourceInstanceId]
+      if (!src) return
+      factor.links.forEach(needle => push(findFactorInTool(src, needle)))
+    })
+  }
+  if (out.length === 0) {
+    incoming.forEach(m => {
+      const src = r.byId[m.sourceInstanceId]
+      if (!src) return
+      const srcFields = (m.fieldMappings || []).filter(fm => fm.target === factor.field).map(fm => fm.source)
+      srcFields.forEach(sf => {
+        const g = src.groups.find(x => x.field === sf)
+        ;(g?.factors || []).forEach(f => push({ tool: src, group: g, factor: f, docId: src.doc?._id }))
+      })
+    })
+  }
+  return out
+}
+
+// Quellen eines Faktors (für interaktive Traces, mit Ketten-Fallback für die volle Historie):
 //  a) expliziter _from-Link (Faktor-genau, z. B. SWOT-Chance -> PESTEL-Faktor)
 //  b) linkedFactors / linkedStrategies (IDs/Codes im vorgelagerten Tool)
 //  c) Feldebene via dataFlow-Mappings (Ziel-Feld == Faktor-Feld)
+//  d) Ketten-Fallback: importierte Daten des vorgelagerten Tools (grobe Quelle)
 function traceSources(r, toolNode, factor) {
   const idx = factorIndex(r)
   const out = []
@@ -725,45 +762,56 @@ function traceSources(r, toolNode, factor) {
 
 
 function renderMarkdown(r, caseName) {
-  const srcLine = (srcs) => srcs.length
-    ? ` ← ${srcs.map(s => `[${s.factor.code}] ${s.tool.name}`).join('; ')}`
-    : ''
-  let md = `# Strategic Assessment — ${caseName || 'Toolchain'}\n\n`
-  md += `## 0. Toolchain (chain order)\n\n`
-  r.chain.forEach((iid, i) => {
-    const t = r.byId[iid]
-    if (t) md += `${i + 1}. **${t.name}** (structure ${t.type}/${t.subType})\n`
-  })
-  md += '\n'
-  r.chain.forEach((iid) => {
+  const md = []
+  const names = r.chain.map(iid => r.byId[iid]?.name).filter(Boolean)
+  md.push(`# Strategic Assessment — ${caseName || 'Toolchain'}\n`)
+  // ── Executive summary (Warum / Wie) ──
+  md.push(`## Executive summary`)
+  md.push(`This strategy document for **${caseName || 'the company'}** was produced by a toolchain of ${names.length} analysis tools, linked in this order:`)
+  md.push(names.map((n, i) => `${i + 1}. **${n}**`).join(' '))
+  md.push('')
+  md.push(`Starting from the **normative foundation** (vision, mission, values), the **external environment** was analysed, the **internal situation** assessed, **strategies** were derived from the SWOT factors, and **market decisions** were evaluated against the distance-from-core. Every decision below states **why** it was made — the upstream factors it is based on.\n`)
+  // ── Tools in Kettenreihenfolge ──
+  r.chain.forEach(iid => {
     const t = r.byId[iid]
     if (!t) return
-    md += `\n## ${t.name}\n\n`
-    if (t.doc?.title) md += `_Source document: ${t.doc.title}_\n\n`
+    md.push(`## ${t.name}`)
+    md.push(`_Source document: ${t.doc?.title || '—'} (structure ${t.type}/${t.subType})_\n`)
     t.groups.forEach(g => {
-      md += `### ${g.field}\n`
+      md.push(`### ${g.field}`)
       g.factors.forEach(f => {
-        md += `- **[${f.code}]** ${f.label}${f.desc ? ' — ' + f.desc : ''}${srcLine(traceSources(r, t, f))}\n`
+        let line = `- **${f.label}**`
+        if (f.desc) line += ` — ${f.desc}`
+        const srcs = explicitSources(r, t, f)
+        if (srcs.length) {
+          line += `\n  _Rationale:_ derived from ${srcs.map(s => `[${s.factor.code}] ${s.factor.label} (${s.tool.name})`).join(', ')}`
+        }
+        md.push(line)
       })
-      md += '\n'
+      md.push('')
     })
   })
-  // Traceability: jeder Faktor mit Herkunft
-  md += `## Traceability (where each factor comes from)\n\n`
-  r.chain.forEach((iid) => {
+  // ── Traceability (Anhang, nur explizite Herkunft) ──
+  md.push(`## Traceability (appendix)`)
+  md.push(`Each factor and the upstream factors it was explicitly derived from:\n`)
+  let any = false
+  r.chain.forEach(iid => {
     const t = r.byId[iid]
     if (!t) return
     t.groups.forEach(g => g.factors.forEach(f => {
-      const srcs = traceSources(r, t, f)
+      const srcs = explicitSources(r, t, f)
       if (!srcs.length) return
-      md += `- **${t.name} [${f.code}]** ${f.label} ← ${srcs.map(s => `[${s.factor.code}] ${s.tool.name} · ${s.group.field}`).join('; ')}\n`
+      any = true
+      md.push(`- **${t.name} — ${f.label}** ← ${srcs.map(s => `${s.tool.name} (${s.factor.label})`).join('; ')}`)
     }))
   })
-  return md
+  if (!any) md.push('_No explicit provenance found._')
+  return md.join('\n')
 }
 
 function renderHTML(r, caseName) {
   const esc = escHtml
+  const names = r.chain.map(iid => r.byId[iid]?.name).filter(Boolean)
   let h = `<html><head><title>Strategic Assessment — ${esc(caseName || 'Toolchain')}</title>
     <style>
       body{font-family:Helvetica,Arial,sans-serif;margin:30px;color:#222;line-height:1.5}
@@ -772,44 +820,49 @@ function renderHTML(r, caseName) {
       h3{color:#2b6cb0;margin-top:16px}
       ul{margin:6px 0;padding-left:22px}
       li{margin:3px 0}
-      table{border-collapse:collapse;width:100%;font-size:13px}
-      th,td{border:1px solid #d1d5db;padding:4px 8px;text-align:left}
+      .rationale{color:#6b7280;font-size:12px;margin:2px 0 6px 14px}
+      table{border-collapse:collapse;width:100%;font-size:12px}
+      th,td{border:1px solid #d1d5db;padding:4px 8px;text-align:left;vertical-align:top}
       th{background:#f6f8fa}
       @media print{body{margin:10mm}}
     </style></head><body>
     <h1>Strategic Assessment — ${esc(caseName || 'Toolchain')}</h1>`
-  h += `<h2>0. Toolchain (chain order)</h2><ol>`
-  r.chain.forEach((iid) => {
-    const t = r.byId[iid]
-    if (t) h += `<li><b>${esc(t.name)}</b> (structure ${t.type}/${t.subType})</li>`
-  })
-  h += '</ol>'
-  r.chain.forEach((iid) => {
+  h += `<h2>Executive summary</h2>`
+  h += `<p>This strategy document for <b>${esc(caseName || 'the company')}</b> was produced by a toolchain of ${names.length} analysis tools, linked in this order:</p>`
+  h += `<ol>${names.map(n => `<li>${esc(n)}</li>`).join('')}</ol>`
+  h += `<p>Starting from the <b>normative foundation</b>, the <b>external environment</b> was analysed, the <b>internal situation</b> assessed, <b>strategies</b> were derived from the SWOT factors, and <b>market decisions</b> were evaluated. Every decision below states <b>why</b> it was made.</p>`
+  r.chain.forEach(iid => {
     const t = r.byId[iid]
     if (!t) return
     h += `<h2>${esc(t.name)}</h2>`
-    if (t.doc?.title) h += `<p><i>Source document: ${esc(t.doc.title)}</i></p>`
+    h += `<p><i>Source document: ${esc(t.doc?.title || '—')} (structure ${t.type}/${t.subType})</i></p>`
     t.groups.forEach(g => {
       h += `<h3>${esc(g.field)}</h3><ul>`
       g.factors.forEach(f => {
-        const srcs = traceSources(r, t, f)
-        h += `<li><b>[${esc(f.code)}]</b> ${esc(f.label)}${f.desc ? ' — ' + esc(f.desc) : ''}`
-        if (srcs.length) h += ` <span style="color:#718096">← ${srcs.map(s => `[${esc(s.factor.code)}] ${esc(s.tool.name)}`).join('; ')}</span>`
+        h += `<li><b>${esc(f.label)}</b>${f.desc ? ' — ' + esc(f.desc) : ''}`
+        const srcs = explicitSources(r, t, f)
+        if (srcs.length) {
+          h += `<div class="rationale"><i>Rationale:</i> derived from ${srcs.map(s => `[${esc(s.factor.code)}] ${esc(s.factor.label)} (${esc(s.tool.name)})`).join(', ')}</div>`
+        }
         h += '</li>'
       })
       h += '</ul>'
     })
   })
-  h += `<h2>Traceability (where each factor comes from)</h2><table><thead><tr><th>Factor</th><th>← Sources</th></tr></thead><tbody>`
-  r.chain.forEach((iid) => {
+  h += `<h2>Traceability (appendix)</h2>`
+  h += `<table><thead><tr><th>Factor</th><th>← Explicit sources</th></tr></thead><tbody>`
+  let any = false
+  r.chain.forEach(iid => {
     const t = r.byId[iid]
     if (!t) return
     t.groups.forEach(g => g.factors.forEach(f => {
-      const srcs = traceSources(r, t, f)
+      const srcs = explicitSources(r, t, f)
       if (!srcs.length) return
-      h += `<tr><td>${esc(t.name)} [${esc(f.code)}] ${esc(f.label)}</td><td>${srcs.map(s => `[${esc(s.factor.code)}] ${esc(s.tool.name)} · ${esc(s.group.field)}`).join('; ')}</td></tr>`
+      any = true
+      h += `<tr><td>${esc(t.name)} — ${esc(f.label)}</td><td>${srcs.map(s => `${esc(s.tool.name)} (${esc(s.factor.label)})`).join('; ')}</td></tr>`
     }))
   })
+  if (!any) h += '<tr><td colspan="2">No explicit provenance found.</td></tr>'
   h += '</tbody></table>'
   h += '</body></html>'
   return h
