@@ -195,7 +195,7 @@ import { useToolchainStore } from '../stores/toolchainStore.js'
 import { useToolsStore } from '../stores/toolsStore.js'
 import { useCaseStore } from '../stores/caseStore.js'
 import { useAuthStore } from '../stores/auth.js'
-import { listStructures, loadDocuments } from '../services/docpouchService.js'
+import { listStructures, loadDocuments, listDocuments } from '../services/docpouchService.js'
 import client from '../services/docpouchService.js'
 import TraceNode from '../components/TraceNode.vue'
 import TraceSunburst from '../components/TraceSunburst.vue'
@@ -225,7 +225,7 @@ async function loadReferencedDocs() {
   for (const m of toolchain.dataFlow) {
     if (m.sourceType == null || m.sourceSubType == null) continue
     try {
-      const docs = await loadDocuments(m.sourceType, m.sourceSubType)
+      const docs = cachedByType(m.sourceType, m.sourceSubType) || (await loadDocuments(m.sourceType, m.sourceSubType))
       if (docs && docs.length) {
         refDocs.value.push({
           mappingId: m.id,
@@ -240,11 +240,36 @@ async function loadReferencedDocs() {
   }
 }
 
+// ── Doc-Cache: alle Dokumente in EINEM Request laden, dann nur noch lokal nachschlagen
+// (verhindert DocPouch-Rate-Limits bei ~25 Einzel-Fetches pro Seitenaufbau)
+const docById = new Map()
+const docList = ref([])
+let docsLoaded = false
+
+async function loadAllDocs() {
+  try {
+    const docs = await listDocuments()
+    if (!Array.isArray(docs) || !docs.length) return
+    docList.value = docs
+    docById.clear()
+    docs.forEach(d => { if (d._id) docById.set(d._id, d) })
+    docsLoaded = true
+  } catch (e) {
+    console.warn('Doc cache konnte nicht geladen werden:', e)
+  }
+}
+
+function cachedByType(type, subType) {
+  if (!docsLoaded) return null
+  return docList.value.filter(d => Number(d.type) === Number(type) && Number(d.subType) === Number(subType))
+}
+
 async function loadAll() {
   if (!caseStore.cases.length) await caseStore.loadCases()
   toolchain.loadForCase(caseStore.activeCaseId)
   if (!toolsStore.tools.length) await toolsStore.loadTools()
   await loadStructures()
+  await loadAllDocs()
   await loadReferencedDocs()
   loadTraceTree()
   // Formular-Slots pro Verbindung anlegen (nachdem die Toolchain geladen ist)
@@ -321,7 +346,7 @@ function escHtml(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,
 
 async function fetchDoc(type, subType) {
   try {
-    const docs = await loadDocuments(type, subType)
+    const docs = cachedByType(type, subType) || (await loadDocuments(type, subType))
     if (!docs || !docs.length) return null
     // Wenn mehrere Dokumente existieren, das zum aktiven Case (z. B. "PawCam") passende bevorzugen
     const caseName = (caseStore.activeCase?.name || '').toLowerCase()
@@ -337,8 +362,10 @@ async function fetchDoc(type, subType) {
 }
 
 async function fetchDocById(id) {
+  if (docById.has(id)) return docById.get(id)
   try {
     const docs = await client.fetchDocuments({ _id: id })
+    if (docs && docs.length) docById.set(id, docs[0])
     return docs && docs.length ? docs[0] : null
   } catch { return null }
 }
