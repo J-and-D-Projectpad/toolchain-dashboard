@@ -62,6 +62,57 @@ export const useToolchainStore = defineStore('toolchain', () => {
         },
     ]
 
+    // ── Standard-DITs (Data Import Templates) für die PawCam-Kette (Beispiel) ──
+    // Beschreiben, welche Datenstruktur welches Tool importiert und WIE (source->target).
+    const DEFAULT_DITS = [
+        {
+            name: 'PESTEL ← Vision (mission)',
+            sourceTool: 'Vision', sourceStructure: 'VMCV-normativeCore', sourceType: 1, sourceSubType: 0,
+            targetTool: 'PESTEL',
+            mappings: [{ source: 'mission', target: 'description' }],
+        },
+        {
+            name: 'SWOT ← PESTEL (external factors)',
+            sourceTool: 'PESTEL', sourceStructure: 'PESTLE Stakeholder Input', sourceType: 11, sourceSubType: 1,
+            targetTool: 'SWOT',
+            mappings: [
+                { source: 'political', target: 'opportunities' },
+                { source: 'economic', target: 'opportunities' },
+                { source: 'social', target: 'opportunities' },
+                { source: 'technological', target: 'opportunities' },
+                { source: 'environmental', target: 'opportunities' },
+                { source: 'legal', target: 'opportunities' },
+            ],
+        },
+        {
+            name: 'TOWS ← SWOT (all factors)',
+            sourceTool: 'SWOT', sourceStructure: 'SWOT', sourceType: 3, sourceSubType: 0,
+            targetTool: 'TOWS',
+            mappings: [
+                { source: 'strengths', target: 'swotFactors' },
+                { source: 'weaknesses', target: 'swotFactors' },
+                { source: 'opportunities', target: 'swotFactors' },
+                { source: 'threats', target: 'swotFactors' },
+            ],
+        },
+        {
+            name: 'DistanceCore ← TOWS (strategies)',
+            sourceTool: 'TOWS', sourceStructure: 'TOWS Analysis', sourceType: 2, sourceSubType: 0,
+            targetTool: 'DistanceCore',
+            mappings: [{ source: 'strategies', target: 'opportunities' }],
+        },
+        {
+            name: 'TAMSAMSOM ← DistanceCore (market)',
+            sourceTool: 'DistanceCore', sourceStructure: 'DistanceCore-Mapper', sourceType: 4, sourceSubType: 0,
+            targetTool: 'TAMSAMSOM',
+            mappings: [
+                { source: 'customerSegments', target: 'targetText' },
+                { source: 'geographies', target: 'filterText' },
+                { source: 'products', target: 'marketName' },
+            ],
+        },
+    ]
+
     const toolKeyword = (name) => {
         const n = (name || '').toLowerCase()
         if (n.includes('vision')) return 'Vision'
@@ -106,6 +157,20 @@ export const useToolchainStore = defineStore('toolchain', () => {
         return added
     }
 
+    // Legt die Standard-DITs (Beispiel) an, wenn noch keine existieren.
+    const applyDefaultDits = () => {
+        let added = 0
+        DEFAULT_DITS.forEach((dit) => {
+            const exists = dits.value.some((d) =>
+                d.sourceTool === dit.sourceTool && d.targetTool === dit.targetTool &&
+                d.sourceStructure === dit.sourceStructure)
+            if (exists) return
+            dits.value.push({ id: 'dit-' + (nextDitId.value++) + '-' + Date.now(), ...dit })
+            added++
+        })
+        return added
+    }
+
     // Baut die komplette PawCam-Beispiel-Toolchain auf (setzt vorherige Links zurück):
     // platziert die 6 Kettenglieder, verbindet sie und legt den Standard-Datenfluss an.
     const buildExampleToolchain = (allTools) => {
@@ -118,6 +183,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
             addConnection(instances[i], instances[i + 1])
         }
         applyDefaultDataFlow()
+        applyDefaultDits()
         save()
         return true
     }
@@ -176,6 +242,10 @@ export const useToolchainStore = defineStore('toolchain', () => {
         // Standard-Datenfluss (PawCam-Beispiel) einfügen, wenn Verbindungen ohne Mappings existieren
         if (connections.value.length && dataFlow.value.length === 0) {
             applyDefaultDataFlow()
+        }
+        // Standard-DITs ergänzen, wenn der Case noch keine DITs hat
+        if (connections.value.length && dits.value.length === 0) {
+            applyDefaultDits()
         }
     }
 
@@ -339,7 +409,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
         addDataFlowMapping, removeDataFlowMapping, setDataFlow, recordDocumentsUsed,
         addDit, removeDit, updateDit,
         setChainDoc, loadChainDoc, setCreatedAt,
-        applyDefaultDataFlow, buildExampleToolchain,
+        applyDefaultDataFlow, applyDefaultDits, buildExampleToolchain,
         getSuggestions,
         save, loadForCase
     }
