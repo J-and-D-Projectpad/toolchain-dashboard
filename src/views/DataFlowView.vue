@@ -137,6 +137,28 @@
       </div>
     </div>
 
+    <!-- Status / Diagnose der Beispieldaten -->
+    <div v-if="reportStatus !== 'ok' || reportSummary"
+         class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm"
+         :class="{ 'bg-amber-50 border-amber-200': reportStatus !== 'ok' }">
+      <div v-if="reportStatus === 'loading'" class="text-amber-700">⏳ Loading documents …</div>
+      <div v-else-if="reportStatus === 'error'" class="text-red-600 font-medium">⚠ Error: {{ reportError }}</div>
+      <div v-else-if="reportSummary" class="text-gray-700">
+        <div class="font-medium mb-1">📊 Report status <span class="text-green-600">✓ loaded</span></div>
+        <div class="flex flex-wrap gap-x-4 gap-y-0.5 text-xs">
+          <span>Case: <b>{{ reportSummary.case }}</b></span>
+          <span>Vision: <b>{{ reportSummary.vision }}</b></span>
+          <span>Mission: <b>{{ reportSummary.mission }}</b></span>
+          <span>Values: <b>{{ reportSummary.values }}</b></span>
+          <span>PESTEL: <b>{{ reportSummary.pestel }}</b></span>
+          <span>SWOT: <b>{{ reportSummary.swot }}</b></span>
+          <span>TOWS: <b>{{ reportSummary.tows }}</b></span>
+          <span>Distance: <b>{{ reportSummary.distance }}</b></span>
+          <span>Market: <b>{{ reportSummary.market }}</b></span>
+        </div>
+      </div>
+    </div>
+
     <!-- Trace-Sunburst (Ringe: Vision im Zentrum -> Werte -> PESTEL -> SWOT -> TOWS -> …) -->
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
       <h3 class="text-base font-semibold text-gray-800 mb-1">🎡 Trace Sunburst <span class="text-xs text-gray-400 font-normal">(all factors — Vision in the center, rings outward)</span></h3>
@@ -190,7 +212,7 @@
 </template>
 
 <script setup>
-import { reactive, ref, onMounted, watch } from 'vue'
+import { reactive, ref, onMounted, watch, computed, onErrorCaptured } from 'vue'
 import { useToolchainStore } from '../stores/toolchainStore.js'
 import { useToolsStore } from '../stores/toolsStore.js'
 import { useCaseStore } from '../stores/caseStore.js'
@@ -355,8 +377,10 @@ async function fetchDoc(type, subType) {
     const kw = (TOOL_KEYWORDS[`${type}/${subType}`] || '').toLowerCase()
     const find = (t) => (d) => (d.title || (d.content || {}).name || (d.content || {}).title || '').toLowerCase().includes(t)
     if (caseName && kw) {
-      const both = docs.find(d => find(caseName)(d) && find(kw)(d))
-      if (both) return both
+      const both = docs.filter(d => find(caseName)(d) && find(kw)(d))
+      const fresh = both.filter(d => !/(legacy|draft|copy|kopie|entwurf)/i.test(d.title || ''))
+      const pool = fresh.length ? fresh : both
+      if (pool.length) return pool[0]
     }
     if (caseName) {
       const match = docs.find(find(caseName))
@@ -811,6 +835,8 @@ const traceReport = ref(null)
 const activeTraceCode = ref('')
 const traceTree = ref(null)
 const traceOptionsList = ref([])
+const reportStatus = ref('loading')
+const reportError = ref('')
 
 function traceResolve(r, code) {
   if (code === 'V') return { code: 'V', label: r.vision?.title || 'Vision', type: 'vision' }
@@ -905,12 +931,43 @@ function buildTraceOptions(r) {
 }
 
 async function loadTraceTree() {
-  const r = await buildStrategyReport()
-  traceReport.value = r
-  traceOptionsList.value = buildTraceOptions(r)
-  if (!activeTraceCode.value) activeTraceCode.value = traceOptionsList.value[0]?.code || ''
-  else buildTraceTree()
+  try {
+    reportStatus.value = 'loading'
+    const r = await buildStrategyReport()
+    traceReport.value = r
+    traceOptionsList.value = buildTraceOptions(r)
+    reportStatus.value = 'ok'
+    if (!activeTraceCode.value) activeTraceCode.value = traceOptionsList.value[0]?.code || ''
+    else buildTraceTree()
+  } catch (e) {
+    reportError.value = e?.message || String(e)
+    reportStatus.value = 'error'
+    console.error('buildStrategyReport failed:', e)
+  }
 }
+
+const reportSummary = computed(() => {
+  if (!traceReport.value) return null
+  const r = traceReport.value
+  return {
+    case: caseStore.activeCase?.name || '—',
+    vision: r.vision?.title || '—',
+    mission: r.mission?.title || '—',
+    values: r.values.length,
+    pestel: Object.values(r.pestel || {}).flat().length,
+    swot: Object.values(r.swot || {}).flat().length,
+    tows: Object.values(r.tows || {}).flat().length,
+    distance: (r.distance?.opportunities || []).length,
+    market: r.market?.marketName || '—',
+  }
+})
+
+onErrorCaptured((err, instance, info) => {
+  reportError.value = err?.message || String(err)
+  reportStatus.value = 'error'
+  console.error('Captured view error:', err, info)
+  return false
+})
 
 function buildTraceTree() {
   if (!traceReport.value || !activeTraceCode.value) return
