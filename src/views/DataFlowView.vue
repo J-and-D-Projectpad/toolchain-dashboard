@@ -136,6 +136,31 @@
         </div>
       </div>
     </div>
+
+    <!-- Trace-Pfad (Call-Stack-Ansicht): Faktor anklicken -> Pfad von der Vision bis zum Faktor -->
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
+      <h3 class="text-base font-semibold text-gray-800 mb-3">🪜 Trace Path <span class="text-xs text-gray-400 font-normal">(call-stack — Vision above, selected factor below)</span></h3>
+      <div class="flex items-center gap-2 mb-3">
+        <select v-model="activeTraceCode"
+                class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white max-w-xl">
+          <option value="" disabled>choose a factor…</option>
+          <option v-for="o in traceOptionsList" :key="o.code" :value="o.code">{{ o.label }}</option>
+        </select>
+        <button v-if="traceReport" @click="loadTraceTree"
+                class="px-3 py-1.5 border border-gray-300 text-gray-600 text-xs rounded-lg hover:bg-gray-50">
+          ↻ Reload
+        </button>
+      </div>
+      <div v-if="!traceReport" class="text-sm text-gray-400">
+        Loading documents …
+      </div>
+      <div v-else-if="traceTree" class="border border-gray-100 rounded-lg p-3 bg-gray-50/60">
+        <TraceNode :node="traceTree" :depth="0" />
+      </div>
+      <div v-else class="text-sm text-gray-400">
+        No traceable factors found.
+      </div>
+    </div>
   </div>
 </template>
 
@@ -147,6 +172,7 @@ import { useCaseStore } from '../stores/caseStore.js'
 import { useAuthStore } from '../stores/auth.js'
 import { listStructures, loadDocuments } from '../services/docpouchService.js'
 import client from '../services/docpouchService.js'
+import TraceNode from '../components/TraceNode.vue'
 
 const toolchain = useToolchainStore()
 const toolsStore = useToolsStore()
@@ -193,6 +219,7 @@ async function loadAll() {
   if (!toolsStore.tools.length) await toolsStore.loadTools()
   await loadStructures()
   await loadReferencedDocs()
+  loadTraceTree()
   // Formular-Slots pro Verbindung anlegen (nachdem die Toolchain geladen ist)
   toolchain.connections.forEach((c) => {
     if (!form[c.id]) form[c.id] = { targetField: '', forwarded: false, selectedFields: [] }
@@ -719,6 +746,119 @@ async function exportPDF() {
     alert('Export failed: ' + (e?.message || e))
   }
 }
+
+// ── Trace-Pfad (Call-Stack-Ansicht): Faktor anklicken -> Pfad von der Vision bis zum Faktor ──
+const traceReport = ref(null)
+const activeTraceCode = ref('')
+const traceTree = ref(null)
+const traceOptionsList = ref([])
+
+function traceResolve(r, code) {
+  if (code === 'V') return { code: 'V', label: r.vision?.title || 'Vision', type: 'vision' }
+  if (code === 'M') return { code: 'M', label: r.mission?.title || 'Mission', type: 'mission' }
+  if (code === 'MKT1' && r.market) return { code: 'MKT1', label: r.market.marketName || 'Market', type: 'market' }
+  if (code === 'CV1') {
+    const v = r.values[0]
+    return { code: 'CV1', label: v ? `Corporate Value: ${v.name}` : 'Corporate Value', type: 'value' }
+  }
+  for (const [cat, list] of Object.entries(r.pestel)) {
+    const f = list.find(x => x.code === code)
+    if (f) return { code, label: factorLabel(f), type: 'pestel', cat }
+  }
+  const d = (r.distance?.opportunities || []).find(x => x.code === code)
+  if (d) return { code, label: factorLabel(d), type: 'distance' }
+  for (const [k, list] of Object.entries(r.tows)) {
+    const s = list.find(x => x.code === code)
+    if (s) return { code, label: s.title, type: 'tows' }
+  }
+  for (const [cat, list] of Object.entries(r.swot)) {
+    const f = list.find(x => x.code === code)
+    if (f) return { code, label: factorLabel(f), type: 'swot', cat }
+  }
+  return null
+}
+
+function traceSources(r, node) {
+  const t = node.type
+  if (t === 'market') return (r.distance?.opportunities || []).map(o => ({ code: o.code }))
+  if (t === 'distance') {
+    const o = (r.distance?.opportunities || []).find(x => x.code === node.code)
+    return (o?.linkedStrategies || []).map(c => ({ code: c }))
+  }
+  if (t === 'tows') {
+    for (const list of Object.values(r.tows)) {
+      const s = list.find(x => x.code === node.code)
+      if (s) return (s.linkedFactors || []).map(id => {
+        for (const flist of Object.values(r.swot)) {
+          const f = flist.find(x => x.id === id)
+          if (f) return { code: f.code || id }
+        }
+        return { code: id }
+      })
+    }
+  }
+  if (t === 'swot') {
+    for (const flist of Object.values(r.swot)) {
+      const f = flist.find(x => x.code === node.code)
+      if (f) return f._from && f._from.code ? [{ code: f._from.code }] : []
+    }
+  }
+  if (t === 'pestel') {
+    for (const flist of Object.values(r.pestel)) {
+      const f = flist.find(x => x.code === node.code)
+      if (f) {
+        const rel = relatesTo(factorLabel(f))
+        if (/Vision/.test(rel)) return [{ code: 'V' }]
+        if (/Mission/.test(rel)) return [{ code: 'M' }]
+        return [{ code: 'CV1' }]
+      }
+    }
+  }
+  if (t === 'value') return [{ code: 'M' }]
+  if (t === 'mission') return [{ code: 'V' }]
+  return []
+}
+
+function buildTracePathNode(r, code, depth = 0) {
+  if (depth > 30) return null
+  const node = traceResolve(r, code)
+  if (!node) return null
+  const srcs = traceSources(r, node)
+  return {
+    ...node,
+    target: depth === 0,
+    children: srcs.length ? [buildTracePathNode(r, srcs[0].code, depth + 1)].filter(Boolean) : [],
+    extra: srcs.slice(1).map(s => buildTracePathNode(r, s.code, depth + 1)).filter(Boolean),
+  }
+}
+
+function buildTraceOptions(r) {
+  const opts = []
+  if (r.market) opts.push({ code: 'MKT1', label: `Market — ${r.market.marketName || 'TAM-SAM-SOM'}` })
+  ;(r.distance?.opportunities || []).forEach(o => opts.push({ code: o.code, label: `Distance [${o.code}] — ${factorLabel(o)}` }))
+  Object.values(r.tows).forEach(list => list.forEach(s => opts.push({ code: s.code, label: `Strategy [${s.code}] — ${s.title}` })))
+  Object.entries(r.swot).forEach(([cat, list]) => list.forEach(f => opts.push({ code: f.code, label: `${SWOT_LABELS[cat]} [${f.code}] — ${factorLabel(f)}` })))
+  Object.entries(r.pestel).forEach(([cat, list]) => list.forEach(f => opts.push({ code: f.code, label: `${PESTEL_LABELS[cat]} [${f.code}] — ${factorLabel(f)}` })))
+  opts.push({ code: 'CV1', label: 'Corporate Values [CV1]' })
+  opts.push({ code: 'M', label: 'Mission [M]' })
+  opts.push({ code: 'V', label: 'Vision [V]' })
+  return opts
+}
+
+async function loadTraceTree() {
+  const r = await buildStrategyReport()
+  traceReport.value = r
+  traceOptionsList.value = buildTraceOptions(r)
+  if (!activeTraceCode.value) activeTraceCode.value = traceOptionsList.value[0]?.code || ''
+  else buildTraceTree()
+}
+
+function buildTraceTree() {
+  if (!traceReport.value || !activeTraceCode.value) return
+  traceTree.value = buildTracePathNode(traceReport.value, activeTraceCode.value)
+}
+
+watch(activeTraceCode, () => buildTraceTree())
 
 // Strukturen des Quell-Tools dieser Verbindung
 function sourceStructuresFor(conn) {
