@@ -137,8 +137,20 @@
       </div>
     </div>
 
-    <!-- Trace-Pfad (Call-Stack-Ansicht): Faktor anklicken -> Pfad von der Vision bis zum Faktor -->
+    <!-- Trace-Sunburst (Ringe: Vision im Zentrum -> Werte -> PESTEL -> SWOT -> TOWS -> …) -->
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
+      <h3 class="text-base font-semibold text-gray-800 mb-1">🎡 Trace Sunburst <span class="text-xs text-gray-400 font-normal">(all factors — Vision in the center, rings outward)</span></h3>
+      <p class="text-xs text-gray-500 mb-2">
+        Click a segment to zoom into it (the rest fades). Click a factor to open its path below.
+      </p>
+      <div v-if="!traceReport" class="text-sm text-gray-400">
+        Loading documents …
+      </div>
+      <TraceSunburst v-else :report="traceReport" @select="onSunburstSelect" />
+    </div>
+
+    <!-- Trace-Pfad (Call-Stack-Ansicht): Faktor anklicken -> Pfad von der Vision bis zum Faktor -->
+    <div id="trace-path-section" class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
       <h3 class="text-base font-semibold text-gray-800 mb-3">🪜 Trace Path <span class="text-xs text-gray-400 font-normal">(call-stack — Vision above, selected factor below)</span></h3>
       <div class="flex items-center gap-2 mb-3">
         <select v-model="activeTraceCode"
@@ -173,6 +185,7 @@ import { useAuthStore } from '../stores/auth.js'
 import { listStructures, loadDocuments } from '../services/docpouchService.js'
 import client from '../services/docpouchService.js'
 import TraceNode from '../components/TraceNode.vue'
+import TraceSunburst from '../components/TraceSunburst.vue'
 
 const toolchain = useToolchainStore()
 const toolsStore = useToolsStore()
@@ -859,6 +872,13 @@ function buildTraceTree() {
 }
 
 watch(activeTraceCode, () => buildTraceTree())
+
+function onSunburstSelect(code) {
+  if (!code) return
+  activeTraceCode.value = code
+  const el = document.querySelector('#trace-path-section')
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 // Strukturen des Quell-Tools dieser Verbindung
 function sourceStructuresFor(conn) {
