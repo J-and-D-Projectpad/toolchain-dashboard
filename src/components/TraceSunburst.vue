@@ -1,6 +1,13 @@
 <template>
   <div class="trace-sunburst-wrap">
+    <div class="sunburst-toolbar">
+      <span class="sunburst-hint">
+        Click a segment to zoom into it · click the center to zoom out
+      </span>
+      <button class="sunburst-reset" @click="resetZoom" title="Reset the zoom to the full overview">⟲ Reset zoom</button>
+    </div>
     <v-chart
+      :key="chartKey"
       class="trace-sunburst"
       :option="option"
       autoresize
@@ -17,6 +24,9 @@
       <div v-if="detail.sources.length" class="sunburst-sources">
         ← {{ detail.sources.map(s => `[${s.code}] ${s.tool}`).join('; ') }}
       </div>
+      <button v-if="detail.key" class="sunburst-trace-btn" @click="emit('show-trace', detail.key)">
+        🪜 Show trace path for this factor
+      </button>
     </div>
     <div v-else class="text-xs text-gray-400 mt-2">
       Click a segment to see the full factor.
@@ -146,6 +156,12 @@ const option = computed(() => {
 })
 
 const detail = ref(null)
+const chartKey = ref(0)
+
+function resetZoom() {
+  chartKey.value++          // Chart neu mounten -> Zoom zurück auf die Gesamtansicht
+  detail.value = null
+}
 
 function onClick(params) {
   const name = params?.name
@@ -161,6 +177,7 @@ function onClick(params) {
       label: d._label,
       desc: d._desc,
       sources: [],
+      key: d._key,
     }
     const t = r.byId[Number(d._key.split('::')[0])]
     if (t) {
@@ -170,7 +187,7 @@ function onClick(params) {
     }
     emit('select', d._key)
   } else if (name) {
-    detail.value = { code: name, tool: name, field: '', label: name, desc: '', sources: [] }
+    detail.value = { code: name, tool: name, field: '', label: name, desc: '', sources: [], key: '' }
   }
 }
 </script>
@@ -179,6 +196,28 @@ function onClick(params) {
 .trace-sunburst-wrap {
   display: flex;
   flex-direction: column;
+}
+.sunburst-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.sunburst-hint {
+  font-size: 11px;
+  color: #718096;
+}
+.sunburst-reset {
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #4a5568;
+  font-size: 11px;
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.sunburst-reset:hover {
+  background: #f7fafc;
 }
 .trace-sunburst {
   width: 100%;
@@ -227,5 +266,19 @@ function onClick(params) {
   color: #7c3aed;
   font-size: 12px;
   margin-top: 4px;
+}
+.sunburst-trace-btn {
+  margin-top: 8px;
+  border: 1px solid #c7d2fe;
+  background: #eef2ff;
+  color: #4338ca;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+.sunburst-trace-btn:hover {
+  background: #e0e7ff;
 }
 </style>
