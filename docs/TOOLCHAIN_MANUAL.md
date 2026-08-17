@@ -180,17 +180,19 @@ A **mapping** looks like this:
 }
 ```
 
-### 4.3.1 Data Import Types (DIT)
+### 4.3.1 Data Import Templates (DIT)
 
-A **Data Import Type (DIT)** is a named, reusable definition of *which fields a tool can import from
-another tool's structure*. Instead of ticking the same boxes on every connection again, you define
-the importable fields once and apply them as a **preset**:
+A **Data Import Template (DIT)** defines *which data structures a tool can import and how*:
+the **source** tool &amp; structure that provides the data, the **target** tool that imports it,
+and the **field mapping** (source field → target field). Instead of ticking the same boxes on every
+connection again, you define the template once and apply it as a ready-made mapping:
 
-1. Open **🔀 Data Flow** → section **📥 Data Import Types (DIT)** → **+ New DIT**.
-2. Choose the **source tool** and its **structure**, then tick the **importable fields**.
-3. **💾 Save DIT**. The DIT appears in the list below.
-4. In a **connection**, use the **⚡ Apply DIT preset** dropdown to pre-fill the checked fields
-   for that connection's source structure.
+1. Open **🔀 Data Flow** → section **📥 Data Import Templates (DIT)** → **+ New DIT**.
+2. Choose the **source tool** (provides the data) and the **target tool** (imports the data).
+3. Pick the **source structure**, then map each source field to a **target field** of the importing tool.
+4. **💾 Save DIT**. It appears in the list below.
+5. In a **matching connection** (same source and target tool), use the **⚡ Apply DIT** dropdown —
+   the field mappings are created directly in that connection.
 
 A DIT is stored with the toolchain (persisted in the case document) and looks like this:
 
@@ -201,7 +203,15 @@ A DIT is stored with the toolchain (persisted in the case document) and looks li
   "sourceTool": "PESTEL",
   "sourceStructure": "PESTLE Stakeholder Input",
   "sourceType": 11, "sourceSubType": 1,
-  "fields": ["political", "economic", "social", "technological", "environmental", "legal"]
+  "targetTool": "SWOT",
+  "mappings": [
+    { "source": "political",    "target": "opportunities" },
+    { "source": "economic",     "target": "opportunities" },
+    { "source": "social",       "target": "opportunities" },
+    { "source": "technological","target": "opportunities" },
+    { "source": "environmental","target": "opportunities" },
+    { "source": "legal",        "target": "opportunities" }
+  ]
 }
 ```
 

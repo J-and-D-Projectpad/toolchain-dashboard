@@ -73,8 +73,8 @@
             </label>
             <select v-if="ditPresetsFor(conn).length" @change="applyDitPreset(conn, $event.target.value)"
                     class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white text-gray-600">
-              <option value="">⚡ Apply DIT preset…</option>
-              <option v-for="d in ditPresetsFor(conn)" :key="d.id" :value="d.id">{{ d.name }} ({{ d.fields.length }} fields)</option>
+              <option value="">⚡ Apply DIT (creates mappings)…</option>
+              <option v-for="d in ditPresetsFor(conn)" :key="d.id" :value="d.id">{{ d.name }} ({{ (d.mappings || []).length }} mapping(s))</option>
             </select>
             <button @click="addMapping(conn)" :disabled="!canAdd(conn)"
                     class="px-3 py-1.5 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700 disabled:opacity-50">
@@ -111,18 +111,19 @@
       No connections yet. Link tools in the Workspace first.
     </div>
 
-    <!-- Data Import Types (DIT): welche Felder ein Tool von einem anderen Tool importieren kann -->
+    <!-- Data Import Templates (DIT): was ein Tool von welcher Struktur importiert und wie -->
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
       <div class="flex items-center justify-between mb-1">
-        <h3 class="text-base font-semibold text-gray-800">📥 Data Import Types (DIT)</h3>
+        <h3 class="text-base font-semibold text-gray-800">📥 Data Import Templates (DIT)</h3>
         <button @click="toggleDitForm"
                 class="px-3 py-1 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700">
           {{ showDitForm ? '✕ Cancel' : '+ New DIT' }}
         </button>
       </div>
       <p class="text-xs text-gray-500 mb-3">
-        A Data Import Type describes which fields a tool can import from another tool's structure.
-        Use the ⚡ preset selector in a connection to apply it.
+        A DIT defines <b>which data structures a tool can import and how</b>: source tool &amp; structure,
+        the importing (target) tool, and the field mapping (source field → target field).
+        Apply it in a matching connection — the mappings are created directly.
       </p>
 
       <!-- Neues DIT-Formular -->
@@ -134,33 +135,52 @@
                    placeholder="e.g. SWOT factors from PESTEL" />
           </div>
           <div>
-            <label class="text-xs font-medium text-gray-700 block mb-1">Source tool</label>
+            <label class="text-xs font-medium text-gray-700 block mb-1">Source tool (provides the data)</label>
             <select v-model="ditForm.sourceTool"
                     class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white"
-                    @change="ditForm.sourceStructure = ''; ditForm.fields = []">
+                    @change="ditForm.sourceStructure = ''; ditForm.mappings = {}">
               <option value="">— select —</option>
               <option v-for="t in ditToolOptions" :key="t.id" :value="t.name">{{ t.name }}</option>
             </select>
           </div>
-        </div>
-        <div v-if="ditForm.sourceTool">
-          <label class="text-xs font-medium text-gray-700 block mb-1">Source structure</label>
-          <select v-model="ditForm.sourceStructure"
-                  class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white"
-                  @change="ditForm.fields = []">
-            <option value="">— select —</option>
-            <option v-for="s in ditStructures" :key="s._id" :value="s.name">{{ s.name }} ({{ s.type }}/{{ s.subType }})</option>
-          </select>
-        </div>
-        <div v-if="ditForm.sourceStructure">
-          <label class="text-xs font-medium text-gray-700 block mb-2">Importable fields</label>
-          <div class="flex flex-wrap gap-x-4 gap-y-1">
-            <label v-for="f in ditFields" :key="f" class="inline-flex items-center gap-1.5 text-xs text-gray-600">
-              <input type="checkbox" :value="f" v-model="ditForm.fields" /> {{ f }}
-            </label>
+          <div>
+            <label class="text-xs font-medium text-gray-700 block mb-1">Target tool (imports the data)</label>
+            <select v-model="ditForm.targetTool"
+                    class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white"
+                    @change="ditForm.mappings = {}">
+              <option value="">— select —</option>
+              <option v-for="t in ditToolOptions" :key="t.id" :value="t.name">{{ t.name }}</option>
+            </select>
           </div>
-          <p v-if="!ditFields.length" class="text-xs text-gray-400">No fields in this structure.</p>
+          <div>
+            <label class="text-xs font-medium text-gray-700 block mb-1">Source structure</label>
+            <select v-model="ditForm.sourceStructure"
+                    class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white"
+                    @change="ditForm.mappings = {}">
+              <option value="">— select —</option>
+              <option v-for="s in ditStructures" :key="s._id" :value="s.name">{{ s.name }} ({{ s.type }}/{{ s.subType }})</option>
+            </select>
+          </div>
         </div>
+
+        <div v-if="ditForm.sourceStructure && ditForm.targetTool">
+          <label class="text-xs font-medium text-gray-700 block mb-2">
+            Field mapping (source field → target field of {{ ditForm.targetTool }})
+          </label>
+          <div class="space-y-1">
+            <div v-for="f in ditFields" :key="f" class="flex items-center gap-2 text-xs text-gray-600">
+              <span class="w-44 font-mono">{{ f }}</span>
+              <span class="text-gray-400">→</span>
+              <select v-model="ditForm.mappings[f]"
+                      class="flex-1 border border-gray-300 rounded-lg px-2 py-1 text-sm bg-white">
+                <option value="">— not imported —</option>
+                <option v-for="tf in ditTargetFields" :key="tf" :value="tf">{{ tf }}</option>
+              </select>
+            </div>
+            <p v-if="!ditFields.length" class="text-xs text-gray-400">No fields in this structure.</p>
+          </div>
+        </div>
+
         <div class="flex justify-end gap-2">
           <button @click="toggleDitForm" class="px-3 py-1.5 border border-gray-300 text-gray-600 text-xs rounded-lg">Cancel</button>
           <button @click="saveDit" :disabled="!canSaveDit"
@@ -175,13 +195,14 @@
           <div class="flex-1">
             <div class="font-medium text-gray-700">{{ d.name }}</div>
             <div class="text-xs text-gray-500">
-              {{ d.sourceTool }} → {{ d.sourceStructure }} · {{ d.fields.length }} field(s): {{ d.fields.join(', ') }}
+              {{ d.sourceTool }} → {{ d.sourceStructure }} → {{ d.targetTool }} ·
+              {{ (d.mappings || []).length }} mapping(s): {{ (d.mappings || []).map(m => `${m.source}→${m.target}`).join(', ') }}
             </div>
           </div>
           <button @click="removeDit(d.id)" class="text-red-500 hover:text-red-700 text-xs" title="Delete DIT">🗑️</button>
         </div>
       </div>
-      <p v-else-if="!showDitForm" class="text-sm text-gray-400">No Data Import Types defined yet.</p>
+      <p v-else-if="!showDitForm" class="text-sm text-gray-400">No Data Import Templates defined yet.</p>
     </div>
 
     <!-- documents used (traceability) -->
@@ -1082,9 +1103,9 @@ function canAdd(conn) {
   return f && f.targetField && f.selectedFields && f.selectedFields.length > 0
 }
 
-// ── Data Import Types (DIT) ──────────────────────────────────
+// ── Data Import Templates (DIT): was ein Tool von welcher Struktur importiert und WIE ──
 const showDitForm = ref(false)
-const ditForm = reactive({ name: '', sourceTool: '', sourceStructure: '', fields: [] })
+const ditForm = reactive({ name: '', sourceTool: '', sourceStructure: '', targetTool: '', mappings: {} })
 
 const ditToolOptions = computed(() => {
   const list = toolsStore.registeredTools.length ? toolsStore.registeredTools : toolchain.placedTools
@@ -1098,8 +1119,17 @@ const ditFields = computed(() => {
   return s ? (s.fields || []).map(f => f.name) : []
 })
 
+// Zielfelder des importierenden Tools (für die Feld-Zuordnung)
+const ditTargetFields = computed(() => {
+  if (!ditForm.targetTool) return []
+  const set = new Set()
+  toolStructures(ditForm.targetTool).forEach(s => { (s.fields || []).forEach(f => set.add(f.name)) })
+  return [...set]
+})
+
 const canSaveDit = computed(() =>
-  ditForm.name.trim() && ditForm.sourceTool && ditForm.sourceStructure && ditForm.fields.length > 0
+  ditForm.name.trim() && ditForm.sourceTool && ditForm.sourceStructure && ditForm.targetTool &&
+  Object.keys(ditForm.mappings).length > 0
 )
 
 function toggleDitForm() {
@@ -1111,19 +1141,24 @@ function resetDitForm() {
   ditForm.name = ''
   ditForm.sourceTool = ''
   ditForm.sourceStructure = ''
-  ditForm.fields = []
+  ditForm.targetTool = ''
+  ditForm.mappings = {}
 }
 
 function saveDit() {
   const s = ditStructures.value.find(x => x.name === ditForm.sourceStructure)
   if (!s) return
+  const mappings = Object.entries(ditForm.mappings)
+    .filter(([, target]) => target)
+    .map(([source, target]) => ({ source, target }))
   toolchain.addDit({
     name: ditForm.name.trim(),
     sourceTool: ditForm.sourceTool,
     sourceStructure: s.name,
     sourceType: s.type,
     sourceSubType: s.subType,
-    fields: [...ditForm.fields],
+    targetTool: ditForm.targetTool,
+    mappings,
   })
   resetDitForm()
   showDitForm.value = false
@@ -1133,22 +1168,52 @@ function removeDit(id) {
   if (confirm('DIT wirklich löschen?')) toolchain.removeDit(id)
 }
 
-// DITs, deren Quell-Struktur zu dieser Verbindung passt (als Preset anwendbar)
+// DITs, deren Quelle UND Ziel zu dieser Verbindung passen (als Template anwendbar)
 function ditPresetsFor(conn) {
   const srcStructs = new Set(sourceStructuresFor(conn).map(s => s.name))
-  return toolchain.dits.filter(d => srcStructs.has(d.sourceStructure))
+  const startName = toolName(conn.startId)
+  const endName = toolName(conn.endId)
+  return toolchain.dits.filter(d =>
+    srcStructs.has(d.sourceStructure) && d.sourceTool === startName && d.targetTool === endName
+  )
 }
 
-// Preset anwenden: getickte Felder dieser Quell-Struktur vorbefüllen
+// Template anwenden: legt die Datenfluss-Mappings direkt an (gruppiert nach Zielfeld)
 function applyDitPreset(conn, ditId) {
   if (!ditId) return
   const dit = toolchain.dits.find(d => d.id === ditId)
   if (!dit) return
-  if (!form[conn.id]) form[conn.id] = { targetField: '', forwarded: false, selectedFields: [] }
-  const prefix = dit.sourceStructure + '::'
-  const set = new Set(form[conn.id].selectedFields.filter(v => !v.startsWith(prefix)))
-  dit.fields.forEach(f => set.add(prefix + f))
-  form[conn.id].selectedFields = [...set]
+  // Legacy-DITs (vor Feld-Zuordnung): Felder ohne Ziel -> best effort 1:1
+  const mappings = (dit.mappings && dit.mappings.length)
+    ? dit.mappings
+    : (dit.fields || []).map(f => ({ source: f, target: dit.targetField || f }))
+  const byTarget = {}
+  mappings.forEach(({ source, target }) => {
+    if (!target || !source) return
+    ;(byTarget[target] = byTarget[target] || []).push(source)
+  })
+  let added = 0
+  Object.entries(byTarget).forEach(([targetField, sources]) => {
+    const exists = toolchain.dataFlow.some(m =>
+      m.sourceInstanceId === conn.startId && m.targetInstanceId === conn.endId &&
+      m.sourceStructure === dit.sourceStructure && m.targetField === targetField &&
+      sources.every(s => (m.fieldMappings || []).some(fm => fm.source === s && fm.target === targetField)))
+    if (exists) return
+    toolchain.addDataFlowMapping({
+      sourceInstanceId: conn.startId,
+      targetInstanceId: conn.endId,
+      sourceToolName: dit.sourceTool,
+      targetToolName: dit.targetTool,
+      sourceStructure: dit.sourceStructure,
+      sourceType: dit.sourceType,
+      sourceSubType: dit.sourceSubType,
+      targetField,
+      forwarded: false,
+      fieldMappings: sources.map(source => ({ source, target: targetField })),
+    })
+    added++
+  })
+  if (added === 0) alert('No new mappings added (already present).')
 }
 
 const mappingsFor = (conn) =>
