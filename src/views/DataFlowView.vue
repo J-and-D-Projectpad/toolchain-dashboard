@@ -292,7 +292,7 @@
       <div v-if="!traceReport" class="text-sm text-gray-400">
         Loading documents …
       </div>
-      <TraceSunburst v-else :report="traceReport" @select="onSunburstSelect" />
+      <TraceSunburst v-else :report="traceReport" @select="onSunburstSelect" @show-trace="onSunburstShowTrace" />
     </div>
 
     <!-- Lineage-Graph (fokussiert, dbt-Stil): nur die Kette des gewählten Faktors nach oben -->
@@ -910,6 +910,11 @@ function buildTraceTree() {
 watch(activeTraceKey, () => buildTraceTree())
 
 function onSunburstSelect(key) {
+  if (!key) return
+  activeTraceKey.value = key   // nur Auswahl setzen, kein automatisches Scrollen
+}
+
+function onSunburstShowTrace(key) {
   if (!key) return
   activeTraceKey.value = key
   const el = document.querySelector('#trace-path-section')
