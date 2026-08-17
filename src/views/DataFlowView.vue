@@ -585,8 +585,10 @@ async function fetchDoc(type, subType) {
     const caseName = (caseStore.activeCase?.name || '').toLowerCase()
     const find = (t) => (d) => (d.title || (d.content || {}).name || (d.content || {}).title || '').toLowerCase().includes(t)
     if (caseName) {
-      const match = docs.find(find(caseName))
-      if (match) return match
+      const matches = docs.filter(find(caseName))
+      const fresh = matches.filter(d => !/(legacy|draft|copy|kopie|entwurf)/i.test(d.title || ''))
+      if (fresh.length) return fresh[0]
+      if (matches.length) return matches[0]
     }
     return docs[0]
   } catch { return null }
