@@ -566,6 +566,8 @@ function extractFactorGroups(content) {
           field,
           _from: (item && item._from) ? { ...item._from } : null,
           links: (item && (item.linkedFactors || item.linkedStrategies)) ? [...(item.linkedFactors || item.linkedStrategies)] : [],
+          score: factorScore(item),
+          bucket: factorBucket(item),
         }
       })
       if (factors.length) groups.push({ field, factors })
@@ -762,7 +764,51 @@ function traceSources(r, toolNode, factor) {
 
 
 // ── Fliesstext-Generierung (narratives Strategie-Dokument) ─────────
-// English sentences; "A; B and C" joining so the text reads as prose.
+
+// #1 Leerwert-Guard: leere/`{}`/null-Faktoren komplett überspringen
+function factorScore(item) {
+  if (!item || typeof item !== 'object') return null
+  const s = item.score ?? item.priority ?? item.magnitude ?? item.relevance ?? item.rating
+  return (typeof s === 'number' && isFinite(s)) ? s : null
+}
+function factorBucket(item) {
+  if (!item || typeof item !== 'object') return ''
+  return String(item.bucket ?? item.category ?? item.priorityLabel ?? '').trim()
+}
+function isEmptyFactor(f) {
+  const v = f?.label
+  return v == null || String(v).trim() === '' || String(v).trim() === '{}' || String(v).trim() === '[]'
+}
+function rank(f) { return f?.score == null ? -Infinity : f.score }
+
+// #4 Listen als Markdown-Tabelle statt quotierter Semikolon-Kette
+function factorsTable(r, t, factors, withProvenance) {
+  const rows = (factors || []).filter(f => !isEmptyFactor(f))
+  if (!rows.length) return ''
+  const header = withProvenance ? '| Factor | Score | Provenance |' : '| Factor | Score |'
+  const sep = withProvenance ? '|---|---|---|' : '|---|---|'
+  const lines = [header, sep]
+  rows.forEach(f => {
+    const score = f.score == null ? '—' : String(f.score)
+    const label = (f.desc ? `${f.label} — ${f.desc}` : f.label).replace(/\|/g, '\\|')
+    if (withProvenance) {
+      const srcs = explicitSources(r, t, f)
+      lines.push(`| ${label} | ${score} | ${srcs.map(s => `${s.tool.name}: ${s.factor.label}`).join('; ')} |`)
+    } else {
+      lines.push(`| ${label} | ${score} |`)
+    }
+  })
+  return lines.join('\n')
+}
+
+// #3 Priorisierung: nur Top-Faktoren in Prosa, Rest als Tabelle
+function prioritized(factors) {
+  return [...factors].filter(f => !isEmptyFactor(f)).sort((a, b) => rank(b) - rank(a))
+}
+function topFactors(factors, n = 2) {
+  return prioritized(factors).slice(0, n)
+}
+
 function proseJoin(items) {
   const arr = (items || []).filter(Boolean)
   if (!arr.length) return ''
@@ -770,47 +816,95 @@ function proseJoin(items) {
   return arr.slice(0, -1).join('; ') + ' and ' + arr[arr.length - 1]
 }
 
-function factorProse(r, t, f) {
-  const toolNoun = t.name.toLowerCase()
+// #7 Abwechslung: alternative Einstiege pro Sektion, rotieren
+const OPENERS_ONE = ['The key finding', 'The most significant point', 'A defining insight', 'The central observation']
+const OPENERS_MANY = ['Among the', 'Within the', 'Across the', 'Looking at the']
+function pickOpener(i, many) {
+  const pool = many ? OPENERS_MANY : OPENERS_ONE
+  return pool[i % pool.length]
+}
+
+// #5 Provenienz im Fliesstext nur bei Bedarf (TOWS/Markt-Entscheidungen), sonst im Anhang
+function factorProse(f) {
   let s = `“${f.label}”`
   if (f.desc) s += ` — ${f.desc}`
-  const srcs = explicitSources(r, t, f)
-  if (srcs.length) {
-    s += `, drawing on ${proseJoin(srcs.map(x => `“${x.factor.label}” from the ${x.tool.name}`))}`
+  return s
+}
+
+// Gruppen-Erzählung: Top-Faktoren als Fliesstext, Rest als Tabelle
+function groupProse(r, t, g, idx) {
+  const factors = (g.factors || []).filter(f => !isEmptyFactor(f))
+  if (!factors.length) return ''
+  const top = topFactors(factors, 2)
+  const rest = factors.filter(f => !top.includes(f))
+  const names = top.map(f => factorProse(f))
+  const first = names[0]
+  const plural = factors.length > 1
+  const opener = pickOpener(idx, plural)
+  let s = ''
+  if (plural) {
+    const restNames = names.slice(1)
+    s = `${opener} ${g.field} factors, the highest-priority ${t.name} finding is ${first}`
+    if (restNames.length) s += `, followed by ${proseJoin(restNames)}`
+    s += '.'
+  } else {
+    s = `${opener} is ${first}.`
+  }
+  if (rest.length) {
+    s += ` The full ${g.field} list is detailed below.`
   }
   return s
 }
 
-function groupProse(r, t, g) {
-  if (!g.factors.length) return `No ${g.field} factors were identified in the ${t.name}.`
-  const parts = g.factors.map(f => factorProse(r, t, f))
-  const first = parts[0]
-  const rest = parts.slice(1)
-  let s = `Concerning ${g.field}, the ${t.name} step identified ${first}`
-  if (rest.length === 1) s += ` and ${rest[0]}.`
-  else if (rest.length > 1) s += `; ${rest.slice(0, -1).join('; ')}; and ${rest[rest.length - 1]}.`
-  else s += '.'
-  return s
-}
-
 function toolIntro(t, prevName) {
-  const n = t.groups.reduce((sum, g) => sum + g.factors.length, 0)
-  const fields = proseJoin(t.groups.map(g => `the ${g.field} aspect`))
+  const n = t.groups.reduce((sum, g) => sum + (g.factors || []).filter(f => !isEmptyFactor(f)).length, 0)
   const basis = t.doc?.title ? ` based on the document “${t.doc.title}”` : ''
   const prev = prevName ? `Building on the ${prevName} step, ` : ''
-  return `${prev}the ${t.name} step${basis} examined ${n} factor${n === 1 ? '' : 's'} across ${fields}.`
+  return `${prev}the ${t.name} step${basis} examined ${n} factors.`
 }
 
-// Großbuchstabe am Satzanfang für Markdown/HTML (nach dem H2-Heading)
-function capitalize(s) {
-  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s
+// #2 Satzstruktur je Dokument einmal; Abschnitte beginnen direkt mit Inhalt
+function sectionIntro(t) {
+  const n = t.groups.reduce((sum, g) => sum + (g.factors || []).filter(f => !isEmptyFactor(f)).length, 0)
+  return `${t.name} — ${n} factors were assessed${t.doc?.title ? ` from the document “${t.doc.title}”` : ''}.`
 }
 
 function execSummary(r, caseName, names) {
   const list = names.map(n => `the ${n}`)
   const chainProse = list.length === 1 ? list[0]
     : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]
-  return `This strategy document for ${caseName || 'the company'} was developed along a toolchain of ${names.length} linked analysis tools: ${chainProse}. The assessment starts from the normative foundation — vision, mission and values — and then works outwards: the external environment is scanned, the internal situation is assessed, strategies are derived from the SWOT factors, and market decisions are finally evaluated against the distance from the company's core. Throughout the document, each factor states why it exists: wherever a decision builds on upstream input, that provenance is made explicit, so every strategy and every market decision can be traced back to the reasons that produced it.`
+  return `This strategy document for ${caseName || 'the company'} was developed along a toolchain of ${names.length} linked analysis tools: ${chainProse}. The assessment starts from the normative foundation — vision, mission and values — and then works outwards: the external environment is scanned, the internal situation is assessed, strategies are derived from the SWOT factors, and market decisions are finally evaluated against the distance from the company's core. A full traceability of every factor's provenance is provided in the appendix.`
+}
+
+function capitalize(s) {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s
+}
+
+// #6 Synthese/Empfehlungen am Ende
+function synthesis(r, caseName) {
+  const lines = []
+  lines.push(`## Recommended priorities`)
+  lines.push(`Based on the highest-scored factors and the distance-from-core assessment, the following priorities are recommended for ${caseName || 'the company'}:`)
+  lines.push('')
+  // Je Kategorie (Feld) den höchstbewerteten Faktor wählen, in Kettenreihenfolge (Entscheidungen zuerst)
+  const picked = []
+  const seenField = new Set()
+  ;[...r.chain].reverse().forEach(iid => {
+    const t = r.byId[iid]
+    if (!t) return
+    t.groups.forEach(g => {
+      const factors = (g.factors || []).filter(f => !isEmptyFactor(f) && f.score != null)
+      if (!factors.length) return
+      if (seenField.has(g.field)) return
+      seenField.add(g.field)
+      const top = [...factors].sort((a, b) => rank(b) - rank(a))[0]
+      picked.push({ t, g, f: top })
+    })
+  })
+  picked.slice(0, 4).forEach((x, i) => {
+    lines.push(`${i + 1}. **${x.f.label}** — ${x.g.field} is the most important factor in the ${x.t.name}, and therefore deserves prioritised attention.`)
+  })
+  return lines.join('\n')
 }
 
 function renderMarkdown(r, caseName) {
@@ -819,26 +913,30 @@ function renderMarkdown(r, caseName) {
   md.push(`# Strategic Assessment — ${caseName || 'Toolchain'}\n`)
   md.push(`## Executive summary`)
   md.push(execSummary(r, caseName, names) + '\n')
-  let prev = null
+  let gi = 0
   r.chain.forEach(iid => {
     const t = r.byId[iid]
     if (!t) return
     md.push(`## ${t.name}`)
-    md.push(capitalize(toolIntro(t, prev)) + '\n')
+    md.push(capitalize(sectionIntro(t)) + '\n')
     t.groups.forEach(g => {
-      md.push(groupProse(r, t, g))
+      const factors = (g.factors || []).filter(f => !isEmptyFactor(f))
+      if (!factors.length) return
+      md.push(groupProse(r, t, g, gi++))
+      md.push('')
+      md.push(factorsTable(r, t, factors, false))
       md.push('')
     })
-    prev = t.name
   })
+  md.push(synthesis(r, caseName))
   // ── Traceability (Anhang, nur explizite Herkunft) ──
-  md.push(`## Traceability (appendix)`)
+  md.push(`\n## Traceability (appendix)`)
   md.push(`Each factor and the upstream factors it was explicitly derived from:\n`)
   let any = false
   r.chain.forEach(iid => {
     const t = r.byId[iid]
     if (!t) return
-    t.groups.forEach(g => g.factors.forEach(f => {
+    t.groups.forEach(g => (g.factors || []).forEach(f => {
       const srcs = explicitSources(r, t, f)
       if (!srcs.length) return
       any = true
@@ -854,12 +952,12 @@ function renderHTML(r, caseName) {
   const names = r.chain.map(iid => r.byId[iid]?.name).filter(Boolean)
   let h = `<html><head><title>Strategic Assessment — ${esc(caseName || 'Toolchain')}</title>
     <style>
-      body{font-family:Georgia,'Times New Roman',serif;margin:30px;color:#222;line-height:1.7;max-width:820px}
+      body{font-family:Georgia,'Times New Roman',serif;margin:30px;color:#222;line-height:1.7;max-width:900px}
       h1{color:#2b6cb0;border-bottom:2px solid #2b6cb0;padding-bottom:6px;font-family:Helvetica,Arial,sans-serif}
       h2{color:#2c3e50;margin-top:30px;border-bottom:1px solid #eee;padding-bottom:4px;font-family:Helvetica,Arial,sans-serif}
       h3{color:#2b6cb0;margin-top:20px;font-family:Helvetica,Arial,sans-serif}
       p{margin:8px 0;text-align:justify}
-      table{border-collapse:collapse;width:100%;font-size:12px;font-family:Helvetica,Arial,sans-serif}
+      table{border-collapse:collapse;width:100%;font-size:12px;font-family:Helvetica,Arial,sans-serif;margin:8px 0}
       th,td{border:1px solid #d1d5db;padding:4px 8px;text-align:left;vertical-align:top}
       th{background:#f6f8fa}
       @media print{body{margin:12mm}}
@@ -867,25 +965,33 @@ function renderHTML(r, caseName) {
     <h1>Strategic Assessment — ${esc(caseName || 'Toolchain')}</h1>
     <h2>Executive summary</h2>
     <p>${esc(execSummary(r, caseName, names))}</p>`
-  let prev = null
+  let gi = 0
   r.chain.forEach(iid => {
     const t = r.byId[iid]
     if (!t) return
     h += `<h2>${esc(t.name)}</h2>`
-    h += `<p>${esc(capitalize(toolIntro(t, prev)))}</p>`
+    h += `<p>${esc(capitalize(sectionIntro(t)))}</p>`
     t.groups.forEach(g => {
+      const factors = (g.factors || []).filter(f => !isEmptyFactor(f))
+      if (!factors.length) return
       h += `<h3>${esc(g.field)}</h3>`
-      h += `<p>${esc(groupProse(r, t, g))}</p>`
+      h += `<p>${esc(groupProse(r, t, g, gi++))}</p>`
+      h += '<table><thead><tr><th>Factor</th><th>Score</th></tr></thead><tbody>'
+      factors.forEach(f => {
+        const score = f.score == null ? '—' : String(f.score)
+        h += `<tr><td>${esc(f.label)}${f.desc ? ' — ' + esc(f.desc) : ''}</td><td>${esc(score)}</td></tr>`
+      })
+      h += '</tbody></table>'
     })
-    prev = t.name
   })
+  h += synthesisHTML(r, caseName)
   h += `<h2>Traceability (appendix)</h2>`
   h += `<table><thead><tr><th>Factor</th><th>← Explicit sources</th></tr></thead><tbody>`
   let any = false
   r.chain.forEach(iid => {
     const t = r.byId[iid]
     if (!t) return
-    t.groups.forEach(g => g.factors.forEach(f => {
+    t.groups.forEach(g => (g.factors || []).forEach(f => {
       const srcs = explicitSources(r, t, f)
       if (!srcs.length) return
       any = true
@@ -895,6 +1001,32 @@ function renderHTML(r, caseName) {
   if (!any) h += '<tr><td colspan="2">No explicit provenance found.</td></tr>'
   h += '</tbody></table>'
   h += '</body></html>'
+  return h
+}
+
+function synthesisHTML(r, caseName) {
+  const esc = escHtml
+  const picked = []
+  const seenField = new Set()
+  ;[...r.chain].reverse().forEach(iid => {
+    const t = r.byId[iid]
+    if (!t) return
+    t.groups.forEach(g => {
+      const factors = (g.factors || []).filter(f => !isEmptyFactor(f) && f.score != null)
+      if (!factors.length || seenField.has(g.field)) return
+      seenField.add(g.field)
+      const top = [...factors].sort((a, b) => rank(b) - rank(a))[0]
+      picked.push({ t, g, f: top })
+    })
+  })
+  let h = `<h2>Recommended priorities</h2>`
+  h += `<p>Based on the highest-scored factors and the distance-from-core assessment, the following priorities are recommended for ${esc(caseName || 'the company')}:</p>`
+  if (!picked.length) { h += '<p><i>No scored factors available.</i></p>'; return h }
+  h += '<ol>'
+  picked.slice(0, 4).forEach(x => {
+    h += `<li><b>${esc(x.f.label)}</b> — ${esc(x.g.field)} is the most important factor in the ${esc(x.t.name)}, and therefore deserves prioritised attention.</li>`
+  })
+  h += '</ol>'
   return h
 }
 
