@@ -344,17 +344,22 @@ function factorLabel(f) { return f?.factorText || f?.text || f?.title || f?.labe
 function factorDesc(f) { return f?.description || '' }
 function escHtml(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }
 
+const TOOL_KEYWORDS = { '1/0': 'vision', '11/1': 'pestel', '3/0': 'swot', '2/0': 'tows', '4/0': 'distance', '5/0': 'market' }
+
 async function fetchDoc(type, subType) {
   try {
     const docs = cachedByType(type, subType) || (await loadDocuments(type, subType))
     if (!docs || !docs.length) return null
-    // Wenn mehrere Dokumente existieren, das zum aktiven Case (z. B. "PawCam") passende bevorzugen
+    // Case- + Tool-Keyword bevorzugt (z. B. "PawCam" + "pestel"), dann nur Case, sonst erstes Dokument
     const caseName = (caseStore.activeCase?.name || '').toLowerCase()
+    const kw = (TOOL_KEYWORDS[`${type}/${subType}`] || '').toLowerCase()
+    const find = (t) => (d) => (d.title || (d.content || {}).name || (d.content || {}).title || '').toLowerCase().includes(t)
+    if (caseName && kw) {
+      const both = docs.find(d => find(caseName)(d) && find(kw)(d))
+      if (both) return both
+    }
     if (caseName) {
-      const match = docs.find((d) => {
-        const t = (d.title || (d.content || {}).name || '').toLowerCase()
-        return t.includes(caseName)
-      })
+      const match = docs.find(find(caseName))
       if (match) return match
     }
     return docs[0]
