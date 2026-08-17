@@ -180,6 +180,31 @@ A **mapping** looks like this:
 }
 ```
 
+### 4.3.1 Data Import Types (DIT)
+
+A **Data Import Type (DIT)** is a named, reusable definition of *which fields a tool can import from
+another tool's structure*. Instead of ticking the same boxes on every connection again, you define
+the importable fields once and apply them as a **preset**:
+
+1. Open **🔀 Data Flow** → section **📥 Data Import Types (DIT)** → **+ New DIT**.
+2. Choose the **source tool** and its **structure**, then tick the **importable fields**.
+3. **💾 Save DIT**. The DIT appears in the list below.
+4. In a **connection**, use the **⚡ Apply DIT preset** dropdown to pre-fill the checked fields
+   for that connection's source structure.
+
+A DIT is stored with the toolchain (persisted in the case document) and looks like this:
+
+```json
+{
+  "id": "dit-1-1723…",
+  "name": "SWOT factors from PESTEL",
+  "sourceTool": "PESTEL",
+  "sourceStructure": "PESTLE Stakeholder Input",
+  "sourceType": 11, "sourceSubType": 1,
+  "fields": ["political", "economic", "social", "technological", "environmental", "legal"]
+}
+```
+
 ### 4.4 Reference documents & traceability
 
 The Dashboard shows the **reference documents** for each mapping (the latest document of the source
@@ -292,7 +317,69 @@ normative foundation it builds on.
 
 ---
 
-## 7. Tips for Master-level coursework
+## 7. Tool development — Header/Footer template
+
+All tools share the same **header/footer look**. Use the ready-made layout component
+[`src/components/ToolShell.vue`](../src/components/ToolShell.vue) to get a uniform shell:
+
+```vue
+<template>
+  <ToolShell
+    tool-name="SWOT Analysis"
+    subtitle="Strategic Analysis for Business Decision Making"
+    logo="🧭"
+    :metrics="`📊 ${factors.length} Total Factors`"
+    :connected="isAuthenticated"
+    :config-loaded="isConfigLoaded"
+    :config-doc-id="configDocId"
+    :config-load-error="configLoadError"
+  >
+    <template #header-actions>
+      <button @click="toggleHelp">Help</button>
+    </template>
+    <template #controls>
+      <!-- optional control bar (filters, export/import) -->
+    </template>
+    <!-- main content -->
+    <SwotMatrix :factors="factors" />
+  </ToolShell>
+</template>
+
+<script setup>
+import ToolShell from '../components/ToolShell.vue'
+</script>
+```
+
+What the template provides:
+
+- **Header** — gradient bar with logo, title (links back to `/`), subtitle and optional metrics line.
+- **Controls slot** — optional bar between header and content (filters, export/import buttons).
+- **Main slot** — the actual tool content.
+- **Footer** — dark bar with `© 2026 <Tool> · Toolchain` plus optional **DocPouch status**
+  (`connected`) and **configuration status** (`configLoaded`, `configDocId`, `configLoadError`).
+
+Props:
+
+| Prop | Type | Default | Purpose |
+|---|---|---|---|
+| `toolName` | String | — (required) | Tool title in header + footer |
+| `subtitle` | String | `''` | Subtitle under the title |
+| `logo` | String | `'🛠️'` | Emoji/logo shown next to the title |
+| `metrics` | String | `''` | Optional metrics line (e.g. factor counts) |
+| `homePath` | String | `'/'` | Link target of the title (`''` = no link) |
+| `connected` | Boolean/null | `null` | DocPouch connection status (null = hidden) |
+| `configLoaded` | Boolean/null | `null` | Configuration loaded? (null = hidden) |
+| `configDocId` | String | `''` | Shown next to the config status |
+| `configLoadError` | String | `''` | Error message if config failed |
+
+Slots: `header-actions`, `controls`, default (main content).
+
+The CSS classes used by the older tools (`.app-header`, `.app-footer`) follow the same visual
+language, so a retrofit is straightforward.
+
+---
+
+## 8. Tips for Master-level coursework
 
 - **Always work inside a case** (e.g., PawCam) so the toolchain document is persisted to DocPouch.
 - **Define data-flow mappings explicitly** in the Data Flow view — they make the chain reproducible

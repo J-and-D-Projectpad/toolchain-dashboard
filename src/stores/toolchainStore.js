@@ -127,9 +127,11 @@ export const useToolchainStore = defineStore('toolchain', () => {
     const connections   = ref([])
     const dataFlow      = ref([])    // Datenfluss-Mappings je Verbindung
     const documentsUsed = ref({})    // Nachvollziehbarkeit: [instanceId] -> {docId, importedFrom:[...]}
+    const dits          = ref([])    // Data Import Types: welche Felder ein Tool von einem Quell-Tool importieren kann
     const runs          = ref([])         // Run-Reports (chainRunner)
     const nextId        = ref(1)
     const nextConnId    = ref(1)
+    const nextDitId     = ref(1)
     const chainDoc      = ref(null)   // Letztes ausgeführtes Gesamtdokument
     const lastSaved     = ref('')     // Letzter Speicherzeitpunkt (ISO)
     const createdAt     = ref('')     // Erstellungszeitpunkt der Toolchain (ISO, editierbar)
@@ -156,9 +158,11 @@ export const useToolchainStore = defineStore('toolchain', () => {
                 })
                 dataFlow.value     = saved.dataFlow     || []
                 documentsUsed.value= saved.documentsUsed || {}
+                dits.value         = saved.dits         || []
                 runs.value         = saved.runs        || []
                 nextId.value       = saved.nextId       || 1
                 nextConnId.value   = saved.nextConnId   || 1
+                nextDitId.value    = saved.nextDitId    || 1
                 lastSaved.value    = saved.savedAt      || ''
                 createdAt.value    = saved.createdAt    || saved.savedAt || ''
             } else {
@@ -166,8 +170,10 @@ export const useToolchainStore = defineStore('toolchain', () => {
                 connections.value  = []
                 dataFlow.value     = []
                 documentsUsed.value= {}
+                dits.value         = []
                 nextId.value       = 1
                 nextConnId.value   = 1
+                nextDitId.value    = 1
                 lastSaved.value    = ''
                 createdAt.value    = ''
             }
@@ -192,8 +198,10 @@ export const useToolchainStore = defineStore('toolchain', () => {
                 runs:         runs.value,
                 dataFlow:     dataFlow.value,
                 documentsUsed: documentsUsed.value,
+                dits:         dits.value,
                 nextId:       nextId.value,
                 nextConnId:   nextConnId.value,
+                nextDitId:    nextDitId.value,
                 savedAt:      lastSaved.value,
                 createdAt:    createdAt.value
             }))
@@ -203,7 +211,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
     }
 
     // Auto-save: bei jeder Änderung sofort speichern
-    watch([placedTools, connections, dataFlow, documentsUsed], save, { deep: true })
+    watch([placedTools, connections, dataFlow, documentsUsed, dits], save, { deep: true })
 
     // ── Actions ──────────────────────────────────────────────
     const addTool = (tool) => {
@@ -229,8 +237,23 @@ export const useToolchainStore = defineStore('toolchain', () => {
         connections.value = []
         dataFlow.value    = []
         documentsUsed.value = {}
+        dits.value        = []
         nextId.value      = 1
         nextConnId.value  = 1
+        nextDitId.value   = 1
+    }
+
+    // ── Data Import Types (DIT) ─────────────────────────────
+    // dit: { id, name, sourceTool, sourceStructure, sourceType, sourceSubType, fields:[fieldName] }
+    const addDit = (dit) => {
+        dits.value.push({ id: 'dit-' + (nextDitId.value++) + '-' + Date.now(), ...dit })
+    }
+    const removeDit = (id) => {
+        dits.value = dits.value.filter(d => d.id !== id)
+    }
+    const updateDit = (id, patch) => {
+        const d = dits.value.find(x => x.id === id)
+        if (d) Object.assign(d, patch)
     }
 
     // ── Data Flow ────────────────────────────────────────────
@@ -319,10 +342,11 @@ export const useToolchainStore = defineStore('toolchain', () => {
     }
 
     return {
-        placedTools, connections, runs, setRuns, dataFlow, documentsUsed, nextId, nextConnId, chainDoc, lastSaved, createdAt,
+        placedTools, connections, runs, setRuns, dataFlow, documentsUsed, dits, nextId, nextConnId, nextDitId, chainDoc, lastSaved, createdAt,
         addTool, removeTool, clearAll,
         addConnection, removeConnection,
         addDataFlowMapping, removeDataFlowMapping, setDataFlow, recordDocumentsUsed,
+        addDit, removeDit, updateDit,
         setChainDoc, loadChainDoc, setCreatedAt,
         applyDefaultDataFlow, buildExampleToolchain,
         getSuggestions,
