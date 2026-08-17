@@ -71,6 +71,11 @@
             <label class="flex items-center gap-1 text-xs text-gray-600">
               <input type="checkbox" v-model="form[conn.id].forwarded" /> forwarded
             </label>
+            <select v-if="ditPresetsFor(conn).length" @change="applyDitPreset(conn, $event.target.value)"
+                    class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white text-gray-600">
+              <option value="">⚡ Apply DIT preset…</option>
+              <option v-for="d in ditPresetsFor(conn)" :key="d.id" :value="d.id">{{ d.name }} ({{ d.fields.length }} fields)</option>
+            </select>
             <button @click="addMapping(conn)" :disabled="!canAdd(conn)"
                     class="px-3 py-1.5 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700 disabled:opacity-50">
               + Add mapping
@@ -104,6 +109,79 @@
     </div>
     <div v-else class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 text-sm text-gray-400">
       No connections yet. Link tools in the Workspace first.
+    </div>
+
+    <!-- Data Import Types (DIT): welche Felder ein Tool von einem anderen Tool importieren kann -->
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
+      <div class="flex items-center justify-between mb-1">
+        <h3 class="text-base font-semibold text-gray-800">📥 Data Import Types (DIT)</h3>
+        <button @click="toggleDitForm"
+                class="px-3 py-1 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700">
+          {{ showDitForm ? '✕ Cancel' : '+ New DIT' }}
+        </button>
+      </div>
+      <p class="text-xs text-gray-500 mb-3">
+        A Data Import Type describes which fields a tool can import from another tool's structure.
+        Use the ⚡ preset selector in a connection to apply it.
+      </p>
+
+      <!-- Neues DIT-Formular -->
+      <div v-if="showDitForm" class="border border-indigo-200 bg-indigo-50/40 rounded-lg p-4 mb-4 space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-medium text-gray-700 block mb-1">Name</label>
+            <input v-model="ditForm.name" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
+                   placeholder="e.g. SWOT factors from PESTEL" />
+          </div>
+          <div>
+            <label class="text-xs font-medium text-gray-700 block mb-1">Source tool</label>
+            <select v-model="ditForm.sourceTool"
+                    class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white"
+                    @change="ditForm.sourceStructure = ''; ditForm.fields = []">
+              <option value="">— select —</option>
+              <option v-for="t in ditToolOptions" :key="t.id" :value="t.name">{{ t.name }}</option>
+            </select>
+          </div>
+        </div>
+        <div v-if="ditForm.sourceTool">
+          <label class="text-xs font-medium text-gray-700 block mb-1">Source structure</label>
+          <select v-model="ditForm.sourceStructure"
+                  class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white"
+                  @change="ditForm.fields = []">
+            <option value="">— select —</option>
+            <option v-for="s in ditStructures" :key="s._id" :value="s.name">{{ s.name }} ({{ s.type }}/{{ s.subType }})</option>
+          </select>
+        </div>
+        <div v-if="ditForm.sourceStructure">
+          <label class="text-xs font-medium text-gray-700 block mb-2">Importable fields</label>
+          <div class="flex flex-wrap gap-x-4 gap-y-1">
+            <label v-for="f in ditFields" :key="f" class="inline-flex items-center gap-1.5 text-xs text-gray-600">
+              <input type="checkbox" :value="f" v-model="ditForm.fields" /> {{ f }}
+            </label>
+          </div>
+          <p v-if="!ditFields.length" class="text-xs text-gray-400">No fields in this structure.</p>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button @click="toggleDitForm" class="px-3 py-1.5 border border-gray-300 text-gray-600 text-xs rounded-lg">Cancel</button>
+          <button @click="saveDit" :disabled="!canSaveDit"
+                  class="px-3 py-1.5 bg-indigo-600 text-white text-xs rounded-lg disabled:opacity-50">💾 Save DIT</button>
+        </div>
+      </div>
+
+      <!-- DIT-Liste -->
+      <div v-if="toolchain.dits.length" class="space-y-2">
+        <div v-for="d in toolchain.dits" :key="d.id"
+             class="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm">
+          <div class="flex-1">
+            <div class="font-medium text-gray-700">{{ d.name }}</div>
+            <div class="text-xs text-gray-500">
+              {{ d.sourceTool }} → {{ d.sourceStructure }} · {{ d.fields.length }} field(s): {{ d.fields.join(', ') }}
+            </div>
+          </div>
+          <button @click="removeDit(d.id)" class="text-red-500 hover:text-red-700 text-xs" title="Delete DIT">🗑️</button>
+        </div>
+      </div>
+      <p v-else-if="!showDitForm" class="text-sm text-gray-400">No Data Import Types defined yet.</p>
     </div>
 
     <!-- documents used (traceability) -->
@@ -1002,6 +1080,75 @@ function structureFields(conn, s) {
 function canAdd(conn) {
   const f = form[conn.id]
   return f && f.targetField && f.selectedFields && f.selectedFields.length > 0
+}
+
+// ── Data Import Types (DIT) ──────────────────────────────────
+const showDitForm = ref(false)
+const ditForm = reactive({ name: '', sourceTool: '', sourceStructure: '', fields: [] })
+
+const ditToolOptions = computed(() => {
+  const list = toolsStore.registeredTools.length ? toolsStore.registeredTools : toolchain.placedTools
+  return [...list].sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+})
+
+const ditStructures = computed(() => (ditForm.sourceTool ? toolStructures(ditForm.sourceTool) : []))
+
+const ditFields = computed(() => {
+  const s = ditStructures.value.find(x => x.name === ditForm.sourceStructure)
+  return s ? (s.fields || []).map(f => f.name) : []
+})
+
+const canSaveDit = computed(() =>
+  ditForm.name.trim() && ditForm.sourceTool && ditForm.sourceStructure && ditForm.fields.length > 0
+)
+
+function toggleDitForm() {
+  showDitForm.value = !showDitForm.value
+  if (!showDitForm.value) resetDitForm()
+}
+
+function resetDitForm() {
+  ditForm.name = ''
+  ditForm.sourceTool = ''
+  ditForm.sourceStructure = ''
+  ditForm.fields = []
+}
+
+function saveDit() {
+  const s = ditStructures.value.find(x => x.name === ditForm.sourceStructure)
+  if (!s) return
+  toolchain.addDit({
+    name: ditForm.name.trim(),
+    sourceTool: ditForm.sourceTool,
+    sourceStructure: s.name,
+    sourceType: s.type,
+    sourceSubType: s.subType,
+    fields: [...ditForm.fields],
+  })
+  resetDitForm()
+  showDitForm.value = false
+}
+
+function removeDit(id) {
+  if (confirm('DIT wirklich löschen?')) toolchain.removeDit(id)
+}
+
+// DITs, deren Quell-Struktur zu dieser Verbindung passt (als Preset anwendbar)
+function ditPresetsFor(conn) {
+  const srcStructs = new Set(sourceStructuresFor(conn).map(s => s.name))
+  return toolchain.dits.filter(d => srcStructs.has(d.sourceStructure))
+}
+
+// Preset anwenden: getickte Felder dieser Quell-Struktur vorbefüllen
+function applyDitPreset(conn, ditId) {
+  if (!ditId) return
+  const dit = toolchain.dits.find(d => d.id === ditId)
+  if (!dit) return
+  if (!form[conn.id]) form[conn.id] = { targetField: '', forwarded: false, selectedFields: [] }
+  const prefix = dit.sourceStructure + '::'
+  const set = new Set(form[conn.id].selectedFields.filter(v => !v.startsWith(prefix)))
+  dit.fields.forEach(f => set.add(prefix + f))
+  form[conn.id].selectedFields = [...set]
 }
 
 const mappingsFor = (conn) =>
