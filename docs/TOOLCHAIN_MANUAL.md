@@ -433,10 +433,16 @@ optional, but each one improves how the Dashboard displays and reasons about you
 ### 9.2 Field naming & display
 
 Field names are read generically from the document. The Dashboard converts `camelCase` field names
-into readable headings automatically (`political` → *Political*). For a curated display name, use
-one of the reserved `FIELD_LABELS` (currently hardcoded in the Dashboard for the reference tools):
+into readable headings automatically (`political` → *Political*). The **display name is resolved
+dynamically**, in this priority order:
 
-| Field name | Displayed as |
+1. **`FIELD_LABELS`** — curated overrides in the Dashboard for the reference tools (see table below).
+2. **Structure `displayName`** — the `displayName` of each field in the tool's DocPouch structure.
+   **This is how a new tool defines its headings without changing Dashboard code**: set
+   `displayName` on the field in the structure, and the Dashboard uses it automatically.
+3. **Auto-conversion** — `camelCase` → title case.
+
+| Field name | `FIELD_LABELS` override |
 |---|---|
 | `coreElements` | Core Elements |
 | `customerSegments` | Customer Segments |
@@ -449,8 +455,8 @@ one of the reserved `FIELD_LABELS` (currently hardcoded in the Dashboard for the
 | `filterText` | Filter |
 | `targetText` | Target Customers |
 
-For new tools, prefer descriptive `camelCase` field names; add a `FIELD_LABELS` entry in the
-Dashboard if a specific heading is desired.
+For new tools, **set `displayName` on each field of the structure** in DocPouch — the Dashboard
+picks it up automatically, with no code change required.
 
 ### 9.3 Factor shape & prioritisation
 

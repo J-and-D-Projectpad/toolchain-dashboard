@@ -614,7 +614,12 @@ async function buildToolchainReport() {
       subType: struct.subType,
       doc,
       content: doc.content || {},
+      // displayName je Feld aus der Strukturdefinition (dynamisch, kein Hardcode)
+      fieldDisplay: {},
       groups: extractFactorGroups(doc.content || {}),
+    }
+    if (struct.fields && Array.isArray(struct.fields)) {
+      struct.fields.forEach(f => { if (f && f.name && f.displayName) node.fieldDisplay[f.name] = f.displayName })
     }
     tools.push(node)
     byId[placed.instanceId] = node
@@ -795,8 +800,12 @@ const FIELD_LABELS = {
   marketPopulation: 'Market Population',
   pricePerUnit: 'Price Per Unit',
 }
-function fieldLabel(field) {
+function fieldLabel(field, t) {
+  // 1) kuratierte Zuordnung im Dashboard (deine Vorgaben für die Referenz-Tools)
   if (FIELD_LABELS[field]) return FIELD_LABELS[field]
+  // 2) dynamischer displayName aus der Strukturdefinition des Tools (DocPouch) — neue Tools
+  if (t && t.fieldDisplay && t.fieldDisplay[field]) return t.fieldDisplay[field]
+  // 3) automatische camelCase->Titel Umwandlung
   return String(field).replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()).trim()
 }
 function factorsTable(r, t, factors, withProvenance) {
@@ -861,14 +870,14 @@ function groupProse(r, t, g, idx) {
   let s = ''
   if (plural) {
     const restNames = names.slice(1)
-    s = `${opener} ${fieldLabel(g.field)} factors, the highest-priority ${t.name} finding is ${first}`
+    s = `${opener} ${fieldLabel(g.field, t)} factors, the highest-priority ${t.name} finding is ${first}`
     if (restNames.length) s += `, followed by ${proseJoin(restNames)}`
     s += '.'
   } else {
     s = `${opener} is ${first}.`
   }
   if (rest.length) {
-    s += ` The full ${fieldLabel(g.field)} list is detailed below.`
+    s += ` The full ${fieldLabel(g.field, t)} list is detailed below.`
   }
   return s
 }
@@ -929,7 +938,7 @@ function synthesis(r, caseName) {
     })
   })
   picked.slice(0, 4).forEach((x, i) => {
-    lines.push(`${i + 1}. **${x.f.label}** — ${fieldLabel(x.g.field)} is the most important factor in the ${x.t.name}, and therefore deserves prioritised attention.`)
+    lines.push(`${i + 1}. **${x.f.label}** — ${fieldLabel(x.g.field, x.t)} is the most important factor in the ${x.t.name}, and therefore deserves prioritised attention.`)
   })
   return lines.join('\n')
 }
@@ -949,7 +958,7 @@ function renderMarkdown(r, caseName) {
     t.groups.forEach(g => {
       const factors = (g.factors || []).filter(f => !isEmptyFactor(f))
       if (!factors.length) return
-      md.push(`### ${titleCase(fieldLabel(g.field))}`)
+      md.push(`### ${titleCase(fieldLabel(g.field, t))}`)
       md.push(groupProse(r, t, g, gi++))
       md.push('')
       md.push(factorsTable(r, t, factors, false))
@@ -1005,7 +1014,7 @@ function renderHTML(r, caseName) {
     t.groups.forEach(g => {
       const factors = (g.factors || []).filter(f => !isEmptyFactor(f))
       if (!factors.length) return
-      h += `<h3>${esc(titleCase(fieldLabel(g.field)))}</h3>`
+      h += `<h3>${esc(titleCase(fieldLabel(g.field, t)))}</h3>`
       h += `<p>${esc(groupProse(r, t, g, gi++))}</p>`
       h += '<table><thead><tr><th>Factor</th><th>Score</th></tr></thead><tbody>'
       factors.forEach(f => {
@@ -1055,7 +1064,7 @@ function synthesisHTML(r, caseName) {
   if (!picked.length) { h += '<p><i>No scored factors available.</i></p>'; return h }
   h += '<ol>'
   picked.slice(0, 4).forEach(x => {
-    h += `<li><b>${esc(x.f.label)}</b> — ${esc(fieldLabel(x.g.field))} is the most important factor in the ${esc(x.t.name)}, and therefore deserves prioritised attention.</li>`
+    h += `<li><b>${esc(x.f.label)}</b> — ${esc(fieldLabel(x.g.field, x.t))} is the most important factor in the ${esc(x.t.name)}, and therefore deserves prioritised attention.</li>`
   })
   h += '</ol>'
   return h
