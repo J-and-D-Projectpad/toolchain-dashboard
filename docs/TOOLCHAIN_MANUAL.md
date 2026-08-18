@@ -160,6 +160,16 @@ the target tool**:
 3. Optionally mark the mapping as **forwarded** so the data keeps flowing further down the chain.
 4. **"🐾 Load Example"** builds the complete PawCam example chain and resets the links.
 
+> **Which documents a tool imports.** When a tool (e.g. DistanceCore) is opened from the Dashboard
+> workspace, it reads the **active case's toolchain** and shows:
+> - an **"⬇ Import from …"** button per upstream link, and
+> - a **chain pill** (`⬆ Vision → PESTEL → SWOT → TOWS`) listing every tool **transitively
+>   upstream** in chain order.
+>
+> On import, the tool picks the **case-matching source document** (title containing the case name,
+> e.g. "PawCam …"), falling back to the first document of that type — so the import stays within
+> the active toolchain even when several cases/documents exist.
+
 > **PawCam example (PESTEL → SWOT):** Tick PESTEL's `political`, `economic`, `social`,
 > `technological`, `environmental`, `legal` and map them to SWOT's **opportunities**.
 > The external factors become input for the SWOT analysis.
