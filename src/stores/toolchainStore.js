@@ -280,6 +280,14 @@ export const useToolchainStore = defineStore('toolchain', () => {
         }
     }
 
+    // Baut die komplette PawCam-Beispiel-Toolchain auf, WENN die Toolchain leer ist
+    // (keine Tools platziert). Wird nach dem Laden der registrierten Tools aufgerufen,
+    // damit die Referenz-Tools verfügbar sind. Erzeugt Kette + Verbindungen + DataFlow + DITs.
+    const seedIfEmpty = (allTools) => {
+        if (placedTools.value.length > 0) return false   // bereits gefüllt -> nichts tun
+        return buildExampleToolchain(allTools)
+    }
+
     // ── Speichern in localStorage ────────────────────────────
     const save = () => {
         if (!_currentCaseId) return
@@ -446,7 +454,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
         addDataFlowMapping, removeDataFlowMapping, setDataFlow, recordDocumentsUsed,
         addDit, removeDit, updateDit,
         setChainDoc, loadChainDoc, setCreatedAt,
-        applyDefaultDataFlow, applyDefaultDits, buildExampleToolchain,
+        applyDefaultDataFlow, applyDefaultDits, buildExampleToolchain, seedIfEmpty,
         getSuggestions,
         save, loadForCase
     }

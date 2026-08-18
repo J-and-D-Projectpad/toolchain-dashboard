@@ -208,6 +208,8 @@ async function loadTools() {
 onMounted(async () => {
   await loadTools()
   if (caseStore.activeCaseId) store.loadForCase(caseStore.activeCaseId, caseStore.activeCase?.toolchain)
+  // Leere Toolchain automatisch mit der PawCam-Beispielkette befüllen
+  if (toolLibrary.value.length) store.seedIfEmpty(toolLibrary.value)
 })
 
 watch(() => caseStore.activeCaseId, (id) => {

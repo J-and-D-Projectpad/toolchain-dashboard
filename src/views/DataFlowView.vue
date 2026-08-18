@@ -425,6 +425,8 @@ async function loadAll() {
   if (!caseStore.cases.length) await caseStore.loadCases()
   toolchain.loadForCase(caseStore.activeCaseId, caseStore.activeCase?.toolchain)
   if (!toolsStore.tools.length) await toolsStore.loadTools()
+  // Leere Toolchain automatisch mit der PawCam-Beispielkette befüllen
+  if (toolsStore.registeredTools.length) toolchain.seedIfEmpty(toolsStore.registeredTools)
   await loadStructures()
   await loadAllDocs()
   await loadReferencedDocs()
