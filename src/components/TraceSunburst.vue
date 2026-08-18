@@ -59,12 +59,14 @@ function esc(s) {
 function buildTree(r) {
   const colorOf = {}
   r.chain.forEach((iid, i) => { colorOf[iid] = TOOL_COLORS[i % TOOL_COLORS.length] })
-  // Ringe von innen (Kettenstart) nach außen: jede Ebene = ein Tool mit seinen Faktoren
-  let node = null
-  for (let i = r.chain.length - 1; i >= 0; i--) {
-    const t = r.byId[r.chain[i]]
-    if (!t) continue
-    const segs = t.groups.flatMap(g => g.factors.map(f => ({
+  // Flache, einheitliche Struktur: Root -> je Tool ein Knoten -> dessen Faktoren.
+  // So hat jede Ebene konsistente Kinder (kein Mischen von Blättern und Unterringen),
+  // was ECharts-Sunburst zuverlässig rendert. Die Reihenfolge = Kettenreihenfolge,
+  // Vision zuerst = innerster Ring.
+  const toolNodes = r.chain.map(iid => {
+    const t = r.byId[iid]
+    if (!t) return null
+    const segs = (t.groups || []).flatMap(g => (g.factors || []).map(f => ({
       name: f.code,
       value: 1,
       itemStyle: { color: colorOf[t.instanceId] },
@@ -74,10 +76,10 @@ function buildTree(r) {
       _desc: f.desc,
       _key: t.instanceId + '::' + f.code,
     })))
-    const kids = node ? [...segs, node] : segs
-    node = { name: t.name, children: kids }
-  }
-  return { tree: node, colorOf }
+    if (!segs.length) return null
+    return { name: t.name, children: segs, itemStyle: { color: colorOf[t.instanceId] } }
+  }).filter(Boolean)
+  return { tree: { name: 'Toolchain', children: toolNodes }, colorOf }
 }
 
 function factorSources(r, t, f) {
@@ -115,6 +117,12 @@ const option = computed(() => {
   const r = props.report
   if (!r || !r.tools?.length) return {}
   const { tree } = buildTree(r)
+  // levels: konsistente Darstellung über alle Ebenen (root = Ebene 0 = Toolchain)
+  const levels = [
+    { itemStyle: { color: '#e2e8f0' }, label: { show: false } },          // Root (Toolchain)
+    { itemStyle: { color: '#cbd5e1' }, label: { fontSize: 11, fontWeight: 600 } }, // Tools
+    { label: { fontSize: 9 } },                                            // Faktoren
+  ]
   return {
     tooltip: {
       trigger: 'item',
@@ -134,21 +142,23 @@ const option = computed(() => {
     series: [{
       type: 'sunburst',
       data: [tree],
-      radius: ['8%', '96%'],
+      radius: ['10%', '95%'],
       center: ['50%', '50%'],
-      nodeClick: 'zoomToNode',
+      nodeClick: 'rootToNode',
       emphasis: { focus: 'ancestor' },
       itemStyle: { borderColor: '#ffffff', borderWidth: 1.5 },
+      levels,
       label: {
         rotate: 'radial',
-        minAngle: 4,
+        minAngle: 5,
         color: '#1a202c',
-        fontSize: 11,
+        fontSize: 10,
         fontWeight: 600,
         formatter: (p) => {
           const name = p.name || ''
           const d = p.data || {}
-          return d._tool && d._tool === name ? name : `[${name}]`
+          if (name === 'Toolchain') return ''
+          return d._tool === name ? name : `[${name}]`
         },
       },
     }],
@@ -187,11 +197,18 @@ function onClick(params) {
     }
     emit('select', d._key)
   } else if (name) {
+    const r = props.report
+    const isTool = name === 'Toolchain' ? false : (() => {
+      for (const iid of r.chain) if (r.byId[iid] && r.byId[iid].name === name) return true
+      return false
+    })()
     detail.value = {
       code: name,
       tool: name,
       field: '',
-      label: 'Tool ring — click a factor segment in the outer ring to see its provenance',
+      label: isTool
+        ? 'Tool ring — click a factor segment in the outer ring to see its provenance'
+        : name,
       desc: '',
       sources: [],
       key: '',
