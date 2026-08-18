@@ -143,8 +143,9 @@ export const useCaseStore = defineStore('cases', () => {
         }
     }
 
-    async function saveToolchain(toolchainData) {
-        const c = activeCase.value
+    async function saveToolchain(toolchainData, caseId = null) {
+        const c = (caseId ? cases.value.find(x => x.id === caseId) : null)
+            || activeCase.value
         if (!c) return
         c.toolchain = toolchainData
         await updateCase(c)

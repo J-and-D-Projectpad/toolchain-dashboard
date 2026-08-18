@@ -3,6 +3,7 @@
 
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
+import { useCaseStore } from './caseStore.js'
 
 export const useToolchainStore = defineStore('toolchain', () => {
 
@@ -205,12 +206,13 @@ export const useToolchainStore = defineStore('toolchain', () => {
 
     // Persistiert den aktuellen Stand zusätzlich in das Case-Dokument (DocPouch),
     // damit localStorage und Case-Doc synchron bleiben (nie "verlieren").
-    // caseStore wird lazy importiert, um Zirkular-Imports zu vermeiden.
     const persistToCaseDoc = async () => {
         if (!_currentCaseId) return
-        const { useCaseStore } = await import('./caseStore.js')
         const caseStore = useCaseStore()
-        if (!caseStore.activeCase) return
+        if (!caseStore.cases.length) {
+            try { await caseStore.loadCases() } catch (e) { return }
+        }
+        if (!caseStore.cases.length) return
         const content = {
             placedTools: JSON.parse(JSON.stringify(placedTools.value)),
             connections: JSON.parse(JSON.stringify(connections.value)),
@@ -219,7 +221,11 @@ export const useToolchainStore = defineStore('toolchain', () => {
             dits: JSON.parse(JSON.stringify(dits.value)),
             createdAt: createdAt.value,
         }
-        await caseStore.saveToolchain(content)
+        try {
+            await caseStore.saveToolchain(content, _currentCaseId)
+        } catch (e) {
+            console.warn('persistToCaseDoc fehlgeschlagen:', e)
+        }
     }
 
     function storageKey() {
