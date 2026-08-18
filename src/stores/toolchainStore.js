@@ -185,6 +185,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
         applyDefaultDataFlow()
         applyDefaultDits()
         save()
+        persistToCaseDoc()
         return true
     }
 
@@ -203,14 +204,34 @@ export const useToolchainStore = defineStore('toolchain', () => {
     const createdAt     = ref('')     // Erstellungszeitpunkt der Toolchain (ISO, editierbar)
     let _currentCaseId  = null
 
+    // Persistiert den aktuellen Stand zusätzlich in das Case-Dokument (DocPouch),
+    // damit localStorage und Case-Doc synchron bleiben (nie "verlieren").
+    // caseStore wird lazy importiert, um Zirkular-Imports zu vermeiden.
+    const persistToCaseDoc = async () => {
+        if (!_currentCaseId) return
+        const { useCaseStore } = await import('./caseStore.js')
+        const caseStore = useCaseStore()
+        if (!caseStore.activeCase) return
+        const content = {
+            placedTools: JSON.parse(JSON.stringify(placedTools.value)),
+            connections: JSON.parse(JSON.stringify(connections.value)),
+            dataFlow: JSON.parse(JSON.stringify(dataFlow.value)),
+            documentsUsed: JSON.parse(JSON.stringify(documentsUsed.value)),
+            dits: JSON.parse(JSON.stringify(dits.value)),
+            createdAt: createdAt.value,
+        }
+        await caseStore.saveToolchain(content)
+    }
+
     function storageKey() {
         return 'toolchain-workspace-' + (_currentCaseId || 'default')
     }
 
-    // ── Laden aus localStorage ───────────────────────────────
-    const loadForCase = (caseId) => {
+    // ── Laden aus localStorage (Fallback: Case-Dokument in DocPouch) ──
+    const loadForCase = (caseId, fallbackChain = null) => {
         _currentCaseId = caseId
         const key = storageKey()
+        let loaded = false
         try {
             const raw = localStorage.getItem(key)
             if (raw) {
@@ -231,20 +252,24 @@ export const useToolchainStore = defineStore('toolchain', () => {
                 nextDitId.value    = saved.nextDitId    || 1
                 lastSaved.value    = saved.savedAt      || ''
                 createdAt.value    = saved.createdAt    || saved.savedAt || ''
-            } else {
-                placedTools.value  = []
-                connections.value  = []
-                dataFlow.value     = []
-                documentsUsed.value= {}
-                dits.value         = []
-                nextId.value       = 1
-                nextConnId.value   = 1
-                nextDitId.value    = 1
-                lastSaved.value    = ''
-                createdAt.value    = ''
+                loaded = true
             }
         } catch (e) {
             console.warn('Toolchain konnte nicht geladen werden:', e)
+        }
+        // Fallback: kein localStorage-Eintrag, aber der Case-Doc hat eine Toolchain -> daraus laden
+        if (!loaded) {
+            const fc = fallbackChain || null
+            placedTools.value   = (fc && fc.placedTools)   || []
+            connections.value   = (fc && fc.connections)   || []
+            dataFlow.value      = (fc && fc.dataFlow)      || []
+            documentsUsed.value = (fc && fc.documentsUsed) || {}
+            dits.value          = (fc && fc.dits)          || []
+            nextId.value        = (fc && fc.nextId)        || 1
+            nextConnId.value    = (fc && fc.nextConnId)    || 1
+            nextDitId.value     = (fc && fc.nextDitId)     || 1
+            lastSaved.value     = ''
+            createdAt.value     = (fc && fc.createdAt)     || ''
         }
         // Standard-Datenfluss (PawCam-Beispiel) einfügen, wenn Verbindungen ohne Mappings existieren
         if (connections.value.length && dataFlow.value.length === 0) {
@@ -280,8 +305,13 @@ export const useToolchainStore = defineStore('toolchain', () => {
         }
     }
 
-    // Auto-save: bei jeder Änderung sofort speichern
+    // Auto-save: bei jeder Änderung sofort (localStorage) + debounced (Case-Doc in DocPouch)
     watch([placedTools, connections, dataFlow, documentsUsed, dits], save, { deep: true })
+    let _docSaveTimer = null
+    watch([placedTools, connections, dataFlow, documentsUsed, dits], () => {
+        if (_docSaveTimer) clearTimeout(_docSaveTimer)
+        _docSaveTimer = setTimeout(() => { persistToCaseDoc() }, 800)
+    }, { deep: true })
 
     // ── Actions ──────────────────────────────────────────────
     const addTool = (tool) => {
@@ -311,6 +341,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
         nextId.value      = 1
         nextConnId.value  = 1
         nextDitId.value   = 1
+        persistToCaseDoc()
     }
 
     // ── Data Import Templates (DIT) ───────────────────────────

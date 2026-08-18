@@ -423,7 +423,7 @@ function cachedByType(type, subType) {
 
 async function loadAll() {
   if (!caseStore.cases.length) await caseStore.loadCases()
-  toolchain.loadForCase(caseStore.activeCaseId)
+  toolchain.loadForCase(caseStore.activeCaseId, caseStore.activeCase?.toolchain)
   if (!toolsStore.tools.length) await toolsStore.loadTools()
   await loadStructures()
   await loadAllDocs()

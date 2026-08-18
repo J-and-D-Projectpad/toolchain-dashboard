@@ -243,11 +243,11 @@ const edgeInfoLabel = (conn) => {
 
 onMounted(async () => {
   await loadTools()
-  if (caseStore.activeCaseId) store.loadForCase(caseStore.activeCaseId)
+  if (caseStore.activeCaseId) store.loadForCase(caseStore.activeCaseId, caseStore.activeCase?.toolchain)
 })
 
 watch(() => caseStore.activeCaseId, (id) => {
-  if (id) store.loadForCase(id)
+  if (id) store.loadForCase(id, caseStore.activeCase?.toolchain)
 })
 
 // ── Tool Aktionen ──
