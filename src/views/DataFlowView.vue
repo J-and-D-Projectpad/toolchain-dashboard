@@ -782,6 +782,23 @@ function isEmptyFactor(f) {
 function rank(f) { return f?.score == null ? -Infinity : f.score }
 
 // #4 Listen als Markdown-Tabelle statt quotierter Semikolon-Kette
+// Spezielle, lesbare Feld-Labels (camelCase-Feldname -> Anzeigename)
+const FIELD_LABELS = {
+  samPercentage: 'SAM Percentage',
+  filterText: 'Filter',
+  targetText: 'Target Customers',
+  coreElements: 'Core Elements',
+  customerSegments: 'Customer Segments',
+  verticalIntegration: 'Vertical Integration',
+  marketName: 'Market Name',
+  marketSector: 'Market Sector',
+  marketPopulation: 'Market Population',
+  pricePerUnit: 'Price Per Unit',
+}
+function fieldLabel(field) {
+  if (FIELD_LABELS[field]) return FIELD_LABELS[field]
+  return String(field).replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()).trim()
+}
 function factorsTable(r, t, factors, withProvenance) {
   const rows = (factors || []).filter(f => !isEmptyFactor(f))
   if (!rows.length) return ''
@@ -844,14 +861,14 @@ function groupProse(r, t, g, idx) {
   let s = ''
   if (plural) {
     const restNames = names.slice(1)
-    s = `${opener} ${g.field} factors, the highest-priority ${t.name} finding is ${first}`
+    s = `${opener} ${fieldLabel(g.field)} factors, the highest-priority ${t.name} finding is ${first}`
     if (restNames.length) s += `, followed by ${proseJoin(restNames)}`
     s += '.'
   } else {
     s = `${opener} is ${first}.`
   }
   if (rest.length) {
-    s += ` The full ${g.field} list is detailed below.`
+    s += ` The full ${fieldLabel(g.field)} list is detailed below.`
   }
   return s
 }
@@ -880,10 +897,20 @@ function capitalize(s) {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s
 }
 
+// #2 Großschreibung aller Kapitelüberschriften (Title Case)
+const TITLE_CASE_SKIP = new Set(['and', 'or', 'of', 'the', 'a', 'an', 'in', 'on', 'for', 'to', 'with', 'from', 'vs'])
+function titleCase(s) {
+  if (!s) return s
+  return String(s).split(/\s+/).map((w, i) => {
+    if (i !== 0 && TITLE_CASE_SKIP.has(w.toLowerCase())) return w.toLowerCase()
+    return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()
+  }).join(' ')
+}
+
 // #6 Synthese/Empfehlungen am Ende
 function synthesis(r, caseName) {
   const lines = []
-  lines.push(`## Recommended priorities`)
+  lines.push(`## ${titleCase('Recommended Priorities')}`)
   lines.push(`Based on the highest-scored factors and the distance-from-core assessment, the following priorities are recommended for ${caseName || 'the company'}:`)
   lines.push('')
   // Je Kategorie (Feld) den höchstbewerteten Faktor wählen, in Kettenreihenfolge (Entscheidungen zuerst)
@@ -902,7 +929,7 @@ function synthesis(r, caseName) {
     })
   })
   picked.slice(0, 4).forEach((x, i) => {
-    lines.push(`${i + 1}. **${x.f.label}** — ${x.g.field} is the most important factor in the ${x.t.name}, and therefore deserves prioritised attention.`)
+    lines.push(`${i + 1}. **${x.f.label}** — ${fieldLabel(x.g.field)} is the most important factor in the ${x.t.name}, and therefore deserves prioritised attention.`)
   })
   return lines.join('\n')
 }
@@ -910,18 +937,19 @@ function synthesis(r, caseName) {
 function renderMarkdown(r, caseName) {
   const md = []
   const names = r.chain.map(iid => r.byId[iid]?.name).filter(Boolean)
-  md.push(`# Strategic Assessment — ${caseName || 'Toolchain'}\n`)
-  md.push(`## Executive summary`)
+  md.push(`# ${titleCase(`Strategic Assessment — ${caseName || 'Toolchain'}`)}\n`)
+  md.push(`## ${titleCase('Executive Summary')}`)
   md.push(execSummary(r, caseName, names) + '\n')
   let gi = 0
   r.chain.forEach(iid => {
     const t = r.byId[iid]
     if (!t) return
-    md.push(`## ${t.name}`)
+    md.push(`## ${titleCase(t.name)}`)
     md.push(capitalize(sectionIntro(t)) + '\n')
     t.groups.forEach(g => {
       const factors = (g.factors || []).filter(f => !isEmptyFactor(f))
       if (!factors.length) return
+      md.push(`### ${titleCase(fieldLabel(g.field))}`)
       md.push(groupProse(r, t, g, gi++))
       md.push('')
       md.push(factorsTable(r, t, factors, false))
@@ -930,7 +958,7 @@ function renderMarkdown(r, caseName) {
   })
   md.push(synthesis(r, caseName))
   // ── Traceability (Anhang, nur explizite Herkunft) ──
-  md.push(`\n## Traceability (appendix)`)
+  md.push(`\n## ${titleCase('Traceability (Appendix)')}`)
   md.push(`Each factor and the upstream factors it was explicitly derived from:\n`)
   let any = false
   r.chain.forEach(iid => {
@@ -952,29 +980,32 @@ function renderHTML(r, caseName) {
   const names = r.chain.map(iid => r.byId[iid]?.name).filter(Boolean)
   let h = `<html><head><title>Strategic Assessment — ${esc(caseName || 'Toolchain')}</title>
     <style>
+      @page{margin:16mm 14mm}
       body{font-family:Georgia,'Times New Roman',serif;margin:30px;color:#222;line-height:1.7;max-width:900px}
-      h1{color:#2b6cb0;border-bottom:2px solid #2b6cb0;padding-bottom:6px;font-family:Helvetica,Arial,sans-serif}
-      h2{color:#2c3e50;margin-top:30px;border-bottom:1px solid #eee;padding-bottom:4px;font-family:Helvetica,Arial,sans-serif}
-      h3{color:#2b6cb0;margin-top:20px;font-family:Helvetica,Arial,sans-serif}
+      h1{color:#2b6cb0;border-bottom:2px solid #2b6cb0;padding-bottom:6px;font-family:Helvetica,Arial,sans-serif;text-transform:uppercase}
+      h2{color:#2c3e50;margin-top:30px;border-bottom:1px solid #eee;padding-bottom:4px;font-family:Helvetica,Arial,sans-serif;text-transform:uppercase}
+      h3{color:#2b6cb0;margin-top:20px;font-family:Helvetica,Arial,sans-serif;text-transform:uppercase}
       p{margin:8px 0;text-align:justify}
       table{border-collapse:collapse;width:100%;font-size:12px;font-family:Helvetica,Arial,sans-serif;margin:8px 0}
       th,td{border:1px solid #d1d5db;padding:4px 8px;text-align:left;vertical-align:top}
       th{background:#f6f8fa}
-      @media print{body{margin:12mm}}
+      .pagefooter{position:fixed;bottom:0;left:0;right:0;text-align:right;font-size:10px;color:#666;font-family:Helvetica,Arial,sans-serif;padding:0 10px 6px 0}
+      @media print{body{margin:0} .pagefooter{display:block}}
     </style></head><body>
+    <div class="pagefooter">Page <span class="page"></span>/<span class="topage"></span></div>
     <h1>Strategic Assessment — ${esc(caseName || 'Toolchain')}</h1>
-    <h2>Executive summary</h2>
+    <h2>Executive Summary</h2>
     <p>${esc(execSummary(r, caseName, names))}</p>`
   let gi = 0
   r.chain.forEach(iid => {
     const t = r.byId[iid]
     if (!t) return
-    h += `<h2>${esc(t.name)}</h2>`
+    h += `<h2>${esc(titleCase(t.name))}</h2>`
     h += `<p>${esc(capitalize(sectionIntro(t)))}</p>`
     t.groups.forEach(g => {
       const factors = (g.factors || []).filter(f => !isEmptyFactor(f))
       if (!factors.length) return
-      h += `<h3>${esc(g.field)}</h3>`
+      h += `<h3>${esc(titleCase(fieldLabel(g.field)))}</h3>`
       h += `<p>${esc(groupProse(r, t, g, gi++))}</p>`
       h += '<table><thead><tr><th>Factor</th><th>Score</th></tr></thead><tbody>'
       factors.forEach(f => {
@@ -985,7 +1016,7 @@ function renderHTML(r, caseName) {
     })
   })
   h += synthesisHTML(r, caseName)
-  h += `<h2>Traceability (appendix)</h2>`
+  h += `<h2>${esc(titleCase('Traceability (Appendix)'))}</h2>`
   h += `<table><thead><tr><th>Factor</th><th>← Explicit sources</th></tr></thead><tbody>`
   let any = false
   r.chain.forEach(iid => {
@@ -1024,7 +1055,7 @@ function synthesisHTML(r, caseName) {
   if (!picked.length) { h += '<p><i>No scored factors available.</i></p>'; return h }
   h += '<ol>'
   picked.slice(0, 4).forEach(x => {
-    h += `<li><b>${esc(x.f.label)}</b> — ${esc(x.g.field)} is the most important factor in the ${esc(x.t.name)}, and therefore deserves prioritised attention.</li>`
+    h += `<li><b>${esc(x.f.label)}</b> — ${esc(fieldLabel(x.g.field))} is the most important factor in the ${esc(x.t.name)}, and therefore deserves prioritised attention.</li>`
   })
   h += '</ol>'
   return h
