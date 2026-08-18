@@ -18,7 +18,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
         },
         {
             sourceTool: 'PESTEL', targetTool: 'SWOT',
-            sourceStructure: 'PESTLE � Stakeholder Input', sourceType: 11, sourceSubType: 1,
+            sourceStructure: 'PESTLE Stakeholder Input', sourceType: 11, sourceSubType: 1,
             targetField: 'opportunities',
             fieldMappings: [
                 { source: 'political', target: 'opportunities' },
