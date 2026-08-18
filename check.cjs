@@ -1,0 +1,26 @@
+const puppeteer = require('puppeteer-core')
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+;(async () => {
+  const browser = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] })
+  const page = await browser.newPage()
+  page.on('dialog', (d) => d.accept().catch(() => {}))
+  await page.setViewport({ width: 1500, height: 950 })
+  await page.goto('https://tapassio.pantek.ch/Dashboard/', { waitUntil: 'networkidle2', timeout: 60000 })
+  await sleep(2500)
+  const btns = await page.$$('button')
+  for (const b of btns) { const t = await b.evaluate((el) => el.innerText); if (/Sign in with DocPouch/i.test(t)) { await b.click(); break } }
+  await sleep(6000)
+  const inputs = await page.$$('input')
+  if (inputs.length >= 2) { await inputs[0].click({ clickCount: 3 }); await inputs[0].type('admin'); await inputs[1].click({ clickCount: 3 }); await inputs[1].type('adminSecret') }
+  const sub = await page.$('button[type=submit], input[type=submit]')
+  if (sub) await sub.click()
+  await sleep(9000)
+  // Workspace-Seite
+  await page.goto('https://tapassio.pantek.ch/Dashboard/#/', { waitUntil: 'networkidle2', timeout: 60000 })
+  await sleep(5000)
+  const ws = await page.evaluate(() => document.body.innerText.slice(0, 1200))
+  console.log('=== WORKSPACE ===')
+  console.log(ws)
+  await browser.close()
+  process.exit(0)
+})().catch((e) => { console.error('FATAL', e); process.exit(1) })

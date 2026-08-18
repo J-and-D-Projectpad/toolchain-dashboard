@@ -107,7 +107,7 @@ async function saveChain() {
 }
 
 function loadChain() {
-  if (caseStore.activeCaseId) toolchain.loadForCase(caseStore.activeCaseId)
+  if (caseStore.activeCaseId) toolchain.loadForCase(caseStore.activeCaseId, caseStore.activeCase?.toolchain)
 }
 
 function clearChain() {
