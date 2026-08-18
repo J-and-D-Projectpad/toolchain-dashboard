@@ -416,7 +416,90 @@ automatically in the **Trace Sunburst** (one ring per tool in chain order), the 
 
 ---
 
-## 9. Tips for Master-level coursework
+## 9. Developing & integrating a new tool
+
+The Dashboard is **tool-agnostic**: a new tool appears in the report, traces and exports **without
+changing Dashboard code**. To integrate a tool properly, follow these conventions — most are
+optional, but each one improves how the Dashboard displays and reasons about your data.
+
+### 9.1 Register the tool & its structures
+
+1. Use **➕ Add Tool** in the Dashboard (in-app Tool Manager) to register the tool (name, URL,
+   icon, responsible) in DocPouch.
+2. Define its **data structures** (`type`/`subType` + fields) so the Dashboard can resolve the
+   tool's documents (see § 8 — structure resolution).
+3. Assign the structures to the tool (input = what it receives, output = what it produces).
+
+### 9.2 Field naming & display
+
+Field names are read generically from the document. The Dashboard converts `camelCase` field names
+into readable headings automatically (`political` → *Political*). For a curated display name, use
+one of the reserved `FIELD_LABELS` (currently hardcoded in the Dashboard for the reference tools):
+
+| Field name | Displayed as |
+|---|---|
+| `coreElements` | Core Elements |
+| `customerSegments` | Customer Segments |
+| `verticalIntegration` | Vertical Integration |
+| `marketName` | Market Name |
+| `marketSector` | Market Sector |
+| `marketPopulation` | Market Population |
+| `pricePerUnit` | Price Per Unit |
+| `samPercentage` | SAM Percentage |
+| `filterText` | Filter |
+| `targetText` | Target Customers |
+
+For new tools, prefer descriptive `camelCase` field names; add a `FIELD_LABELS` entry in the
+Dashboard if a specific heading is desired.
+
+### 9.3 Factor shape & prioritisation
+
+Each factor is an object in an **array field**. To let the Dashboard narrate and prioritise it:
+
+```js
+{
+  "text": "…",            // or "factorText"/"title" — the factor content
+  "description": "…",     // optional
+  "code": "F1",           // optional stable id used in traces
+  "priority": 3,          // or "score"/"magnitude"/"relevance"/"rating" (number)
+  "category": "…",        // or "bucket" — optional grouping label
+  "_from": { "docId": "…", "id": "…", "code": "…" },  // optional provenance
+  "linkedFactors": ["…"], // optional: IDs/codes of upstream factors this derives from
+  "linkedStrategies": ["…"]
+}
+```
+
+The Dashboard uses `priority` (falling back to `score`/`magnitude`/`relevance`/`rating`) to
+**sort factors** and narrate only the top ones. Fields with empty/`{}` values are skipped.
+
+### 9.4 Provenance — the key to "why"
+
+To make decisions traceable back to upstream factors, link a factor to its source:
+
+- **`_from`** — precise, factor-level: points to a specific factor in another document
+  (`docId` + `id`/`code`). E.g. a SWOT opportunity derived from a PESTEL factor.
+- **`linkedFactors` / `linkedStrategies`** — the IDs/codes of the upstream factors this decision
+  is built on. E.g. a TOWS strategy lists its SWOT factors.
+- Otherwise the Dashboard falls back to the **data-flow field mappings** (`source → target`) as a
+  coarse source.
+
+Provenance is shown in the **Trace Path**, **Lineage Graph**, **Sunburst** detail and the
+**Traceability appendix** of the strategy report.
+
+### 9.5 Data Import Templates (DIT)
+
+Define reusable **Data Import Templates** (source tool & structure → target tool → field mapping)
+so downstream tools can apply your tool's data in one click. The Dashboard builds the chain and
+report from these mappings automatically.
+
+### 9.6 Header / Footer
+
+Reuse the shared `ToolHeader` / `ToolFooter` components (see § 7) so the tool matches the Toolchain
+look and shows the DocPouch / configuration status in the footer.
+
+---
+
+## 10. Tips for Master-level coursework
 
 - **Always work inside a case** (e.g., PawCam) so the toolchain document is persisted to DocPouch.
 - **Define data-flow mappings explicitly** in the Data Flow view — they make the chain reproducible
