@@ -270,16 +270,31 @@ const removeConnection = (id) => store.removeConnection(id)
 const removeTool = (instanceId) => store.removeTool(instanceId)
 
 // ── Bezier Kurven ──
+// Positionen werden IMMER aus placedTools gelöst (per instanceId), damit Pfeile
+// mitgezogen werden, wenn eine Kachel verschoben wird — unabhängig davon, ob
+// connections[].startTool dieselbe Objekt-Referenz ist (nach Laden aus Storage nicht).
+const placedById = () => {
+  const m = {}
+  placedTools.value.forEach(t => { m[t.instanceId] = t })
+  return m
+}
+
 const bezierPath = (conn) => {
-  const x1 = conn.startTool.x + TOOL_W / 2, y1 = conn.startTool.y + TOOL_H / 2
-  const x2 = conn.endTool.x   + TOOL_W / 2, y2 = conn.endTool.y   + TOOL_H / 2
+  const p = placedById()
+  const a = p[conn.startId], b = p[conn.endId]
+  if (!a || !b) return ''
+  const x1 = a.x + TOOL_W / 2, y1 = a.y + TOOL_H / 2
+  const x2 = b.x + TOOL_W / 2, y2 = b.y + TOOL_H / 2
   const offset = Math.max(80, Math.abs(x2 - x1) * 0.5)
   return `M ${x1} ${y1} C ${x1+offset} ${y1}, ${x2-offset} ${y2}, ${x2} ${y2}`
 }
 
 const bezierMid = (conn) => {
-  const x1 = conn.startTool.x + TOOL_W / 2, y1 = conn.startTool.y + TOOL_H / 2
-  const x2 = conn.endTool.x   + TOOL_W / 2, y2 = conn.endTool.y   + TOOL_H / 2
+  const p = placedById()
+  const a = p[conn.startId], b = p[conn.endId]
+  if (!a || !b) return { x: 0, y: 0 }
+  const x1 = a.x + TOOL_W / 2, y1 = a.y + TOOL_H / 2
+  const x2 = b.x + TOOL_W / 2, y2 = b.y + TOOL_H / 2
   const offset = Math.max(80, Math.abs(x2 - x1) * 0.5)
   const cx1 = x1 + offset, cx2 = x2 - offset
   return {
