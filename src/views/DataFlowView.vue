@@ -275,7 +275,12 @@
       <div v-if="reportStatus === 'loading'" class="text-amber-700">⏳ Loading documents …</div>
       <div v-else-if="reportStatus === 'error'" class="text-red-600 font-medium">⚠ Error: {{ reportError }}</div>
       <div v-else-if="reportSummary" class="text-gray-700">
-        <div class="font-medium mb-1">📊 Report status <span class="text-green-600">✓ loaded</span></div>
+        <div class="font-medium mb-1">
+          📊 Report status <span class="text-green-600">✓ loaded</span>
+          <span class="ml-2 text-[11px] px-2 py-0.5 bg-gray-200 text-gray-700 rounded-full" title="Build-Version aus version.json (Cache-Buster)">
+            build v{{ appVersion }}
+          </span>
+        </div>
         <div class="flex flex-wrap gap-x-4 gap-y-0.5 text-xs">
           <span>Case: <b>{{ reportSummary.case }}</b></span>
           <span v-if="reportSummary.chain" class="max-w-full">Chain: <b>{{ reportSummary.chain }}</b></span>
@@ -285,7 +290,11 @@
 
     <!-- Trace-Sunburst (Ringe: Vision im Zentrum -> Werte -> PESTEL -> SWOT -> TOWS -> …) -->
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
-      <h3 class="text-base font-semibold text-gray-800 mb-1">🎡 Trace Sunburst <span class="text-xs text-gray-400 font-normal">(all factors — Vision in the center, rings outward)</span></h3>
+      <h3 class="text-base font-semibold text-gray-800 mb-1">🎡 Trace Sunburst <span class="text-xs text-gray-400 font-normal">(all factors — Vision in the center, rings outward)</span>
+        <span v-if="reportSummary?.factors" class="ml-2 text-[11px] px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full" title="Anzahl der Faktoren im Report">
+          {{ reportSummary.factors }} factors
+        </span>
+      </h3>
       <p class="text-xs text-gray-500 mb-2">
         Click a segment to zoom into it (the rest fades). Click a factor to open its path below.
       </p>
@@ -1111,6 +1120,19 @@ const traceOptionsList = ref([])
 const reportStatus = ref('loading')
 const reportError = ref('')
 
+// Versions-Info (sichtbarer Debug-Badge): liest version.json zur Laufzeit
+const appVersion = ref('…')
+async function loadAppVersion() {
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}version.json?cb=${Date.now()}`, { cache: 'no-store' })
+    const data = await res.json()
+    appVersion.value = data?.version || '?'
+  } catch (e) {
+    appVersion.value = 'unknown'
+  }
+}
+loadAppVersion()
+
 function factorRef(r, key) {
   if (!key) return null
   const [iid, code] = key.split('::')
@@ -1167,8 +1189,10 @@ async function loadTraceTree() {
 const reportSummary = computed(() => {
   if (!traceReport.value) return null
   const r = traceReport.value
+  const factors = r.tools.reduce((n, t) => n + t.groups.reduce((m, g) => m + (g.factors || []).length, 0), 0)
   return {
     case: caseStore.activeCase?.name || '—',
+    factors,
     chain: r.chain.map(iid => {
       const t = r.byId[iid]
       return t ? `${t.name} (${t.groups.reduce((n, g) => n + g.factors.length, 0)} factors)` : null
