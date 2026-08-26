@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { loadDocuments } from '../services/docpouchService.js'
 import toolsData from '../data/management-tools.json'
+import { toolUrlFromSlug, slugFromUrl } from '../utils/toolBase.js'
 
 export const TOOL_DOC_TYPE    = 0
 export const TOOL_DOC_SUBTYPE = 0
@@ -19,7 +20,17 @@ export const isDashboardTool = (t) =>
 const isConfigDoc = (t) =>
   !!(t && t.tool && !t.url)
 
-const normalizeUrl = (u) => (u || '').replace(/\/+$/, '')
+function enrichTool(t) {
+    // Tool-URL dynamisch aus dem Slug (Deploy-Ort) – keine hartkodierte Domain.
+    // Nur falls kein Slug vorhanden ist, wird eine ggf. hinterlegte absolute URL genutzt.
+    const toolUrl = t.slug
+        ? toolUrlFromSlug(t.slug)
+        : (t.url && /^https?:\/\//i.test(t.url)) ? t.url
+        : (t.toolUrl && /^https?:\/\//i.test(t.toolUrl)) ? t.toolUrl
+        : ''
+    const link = (t.link && /^https?:\/\//i.test(t.link)) ? t.link : (t.link || toolUrl)
+    return { ...t, toolUrl, link }
+}
 
 export const useToolsStore = defineStore('tools', () => {
 
@@ -49,18 +60,15 @@ export const useToolsStore = defineStore('tools', () => {
         try {
             const docs = await loadDocuments(TOOL_DOC_TYPE, TOOL_DOC_SUBTYPE)
             if (docs.length) {
-                const regByUrl = new Map()
-                toolsData.tools.forEach(t => regByUrl.set(normalizeUrl(t.toolUrl), t))
+                const regBySlug = new Map()
+                toolsData.tools.forEach(t => regBySlug.set(t.slug, t))
                 tools.value = docs.map(doc => {
                     const content = typeof doc.content === 'string'
                         ? JSON.parse(doc.content)
                         : doc.content
-                    const reg = regByUrl.get(normalizeUrl(content.toolUrl || content.url))
-                    return {
-                        docId: doc._id,
-                        ...(reg || {}),
-                        ...content
-                    }
+                    const slug = slugFromUrl(content.url || content.toolUrl) || content.slug
+                    const reg = (slug && regBySlug.get(slug)) || null
+                    return enrichTool({ docId: doc._id, ...(reg || {}), ...content })
                 })
             } else {
                 fallbackToJson()
@@ -75,7 +83,7 @@ export const useToolsStore = defineStore('tools', () => {
     }
 
     function fallbackToJson() {
-        tools.value = toolsData.tools.map(t => ({ ...t }))
+        tools.value = toolsData.tools.map(t => enrichTool({ ...t }))
         console.log('toolsStore: ' + tools.value.length + ' Tools aus management-tools.json geladen')
     }
 
