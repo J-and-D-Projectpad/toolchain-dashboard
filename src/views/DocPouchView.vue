@@ -69,10 +69,11 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { loadDocuments } from '@/services/docpouchService.js'
 import { DOC_TYPES } from '@/services/setupDocPouch.js'
+import { toolchainToolBase } from '@/utils/toolBase.js'
 
 const router = useRouter()
 
-const BASE = 'https://tapassio.pantek.ch/tc'
+const BASE = toolchainToolBase()
 
 const docTypes = ref([
   { name: 'VisionMissionValues', description: 'Vision, Mission and Corporate Values', route: '/vision',        toolUrl: `${BASE}/VisionMissionValues/`, docType: DOC_TYPES.VISION_MISSION_VALUES, documents: [] },

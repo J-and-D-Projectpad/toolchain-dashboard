@@ -25,7 +25,7 @@ export const OIDC_CONFIG = {
     issuer:      `${DOCPOUCH_URL}/oidc`,
     clientId:    CLIENT_ID,
 
-    redirectUri: window.location.origin + '/Dashboard/',
+    redirectUri: window.location.origin + import.meta.env.BASE_URL,
     scope:       'openid profile email offline_access',
 }
 
