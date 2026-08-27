@@ -481,7 +481,7 @@ function toolStructures(name) {
 function targetFields(instanceId) {
   const set = new Set()
   toolStructures(toolName(instanceId)).forEach(s => {
-    ;(s.fields || []).forEach(f => set.add(f.name))
+    (s.fields || []).forEach(f => set.add(f.name))
   })
   return [...set]
 }

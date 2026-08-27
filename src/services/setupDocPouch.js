@@ -1,4 +1,4 @@
-import { loadDocuments, saveDocument, listStructures, createStructure } from './docpouchService.js'
+import { loadDocuments, saveDocument, listStructures, createStructure, updateStructure } from './docpouchService.js'
 import toolsData from '../data/management-tools.json'
 
 const TOOL_DOC_TYPE    = 0
@@ -60,8 +60,8 @@ const TOOL_STRUCTURES = [
   {
     title: 'Scoring',
     fields: [
+      { name: 'alternatives', label: 'Alternatives', type: 'string', multi: true, icon: '🎯', placeholder: 'Alternative…' },
       { name: 'criteria', label: 'Criteria', type: 'string', multi: true, icon: '📋', placeholder: 'Criterion…' },
-      { name: 'options', label: 'Options', type: 'string', multi: true, icon: '🎯', placeholder: 'Option…' },
       { name: 'scores', label: 'Ratings', type: 'string', multi: true, icon: '📊', placeholder: 'Rating…' },
     ]
   },
@@ -111,6 +111,24 @@ async function seedStructures() {
     } catch (e) {
       console.warn('Struktur', s.title, 'nicht angelegt:', e.message)
     }
+  }
+
+  // Migration: Scoring-Struktur – veraltetes Feld "options" -> "alternatives"
+  // (die PawCam-Beispieldaten und management-tools.json verwenden "alternatives").
+  try {
+    const scoring = existing.find(e => e.name === 'Scoring' || e.title === 'Scoring')
+    if (scoring) {
+      const fields = scoring.fields || []
+      if (fields.some(f => f.name === 'options') && !fields.some(f => f.name === 'alternatives')) {
+        const migrated = fields.map(f => f.name === 'options'
+            ? { ...f, name: 'alternatives', label: f.label ?? f.displayName ?? 'Alternatives' }
+            : f)
+        await updateStructure(scoring._id, scoring.title || 'Scoring', migrated)
+        console.log('Scoring-Struktur migriert: options -> alternatives')
+      }
+    }
+  } catch (e) {
+    console.warn('Scoring-Struktur-Migration fehlgeschlagen:', e.message)
   }
 }
 

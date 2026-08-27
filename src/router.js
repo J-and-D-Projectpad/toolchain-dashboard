@@ -18,6 +18,6 @@ const routes = [
 ]
 
 export default createRouter({
-    history: createWebHashHistory('/Dashboard/'),
+    history: createWebHashHistory('/tc/Dashboard/'),
     routes
 })

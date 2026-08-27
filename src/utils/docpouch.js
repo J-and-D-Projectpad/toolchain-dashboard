@@ -19,7 +19,7 @@ const IS_LOCAL = DOCPOUCH_URL.startsWith('http://localhost')
 
 const CLIENT_ID = IS_LOCAL
     ? 'tKzxHjHwGVZQby_LYItBGEdse77YVv8Od01W8UNHBp_'   // lokal registriert (localhost:3030)
-    : 'jy5tBsrF9quMzxHP9P2vjOr2NAEpW_eca8NyTNh9zAU'   // Produktions-Registrierung (docpouch.pantek.app)
+    : 'DEqgmCisexIsrPGFKZfcLqjUd9uCQcGgY9IJh3n2vXp'   // Produktions-Registrierung (docpouch.pantek.app) - /tc/Dashboard/ redirect
 
 export const OIDC_CONFIG = {
     issuer:      `${DOCPOUCH_URL}/oidc`,

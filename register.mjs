@@ -3,8 +3,8 @@
 // Voraussetzung: DocPouch läuft auf http://localhost:3030
 
 const DOCPOUCH_URL        = 'http://localhost:3030'
-const REDIRECT_URI        = 'http://localhost:5173/Dashboard/'
-const REDIRECT_URI_PROD   = 'https://tapassio.pantek.ch/Dashboard/'
+const REDIRECT_URI        = 'http://localhost:5173/tc/Dashboard/'
+const REDIRECT_URI_PROD   = 'https://tapassio.pantek.ch/tc/Dashboard/'
 const REGISTRATION_TOKEN  = 'mein-lokales-test-token-123'
 
 async function register() {
