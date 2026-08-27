@@ -540,7 +540,23 @@ function toolOutputStructure(placed) {
   const structs = toolStructures(placed.name)
   if (structs.length) {
     const byName = structs.find(s => (s.name || '').toLowerCase().includes(placed.name.toLowerCase()))
-    return byName || structs[0]
+    const first = byName || structs[0]
+    // Robust, data-driven selection: prefer a candidate structure that actually has a document
+    // for the active case, instead of blindly taking the first name match (which can be an
+    // empty/placeholder structure with no content). Still fully dynamic — no hard-coded types.
+    const caseName = (caseStore.activeCase?.name || '').toLowerCase()
+    const withDocs = structs
+      .map(s => ({ s, docs: cachedByType(s.type, s.subType) || [] }))
+      .filter(x => x.docs.length > 0)
+    if (withDocs.length) {
+      withDocs.sort((a, b) => {
+        const ca = a.docs.filter(d => (d.title || '').toLowerCase().includes(caseName)).length
+        const cb = b.docs.filter(d => (d.title || '').toLowerCase().includes(caseName)).length
+        return cb - ca
+      })
+      return withDocs[0].s
+    }
+    return first
   }
   const sn = structures.value.find(st => (st.name || '').toLowerCase() === placed.name.toLowerCase())
   if (sn) return sn
