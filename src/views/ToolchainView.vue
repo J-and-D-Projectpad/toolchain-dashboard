@@ -239,7 +239,6 @@ const edgeInfoLabel = (conn) => {
   if (rev) return `⟲ ${rev.toRole} → ${rev.fromRole} (${rev.score})`
   return portGraph.loaded ? 'kein Port-Match' : ''
 }
-}
 
 onMounted(async () => {
   await loadTools()

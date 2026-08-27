@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { loadDocuments } from '../services/docpouchService.js'
 import toolsData from '../data/management-tools.json'
-import { toolUrlFromSlug, slugFromUrl } from '../utils/toolBase.js'
+import { toolUrlFromSlug, slugFromUrl, canonicalToolUrl } from '../utils/toolBase.js'
 
 export const TOOL_DOC_TYPE    = 0
 export const TOOL_DOC_SUBTYPE = 0
@@ -29,7 +29,7 @@ function enrichTool(t) {
         : (t.toolUrl && /^https?:\/\//i.test(t.toolUrl)) ? t.toolUrl
         : ''
     const link = (t.link && /^https?:\/\//i.test(t.link)) ? t.link : (t.link || toolUrl)
-    return { ...t, toolUrl, link }
+    return { ...t, toolUrl: canonicalToolUrl(toolUrl), link: canonicalToolUrl(link) }
 }
 
 export const useToolsStore = defineStore('tools', () => {

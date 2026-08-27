@@ -3,8 +3,9 @@
 // Deploy sind die alten gehashten Assets weg, aber der Browser hält noch das
 // alte index.html im Cache -> leerer Tab. Ein Zeitstempel erzwingt das
 // frische index.html beim Öffnen.
+import { canonicalToolUrl } from './toolBase.js'
 export const openToolUrl = (tool) => {
-  let url = tool?.toolUrl || tool?.link
+  const url = canonicalToolUrl(tool?.toolUrl || tool?.link)
   if (!url || !/^https?:\/\//i.test(url)) return url
   // Deploy-Migration: Registrierungen mit altem /Tools/<Tool>/ auf /tc/<Tool>/ umbiegen
   url = url.replace('/Tools/', '/tc/')

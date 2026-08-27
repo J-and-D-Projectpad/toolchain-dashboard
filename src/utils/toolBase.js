@@ -30,12 +30,22 @@ export function toolUrlFromSlug(slug) {
 
 // Extrahiert den Slug aus einer vollständigen Tool-URL.
 export function slugFromUrl(url) {
-    if (!url) return ''
-    try {
-        const u = new URL(url)
-        const parts = u.pathname.split('/').filter(Boolean)
-        return parts.length ? parts[parts.length - 1] : ''
-    } catch {
-        return ''
-    }
+  if (!url) return ''
+  try {
+    const u = new URL(url)
+    const parts = u.pathname.split('/').filter(Boolean)
+    return parts.length ? parts[parts.length - 1] : ''
+  } catch {
+    return ''
+  }
+}
+
+// Migration: Tools wurden von /Tools/<slug>/ nach /tc/<slug>/ verschoben.
+// Alte, in Daten hinterlegte URLs (content.url / content.link) zeigen sonst auf
+// 404. Wir normalisieren jeden Tool-Pfad nach /tc/, damit auch veraltete Daten
+// nicht ins Leere laufen. Relative Pfade (/distancecore, /swot, ...) bleiben.
+export function canonicalToolUrl(url) {
+  if (!url) return url
+  return url.replace(/(^https?:\/\/[^/]+)?\/Tools\//i, (m, origin) =>
+    origin ? origin + '/tc/' : '/tc/')
 }
