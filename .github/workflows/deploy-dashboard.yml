@@ -33,28 +33,26 @@ jobs:
         env:
           DEPLOY_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}
         run: |
-          choco install winscp -y --no-progress --limit-output | Out-Null
+          choco install winscp -y --no-progress --limit-output
           $winscp = "C:\Program Files (x86)\WinSCP\WinSCP.com"
+          if (-not (Test-Path $winscp)) { $winscp = "C:\Program Files\WinSCP\WinSCP.com" }
           $dist = Join-Path $env:GITHUB_WORKSPACE 'dist'
-          $url = "sftp://$env:DEPLOY_USER:$env:DEPLOY_PASSWORD;fingerprint=ssh-ed25519-W_6XEWRBtAae2g2_0AUvS5KxFr5llTrQ0suiSu7_rrA@${env:DEPLOY_HOST}:${env:DEPLOY_PORT}/"
-          $script = @"
-          open $url
-          cd /www/tc/Dashboard
-          rm assets
-          mkdir assets
-          cd assets
-          lcd "$dist\assets"
-          put -resume *
-          cd /www/tc/Dashboard
-          put index.html /www/tc/Dashboard/index.html
-          put favicon.ico /www/tc/Dashboard/favicon.ico
-          put manifest.json /www/tc/Dashboard/manifest.json
-          put version.json /www/tc/Dashboard/version.json
-          exit
-          "@ -replace '^          ', ''
-          Set-Content -Path "$env:TEMP\deploy.winscp" -Value $script
-          Get-Content "$env:TEMP\deploy.winscp" | ForEach-Object { $_ -replace [regex]::Escape($env:DEPLOY_PASSWORD), "<pass>" }
-          & $winscp /ini=nul /script="$env:TEMP\deploy.winscp" | Write-Output
+          $lines = @(
+            ('open sftp://{0}@{1}:{2}/ -hostkey="ssh-ed25519-W_6XEWRBtAae2g2_0AUvS5KxFr5llTrQ0suiSu7_rrA" -password="{3}"' -f $env:DEPLOY_USER, $env:DEPLOY_HOST, $env:DEPLOY_PORT, $env:DEPLOY_PASSWORD),
+            'cd /www/tc/Dashboard',
+            'rm assets',
+            'mkdir /www/tc/Dashboard/assets',
+            ('put -resume {0} /www/tc/Dashboard/assets/' -f (Join-Path $dist 'assets\*')),
+            ('put {0} /www/tc/Dashboard/index.html' -f (Join-Path $dist 'index.html')),
+            ('put {0} /www/tc/Dashboard/favicon.ico' -f (Join-Path $dist 'favicon.ico')),
+            ('put {0} /www/tc/Dashboard/manifest.json' -f (Join-Path $dist 'manifest.json')),
+            ('put {0} /www/tc/Dashboard/version.json' -f (Join-Path $dist 'version.json')),
+            'exit'
+          )
+          $file = Join-Path $env:TEMP 'deploy.winscp'
+          $lines | Set-Content $file -Encoding ascii
+          Get-Content $file | ForEach-Object { $_ -replace [regex]::Escape($env:DEPLOY_PASSWORD), '<pass>' }
+          & $winscp /ini=nul /script="$file"
           if ($LASTEXITCODE -ne 0) { throw "winscp deploy failed ($LASTEXITCODE)" }
 
       - name: Verify live bundle
@@ -62,7 +60,7 @@ jobs:
         run: |
           Start-Sleep 3
           $live = (Invoke-WebRequest -UseBasicParsing "https://$env:DEPLOY_HOST/tc/Dashboard/").Content | Select-String -Pattern 'assets/index-[A-Za-z0-9._-]+\.js' | Select-Object -First 1
-          $local = Get-Content -Raw "$env:GITHUB_WORKSPACE\dist\index.html" | Select-String -Pattern 'assets/index-[A-Za-z0-9._-]+\.js' | Select-Object -First 1
+          $local = Get-Content -Raw (Join-Path $env:GITHUB_WORKSPACE 'dist\index.html') | Select-String -Pattern 'assets/index-[A-Za-z0-9._-]+\.js' | Select-Object -First 1
           Write-Output "live=$($live.Matches[0].Value) local=$($local.Matches[0].Value)"
           if ($live.Matches[0].Value -ne $local.Matches[0].Value) { throw "live bundle mismatch" }
           Write-Output "Deploy verifiziert"
