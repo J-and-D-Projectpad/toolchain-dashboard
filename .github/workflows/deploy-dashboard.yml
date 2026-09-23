@@ -53,6 +53,7 @@ jobs:
           exit
           "@ -replace '^          ', ''
           Set-Content -Path "$env:TEMP\deploy.winscp" -Value $script
+          Get-Content "$env:TEMP\deploy.winscp" | ForEach-Object { $_ -replace [regex]::Escape($env:DEPLOY_PASSWORD), "<pass>" }
           & $winscp /ini=nul /script="$env:TEMP\deploy.winscp" | Write-Output
           if ($LASTEXITCODE -ne 0) { throw "winscp deploy failed ($LASTEXITCODE)" }
 
