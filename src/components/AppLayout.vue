@@ -49,7 +49,8 @@
         </div>
         <div class="flex items-center gap-3">
           <button @click="saveChain" class="dash-btn" style="background:#28a745;" title="Save the current toolchain">💾 Save</button>
-          <button @click="loadChain" class="dash-btn" style="background:#17a2b8;" title="Load the toolchain for the active case">📂 Load</button>
+          <button @click="loadChain" class="dash-btn" style="background:#17a2b8;" title="📂 Load: verwndet die zuletzt für den aktiven Case gesicherte Toolchain aus dem Workspace (placedTools + connections) neu">📂 Load</button>
+          <button @click="loadExample" :disabled="exampleLoading" class="dash-btn" style="background:#e83e8c;" title="🎬 Example: PawCam-Beispiel-Case laden – Creates the PawCam sample documents in DocPouch and links the PawCam example toolchain (PESTEL → SWOT → TOWS → Scoring → SysConsens) in the workspace">🎬 Example</button>
           <button @click="clearChain" class="dash-btn" style="background:#fd7e14;" title="Clear the workspace">🗑️ Clear</button>
           <span v-if="auth.loggedIn" class="user-pill">
             👤 {{ auth.username }}
@@ -78,6 +79,7 @@ import { useToolchainStore } from '../stores/toolchainStore.js'
 import { useToolsStore } from '../stores/toolsStore.js'
 import { setupDocPouch } from '../services/setupDocPouch.js'
 import { useCaseStore } from '../stores/caseStore.js'
+import { loadPawcamSamples } from '../services/sampleDataService.js'
 import SignInModal from './SignInModal.vue'
 
 import { DOCPOUCH_URL } from '../utils/docpouch.js'
@@ -105,6 +107,39 @@ async function saveChain() {
 
 function loadChain() {
   if (caseStore.activeCaseId) toolchain.loadForCase(caseStore.activeCaseId)
+}
+
+const exampleLoading = ref(false)
+
+// Beispiel-Case PawCam: Beispieldokumente nach DocPouch schreiben
+// (idempotent) und die PawCam-Beispielverkettung ins Workspace legen.
+const PAWCAM_CHAIN = ['PESTEL', 'SWOT', 'TOWS', 'ScoringModel', 'SysConsens']
+
+async function loadExample() {
+  if (exampleLoading.value) return
+  if (toolchain.placedTools.value.length &&
+      !confirm('Beispiel-Case PawCam laden? Das aktuelle Workspace wird ersetzt.')) return
+  exampleLoading.value = true
+  try {
+    try { await loadPawcamSamples() }
+    catch (e) { console.warn('Example: DocPouch-Samples nicht ladbar:', e.message) }
+
+    const byName = (n) => toolsStore.tools.find(
+      t => !isToolManager(t) && (t.name || '').toLowerCase() === n.toLowerCase())
+
+    toolchain.clearAll()
+    const placed = []
+    for (const name of PAWCAM_CHAIN) {
+      const tool = byName(name)
+      if (tool) placed.push(toolchain.addTool(tool))
+    }
+    for (let i = 0; i < placed.length - 1; i++) {
+      toolchain.addConnection(placed[i], placed[i + 1])
+    }
+    console.log('Example: PawCam-Kette aktiv:', placed.length, 'Tools')
+  } finally {
+    exampleLoading.value = false
+  }
 }
 
 function clearChain() {
