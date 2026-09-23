@@ -64,11 +64,13 @@ jobs:
           # Assets bleiben unter /tc/Dashboard/ (absolute URL-Pfade in
           # index.html), daher genügt ein Blatt-Kopierlap der Root-Dateien
           # dort – index.html, favicon, version, manifest:
-          $url2 = ('open sftp://{0}@{1}:{2}/www/Dashboard/ -hostkey="ssh-ed25519-W_6XEWRBtAae2g2_0AUvS5KxFr5llTrQ0suiSu7_rrA" -password="{3}"' -f $env:DEPLOY_USER, $env:DEPLOY_HOST, $env:DEPLOY_PORT, $env:DEPLOY_PASSWORD)
+          $url2 = ('open sftp://{0}@{1}:{2}/ -hostkey="ssh-ed25519-W_6XEWRBtAae2g2_0AUvS5KxFr5llTrQ0suiSu7_rrA" -password="{3}"' -f $env:DEPLOY_USER, $env:DEPLOY_HOST, $env:DEPLOY_PORT, $env:DEPLOY_PASSWORD)
           $lines2 = @(
             $url2,
+            'cd /',
             'mkdir /www/Dashboard',
             'mkdir /www/Dashboard/assets',
+            'cd /www/Dashboard',
             ('put -resume {0} /www/Dashboard/assets/' -f (Join-Path $dist 'assets\*')),
             ('put {0} /www/Dashboard/index.html' -f (Join-Path $dist 'index.html')),
             ('put {0} /www/Dashboard/favicon.ico' -f (Join-Path $dist 'favicon.ico')),
