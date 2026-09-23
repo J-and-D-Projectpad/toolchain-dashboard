@@ -3,33 +3,45 @@
 // Lädt manifest.json von der URL eines externen Tools (Toolchain-Spec).
 // =============================================================================
 
+// Reihenfolge der Kandidaten-URLs für ein Tool:
+// 1. registrierte URL wie gespeichert
+// 2. Deploy-Pfad-Migration /Tools/ -> /tc/ (Familien-Konvention)
+function manifestCandidates(toolUrl) {
+    const base = toolUrl.replace(/\/+$/, '')
+    const candidates = [`${base}/manifest.json`]
+    if (base.includes('/Tools/')) {
+        candidates.push(`${base.replace('/Tools/', '/tc/')}/manifest.json`)
+    }
+    return candidates
+}
+
 export async function fetchManifest(toolUrl) {
-    const base = toolUrl.replace(/\/$/, '')
-    const url  = `${base}/manifest.json`
-
-    let res
-    try {
-        res = await fetch(url)
-    } catch (e) {
-        throw new Error(`Manifest not reachable at ${url}: ${e.message}`)
+    let lastError = null
+    for (const url of manifestCandidates(toolUrl)) {
+        let res
+        try {
+            res = await fetch(url)
+        } catch (e) {
+            throw new Error(`Manifest not reachable at ${url}: ${e.message}`)
+        }
+        if (!res.ok) {
+            lastError = new Error(`Manifest fetch failed (${res.status}) – ${url}`)
+            continue
+        }
+        let manifest
+        try {
+            manifest = await res.json()
+        } catch (e) {
+            lastError = new Error('Response is not valid JSON: ' + e.message)
+            continue
+        }
+        if (!manifest.tool) {
+            lastError = new Error('Invalid manifest: required field "tool" is missing')
+            continue
+        }
+        return manifest
     }
-
-    if (!res.ok) {
-        throw new Error(`Manifest fetch failed (${res.status}) – ${url}`)
-    }
-
-    let manifest
-    try {
-        manifest = await res.json()
-    } catch (e) {
-        throw new Error('Response is not valid JSON: ' + e.message)
-    }
-
-    if (!manifest.tool) {
-        throw new Error('Invalid manifest: required field "tool" is missing')
-    }
-
-    return manifest
+    throw lastError || new Error(`Manifest not found for ${toolUrl}`)
 }
 
 // Lädt Manifeste für eine Liste von Tools (parallel, fehlertolerant).

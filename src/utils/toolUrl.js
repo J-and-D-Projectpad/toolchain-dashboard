@@ -4,8 +4,10 @@
 // alte index.html im Cache -> leerer Tab. Ein Zeitstempel erzwingt das
 // frische index.html beim Öffnen.
 export const openToolUrl = (tool) => {
-  const url = tool?.toolUrl || tool?.link
+  let url = tool?.toolUrl || tool?.link
   if (!url || !/^https?:\/\//i.test(url)) return url
+  // Deploy-Migration: Registrierungen mit altem /Tools/<Tool>/ auf /tc/<Tool>/ umbiegen
+  url = url.replace('/Tools/', '/tc/')
   const sep = url.includes('?') ? '&' : '?'
   return url + sep + 'cb=' + Date.now()
 }
