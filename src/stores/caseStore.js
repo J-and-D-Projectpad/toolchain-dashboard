@@ -39,10 +39,27 @@ export const useCaseStore = defineStore('cases', () => {
         else localStorage.removeItem('activeCaseId')
     })
 
+    function dedupeByName(list) {
+        // Vereinigt gleichnamige Cases ('pawcam'-Seed + DocPouch-Import) zu einem Eintrag.
+        // Die Variante mit DocPouch-Verknüpfung gewinnt; die lokale id bleibt erhalten,
+        // damit bestehende activeCaseId-Verweise funktionieren.
+        const byName = new Map()
+        const merged = []
+        for (const c of list) {
+            const key = (c.name || '').trim().toLowerCase()
+            if (!key) { merged.push(c); continue }
+            const existing = byName.get(key)
+            if (!existing) { byName.set(key, c); merged.push(c); continue }
+            if (!existing.docId && c.docId) Object.assign(existing, { ...c, id: existing.id, docId: c.docId })
+        }
+        return merged
+    }
+
     function loadCases() {
         const stored = loadFromStorage()
         if (stored && stored.length) {
-            cases.value = stored
+            cases.value = dedupeByName(stored)
+            saveToStorage(cases.value)
         } else {
             cases.value = [DEFAULT_CASE]
             saveToStorage(cases.value)
@@ -84,18 +101,18 @@ export const useCaseStore = defineStore('cases', () => {
         }
 
         if (parsed.length) {
-            // Merge: lokale Cases + DocPouch-Cases (ohne Duplikate)
-            const existingIds = new Set(cases.value.map(c => c.id))
+            // Merge: lokale Cases + DocPouch-Cases. Gleichnamige Cases werden zu
+            // einem Eintrag vereint (docId verknüpft), nur echte neue bleiben.
+            const nameKey = (c) => (c.name || '').trim().toLowerCase()
             for (const c of parsed) {
-                if (!existingIds.has(c.id)) {
-                    cases.value.push(c)
-                    existingIds.add(c.id)
+                const local = cases.value.find(l => nameKey(l) === nameKey(c))
+                if (local) {
+                    local.docId = c.docId || local.docId
                 } else {
-                    // Update docId für lokalen PawCam
-                    const local = cases.value.find(l => l.id === c.id)
-                    if (local) local.docId = c.docId
+                    cases.value.push(c)
                 }
             }
+            cases.value = dedupeByName([...cases.value])
             saveToStorage(cases.value)
         }
 
