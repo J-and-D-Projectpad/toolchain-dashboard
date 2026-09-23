@@ -46,7 +46,6 @@
         <div class="flex items-center gap-2">
           <router-link v-if="route.path !== '/library'" to="/library" class="dash-btn" style="background:#4a5568; text-decoration:none;" title="Library">📚 Library</router-link>
           <router-link v-if="route.path !== '/' && route.path !== '/toolchain'" to="/" class="dash-btn" style="background:#4a5568; text-decoration:none;" title="Workspace">🧩 Workspace</router-link>
-          <a :href="TOOL_MANAGER_URL" target="_blank" rel="noopener noreferrer" class="dash-btn" style="background:#6f42c1; text-decoration:none;" title="ToolManager">🛠️ ToolManager</a>
         </div>
         <div class="flex items-center gap-3">
           <button @click="saveChain" class="dash-btn" style="background:#28a745;" title="Save the current toolchain">💾 Save</button>
@@ -93,7 +92,6 @@ const loginDismissed = ref(false)
 
 const docpouchUrl = DOCPOUCH_URL
 
-const TOOL_MANAGER_URL = 'https://tapassio.pantek.ch/Tools/ToolManager/'
 
 async function saveChain() {
   const content = {
