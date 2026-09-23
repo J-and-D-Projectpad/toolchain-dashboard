@@ -10,13 +10,11 @@ on:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     env:
       DEPLOY_HOST: tapassio.pantek.ch
       DEPLOY_PORT: 2222
       DEPLOY_USER: tapassio
-      DEPLOY_PATH: /www/tc/Dashboard/
-      DEPLOY_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -25,26 +23,45 @@ jobs:
           node-version: '20'
 
       - name: Build
+        shell: pwsh
         run: |
-          npm ci --silent > /dev/null
+          npm ci --silent > $null
           npm run build
 
-      - name: Install sshpass + rsync
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq sshpass rsync
-
-      - name: Deploy dist/ via rsync
+      - name: Deploy via WinSCP (SFTP only service)
+        shell: pwsh
+        env:
+          DEPLOY_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}
         run: |
-          export SSHPASS="$DEPLOY_PASSWORD"
-          R="sshpass -e ssh -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR -p $DEPLOY_PORT"
-          sshpass -e ssh -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR -p $DEPLOY_PORT "$DEPLOY_USER@$DEPLOY_HOST" "cd $DEPLOY_PATH && rm -rf assets && mkdir -p assets"
-          rsync -a --delete --exclude data -e "$R" dist/assets/ "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/assets/"
-          rsync -a -e "$R" dist/index.html dist/favicon.ico dist/manifest.json dist/version.json "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/"
+          choco install winscp -y --no-progress --limit-output | Out-Null
+          $winscp = "C:\Program Files (x86)\WinSCP\WinSCP.com"
+          $dist = Join-Path $env:GITHUB_WORKSPACE 'dist'
+          $url = "sftp://$env:DEPLOY_USER:$env:DEPLOY_PASSWORD;fingerprint=ssh-ed25519-W_6XEWRBtAae2g2_0AUvS5KxFr5llTrQ0suiSu7_rrA@${env:DEPLOY_HOST}:${env:DEPLOY_PORT}/"
+          $script = @"
+          open $url
+          cd /www/tc/Dashboard
+          rm assets
+          mkdir assets
+          cd assets
+          lcd "$dist\assets"
+          put -resume *
+          cd /www/tc/Dashboard
+          put index.html /www/tc/Dashboard/index.html
+          put favicon.ico /www/tc/Dashboard/favicon.ico
+          put manifest.json /www/tc/Dashboard/manifest.json
+          put version.json /www/tc/Dashboard/version.json
+          exit
+          "@ -replace '^          ', ''
+          Set-Content -Path "$env:TEMP\deploy.winscp" -Value $script
+          & $winscp /ini=nul /script="$env:TEMP\deploy.winscp" | Write-Output
+          if ($LASTEXITCODE -ne 0) { throw "winscp deploy failed ($LASTEXITCODE)" }
 
       - name: Verify live bundle
+        shell: pwsh
         run: |
-          sleep 3
-          LIVE=$(curl -s "https://$DEPLOY_HOST/tc/Dashboard/" | grep -oE 'assets/index-[A-Za-z0-9._-]+\.js' | head -1)
-          LOCAL=$(grep -oE 'assets/index-[A-Za-z0-9._-]+\.js' dist/index.html | head -1)
-          echo "live=$LIVE  local=$LOCAL"
-          test "$LIVE" = "$LOCAL" || { echo "live bundle mismatch"; exit 1; }
-          echo "Deploy verifiziert"
+          Start-Sleep 3
+          $live = (Invoke-WebRequest -UseBasicParsing "https://$env:DEPLOY_HOST/tc/Dashboard/").Content | Select-String -Pattern 'assets/index-[A-Za-z0-9._-]+\.js' | Select-Object -First 1
+          $local = Get-Content -Raw "$env:GITHUB_WORKSPACE\dist\index.html" | Select-String -Pattern 'assets/index-[A-Za-z0-9._-]+\.js' | Select-Object -First 1
+          Write-Output "live=$($live.Matches[0].Value) local=$($local.Matches[0].Value)"
+          if ($live.Matches[0].Value -ne $local.Matches[0].Value) { throw "live bundle mismatch" }
+          Write-Output "Deploy verifiziert"
