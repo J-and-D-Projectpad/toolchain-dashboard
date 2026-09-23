@@ -24,11 +24,6 @@
           <button @click="showNewCaseInput = false; newCaseName = ''" class="text-xs text-gray-400">✕</button>
         </div>
       </div>
-      <router-link to="/toolchain"
-                   class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white
-                          text-sm font-medium rounded-lg hover:bg-indigo-700">
-        🔗 Toolchain Builder
-      </router-link>
     </div>
 
     <!-- ── Filter & Sortierung ──────────────────────────────────── -->
@@ -50,10 +45,6 @@
       <div class="w-px bg-gray-200 mx-1"></div>
 
       <!-- Sortierung -->
-      <button @click="sortBy = 'week'"
-              :class="sortBtnClass('week')">
-        By Week
-      </button>
       <button @click="sortBy = 'name'"
               :class="sortBtnClass('name')">
         By Name
@@ -94,9 +85,6 @@
                 </span>
               </div>
             </div>
-            <span class="text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded-lg">
-              Week {{ tool.week }}
-            </span>
           </div>
 
           <!-- Zweck -->
@@ -123,15 +111,18 @@
           <!-- Aktions-Buttons -->
           <div class="flex gap-2">
             <router-link :to="tool.link"
+                         title="Open the tool view inside this dashboard"
                          class="flex-1 text-center text-xs px-3 py-1.5 bg-indigo-600 text-white
                                 rounded-lg hover:bg-indigo-700 font-medium">
               Open
             </router-link>
-            <a :href="openToolUrl(tool)" target="_blank"
+            <a :href="openToolUrl(tool)" target="_blank" rel="noopener noreferrer"
+               title="Open the hosted tool app in a new tab"
                class="text-xs px-3 py-1.5 border border-gray-300 text-gray-600
                       rounded-lg hover:bg-gray-50 font-medium">
               ↗
             </a>
+
             <button @click="addToChain(tool)"
                     :title="inChain(tool.id) ? 'Already in toolchain' : 'Add to toolchain'"
                     :class="[
@@ -162,13 +153,14 @@
           </div>
           <p class="text-sm text-gray-500 truncate">{{ tool.purpose }}</p>
         </div>
-        <span class="text-xs text-gray-400 flex-shrink-0">Week {{ tool.week }}</span>
         <router-link :to="tool.link"
+                     title="Open the tool view inside this dashboard"
                      class="text-xs px-3 py-1.5 bg-indigo-600 text-white rounded-lg
                             hover:bg-indigo-700 font-medium flex-shrink-0">
           Open
         </router-link>
-        <a :href="openToolUrl(tool)" target="_blank"
+        <a :href="openToolUrl(tool)" target="_blank" rel="noopener noreferrer"
+           title="Open the hosted tool app in a new tab"
            class="text-xs px-3 py-1.5 border border-gray-300 text-gray-600
                   rounded-lg hover:bg-gray-50 font-medium flex-shrink-0">
           ↗
@@ -220,7 +212,7 @@
       </div>
       <router-link to="/toolchain"
                    class="ml-2 px-3 py-1 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700">
-        Builder →
+        🧩 Workspace →
       </router-link>
       <button @click="clearChain"
               class="text-xs text-gray-400 hover:text-white">✕</button>
@@ -268,7 +260,7 @@ const tools = computed(() => toolsStore.tools.filter(t => !isToolManager(t)))
 
 // ── Filter & Sortierung ───────────────────────────────────────
 const activeType = ref('all')
-const sortBy     = ref('week')
+const sortBy     = ref('name')
 const viewMode   = ref('grid')
 
 const typeFilters = [
@@ -283,7 +275,6 @@ const filteredTools = computed(() => {
     ? [...tools.value]
     : tools.value.filter(t => t.type === activeType.value)
 
-  if (sortBy.value === 'week') list.sort((a, b) => a.week - b.week)
   if (sortBy.value === 'name') list.sort((a, b) => a.name.localeCompare(b.name))
 
   return list
