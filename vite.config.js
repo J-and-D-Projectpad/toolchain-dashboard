@@ -18,7 +18,7 @@ function versionStamp() {
 
 export default defineConfig({
     plugins: [vue(), versionStamp()],
-    base: '/Dashboard/',
+    base: '/tc/Dashboard/',
     resolve: {
         alias: {
             '@': fileURLToPath(new URL('./src', import.meta.url))
