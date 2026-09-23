@@ -113,7 +113,7 @@ const exampleLoading = ref(false)
 
 // Beispiel-Case PawCam: Beispieldokumente nach DocPouch schreiben
 // (idempotent) und die PawCam-Beispielverkettung ins Workspace legen.
-const PAWCAM_CHAIN = ['PESTEL', 'SWOT', 'TOWS', 'ScoringModel', 'SysConsens']
+const PAWCAM_CHAIN = ['PESTEL', 'SWOT', 'TOWS', 'Scoring', 'SysConsens']
 
 async function loadExample() {
   if (exampleLoading.value) return
@@ -132,6 +132,7 @@ async function loadExample() {
     for (const name of PAWCAM_CHAIN) {
       const tool = byName(name)
       if (tool) placed.push(toolchain.addTool(tool))
+      else console.warn('Example: Tool nicht gefunden:', name)
     }
     for (let i = 0; i < placed.length - 1; i++) {
       toolchain.addConnection(placed[i], placed[i + 1])
