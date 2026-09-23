@@ -198,12 +198,12 @@ async function loadTools() {
 // ── Port-Graph Helfer ──
 const portForTool = (tool) => portGraph.portForTool(tool)
 
-const edgeInfo = (conn) => portGraph.forwardEdgeBetween(conn.startTool, conn.endTool)
+const edgeInfo = (conn) => portGraph.forwardEdgeBetween(placedById(conn.startId), placedById(conn.endId))
 
 const edgeInfoLabel = (conn) => {
   const e = edgeInfo(conn)
   if (e) return `${e.fromRole} → ${e.toRole} (${e.score})`
-  const rev = portGraph.forwardEdgeBetween(conn.endTool, conn.startTool)
+  const rev = portGraph.forwardEdgeBetween(placedById(conn.endId), placedById(conn.startId))
   if (rev) return `⟲ ${rev.toRole} → ${rev.fromRole} (${rev.score})`
   return portGraph.loaded ? 'kein Port-Match' : ''
 }
@@ -256,16 +256,30 @@ const removeConnection = (id) => store.removeConnection(id)
 const removeTool = (instanceId) => store.removeTool(instanceId)
 
 // ── Bezier Kurven ──
+// Zeichnung ist ID-basiert: Koordinaten immer aus dem AKTUELLEN Tool-Objekt
+// (placedTools) ableiten; das veraltete conn.startTool wird nur noch als
+// Fallback für persistierte Legacy-Verbindungen verwendet.
+const placedById = (id) => placedTools.value.find(t => t.instanceId === id) || null
+
+const endpointOf = (conn, side) => {
+  const anchor = side === 'start' ? conn.startId : conn.endId
+  const tool = placedById(anchor) || (side === 'start' ? conn.startTool : conn.endTool)
+  if (!tool || tool.x === undefined) return { x: 0, y: 0 }
+  return { x: tool.x + TOOL_W / 2, y: tool.y + TOOL_H / 2 }
+}
+
 const bezierPath = (conn) => {
-  const x1 = conn.startTool.x + TOOL_W / 2, y1 = conn.startTool.y + TOOL_H / 2
-  const x2 = conn.endTool.x   + TOOL_W / 2, y2 = conn.endTool.y   + TOOL_H / 2
+  const p1 = endpointOf(conn, 'start')
+  const p2 = endpointOf(conn, 'end')
+  const { x: x1, y: y1 } = p1, { x: x2, y: y2 } = p2
   const offset = Math.max(80, Math.abs(x2 - x1) * 0.5)
   return `M ${x1} ${y1} C ${x1+offset} ${y1}, ${x2-offset} ${y2}, ${x2} ${y2}`
 }
 
 const bezierMid = (conn) => {
-  const x1 = conn.startTool.x + TOOL_W / 2, y1 = conn.startTool.y + TOOL_H / 2
-  const x2 = conn.endTool.x   + TOOL_W / 2, y2 = conn.endTool.y   + TOOL_H / 2
+  const p1 = endpointOf(conn, 'start')
+  const p2 = endpointOf(conn, 'end')
+  const { x: x1, y: y1 } = p1, { x: x2, y: y2 } = p2
   const offset = Math.max(80, Math.abs(x2 - x1) * 0.5)
   const cx1 = x1 + offset, cx2 = x2 - offset
   return {
@@ -321,10 +335,12 @@ async function saveChain() {
     saveMsgType.value = 'ok'
     // Port-Metadaten live anreichern (Persistenz mit Kompatibilitätsinfo)
     const enriched = connections.value.map(c => {
-      const e = portGraph.forwardEdgeBetween(c.startTool, c.endTool)
+      const e = portGraph.forwardEdgeBetween(
+        placedById(c.startId), placedById(c.endId))
+      const slim = { id: c.id, startId: c.startId, endId: c.endId }
       return e
-        ? { ...JSON.parse(JSON.stringify(c)), port: { fromRole: e.fromRole, fromRoleKey: e.fromRoleKey, toRole: e.toRole, score: e.score } }
-        : JSON.parse(JSON.stringify(c))
+        ? { ...slim, port: { fromRole: e.fromRole, fromRoleKey: e.fromRoleKey, toRole: e.toRole, score: e.score } }
+        : slim
     })
     const content = {
       placedTools: JSON.parse(JSON.stringify(placedTools.value)),

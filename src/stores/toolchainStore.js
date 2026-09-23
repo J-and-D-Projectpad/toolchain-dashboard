@@ -28,7 +28,12 @@ export const useToolchainStore = defineStore('toolchain', () => {
             if (raw) {
                 const saved = JSON.parse(raw)
                 placedTools.value  = saved.placedTools  || []
-                connections.value  = saved.connections  || []
+                connections.value  = (saved.connections || []).map(c => {
+                    // Kopien von startTool/endTool (alter Persistenzstand) sind veraltet –
+                    // die Zeichnung ist jetzt rein ID-basiert.
+                    const { startTool, endTool, ...rest } = c
+                    return rest
+                })
                 runs.value         = saved.runs        || []
                 nextId.value       = saved.nextId       || 1
                 nextConnId.value   = saved.nextConnId   || 1
@@ -98,12 +103,13 @@ export const useToolchainStore = defineStore('toolchain', () => {
                 (c.startId === to.instanceId   && c.endId === from.instanceId)
         )
         if (exists) { console.warn('[store.addConnection] ABBRUCH: Verbindung existiert bereits'); return }
+        // Nur Anker-IDs speichern (keine Objekt-Snapshots): Die Zeichnung löst
+        // startId/endId zur Laufzeit über placedTools auf, so bleiben Linien und
+        // Kacheln auch nach Load/Drag/Beispiel-Load synchron.
         connections.value.push({
-            id: nextConnId.value++,
-            startId:   from.instanceId,
-            endId:     to.instanceId,
-            startTool: from,
-            endTool:   to
+            id:      nextConnId.value++,
+            startId: from.instanceId,
+            endId:   to.instanceId,
         })
         console.log('[store.addConnection] ✅ Verbindung gespeichert, total:', connections.value.length)
     }
