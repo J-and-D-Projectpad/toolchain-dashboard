@@ -9,6 +9,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
     // ── State ────────────────────────────────────────────────
     const placedTools   = ref([])
     const connections   = ref([])
+    const runs          = ref([])         // Run-Reports (chainRunner)
     const nextId        = ref(1)
     const nextConnId    = ref(1)
     const chainDoc      = ref(null)   // Letztes ausgeführtes Gesamtdokument
@@ -28,6 +29,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
                 const saved = JSON.parse(raw)
                 placedTools.value  = saved.placedTools  || []
                 connections.value  = saved.connections  || []
+                runs.value         = saved.runs        || []
                 nextId.value       = saved.nextId       || 1
                 nextConnId.value   = saved.nextConnId   || 1
             } else {
@@ -48,6 +50,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
             localStorage.setItem(storageKey(), JSON.stringify({
                 placedTools:  placedTools.value,
                 connections:  connections.value,
+                runs:         runs.value,
                 nextId:       nextId.value,
                 nextConnId:   nextConnId.value,
                 savedAt:      new Date().toISOString()
@@ -105,6 +108,8 @@ export const useToolchainStore = defineStore('toolchain', () => {
         console.log('[store.addConnection] ✅ Verbindung gespeichert, total:', connections.value.length)
     }
 
+    const setRuns = (plan) => { runs.value = [plan, ...runs.value].slice(0, 10) }
+
     const removeConnection = (id) => {
         connections.value = connections.value.filter(c => c.id !== id)
     }
@@ -140,7 +145,7 @@ export const useToolchainStore = defineStore('toolchain', () => {
     }
 
     return {
-        placedTools, connections, nextId, nextConnId, chainDoc,
+        placedTools, connections, runs, setRuns, nextId, nextConnId, chainDoc,
         addTool, removeTool, clearAll,
         addConnection, removeConnection,
         setChainDoc, loadChainDoc,

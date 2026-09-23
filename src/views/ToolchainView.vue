@@ -14,6 +14,11 @@
              @dragstart="startDrag(tool)">
           <h3 class="font-semibold text-xs">{{ tool.icon }} {{ tool.name }}</h3>
           <p class="text-xs text-gray-600 mt-0.5 leading-tight">{{ tool.purpose || tool.description }}</p>
+          <div v-if="portGraph.loaded"
+               class="mt-1 text-[10px] font-medium"
+               :class="portForTool(tool) ? 'text-emerald-700' : 'text-amber-600'">
+            {{ portForTool(tool) ? `manifest ✓ · ${portForTool(tool).provides.length} Rolle(n)` : '⚠ kein Manifest' }}
+          </div>
           <div class="flex gap-1 mt-2">
             <button @click="addToolToWorkspace(tool)"
                     class="flex-1 py-0.5 bg-blue-600 text-white text-xs rounded hover:bg-blue-700"
@@ -84,6 +89,10 @@
                   text-anchor="middle" fill="white" font-size="11" font-weight="bold"
                   class="cursor-pointer" style="pointer-events:all"
                   @click="removeConnection(conn.id)">×</text>
+            <text v-if="edgeInfoLabel(conn)"
+                  :x="bezierMid(conn).x" :y="bezierMid(conn).y - 10"
+                  text-anchor="middle" font-size="9" font-weight="bold"
+                  fill="#374151" style="pointer-events:none">{{ edgeInfoLabel(conn) }}</text>
           </g>
         </svg>
 
@@ -122,9 +131,15 @@
 
       <!-- Status -->
       <div class="bg-white border-t border-gray-100 px-4 py-2 flex justify-between items-center">
-        <span class="text-xs text-gray-500">{{ toolCount }} tools · {{ connectionCount }} connections</span>
+        <span class="text-xs text-gray-500">
+          {{ toolCount }} tools · {{ connectionCount }} connections ·
+          <span :class="portGraph.manifestCount ? 'text-emerald-600' : 'text-amber-600'">{{ portGraph.manifestCount }} manifests</span>
+        </span>
         <div class="flex gap-2">
           <span v-if="saveMsg" :class="saveMsgType === 'ok' ? 'text-emerald-600' : 'text-red-600'" class="text-xs">{{ saveMsg }}</span>
+          <span v-if="runMsg" class="text-xs text-gray-600">{{ runMsg }}</span>
+          <button @click="runChain" :disabled="running"
+                  class="px-4 py-1.5 bg-emerald-600 text-white text-xs rounded hover:bg-emerald-700 disabled:opacity-50">▶ Run</button>
           <button @click="saveChain" class="px-4 py-1.5 bg-indigo-600 text-white text-xs rounded hover:bg-indigo-700">💾 Save</button>
         </div>
       </div>
@@ -139,6 +154,8 @@ import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { useToolchainStore } from '../stores/toolchainStore.js'
 import { useToolsStore, isToolManager } from '../stores/toolsStore.js'
+import { usePortGraphStore } from '../stores/portGraphStore.js'
+import { buildRunPlan } from '../utils/chainRunner.js'
 import { useCaseStore } from '../stores/caseStore.js'
 import { openToolUrl } from '../utils/toolUrl.js'
 
@@ -146,6 +163,7 @@ const router = useRouter()
 const store = useToolchainStore()
 const toolsStore = useToolsStore()
 const caseStore = useCaseStore()
+const portGraph = usePortGraphStore()
 
 const TOOL_W = 160
 const TOOL_H = 110
@@ -171,6 +189,22 @@ const connectionCount = computed(() => connections.value.length)
 async function loadTools() {
   await toolsStore.loadTools()
   toolLibrary.value = toolsStore.tools.length ? toolsStore.tools.filter(t => !isToolManager(t)) : []
+  // Port-Graph (Manifeste + kompatible Rollen) parallel laden – Fehler sind
+  // unkritisch, Tools ohne Manifest werden im UI markiert.
+  portGraph.load(toolLibrary.value).catch(e => console.warn('portGraph:', e))
+}
+
+// ── Port-Graph Helfer ──
+const portForTool = (tool) => portGraph.portForTool(tool)
+
+const edgeInfo = (conn) => portGraph.forwardEdgeBetween(conn.startTool, conn.endTool)
+
+const edgeInfoLabel = (conn) => {
+  const e = edgeInfo(conn)
+  if (e) return `${e.fromRole} → ${e.toRole} (${e.score})`
+  const rev = portGraph.forwardEdgeBetween(conn.endTool, conn.startTool)
+  if (rev) return `⟲ ${rev.toRole} → ${rev.fromRole} (${rev.score})`
+  return portGraph.loaded ? 'kein Port-Match' : ''
 }
 
 onMounted(async () => {
@@ -284,9 +318,17 @@ async function saveChain() {
   try {
     saveMsg.value = 'Saving…'
     saveMsgType.value = 'ok'
+    // Port-Metadaten live anreichern (Persistenz mit Kompatibilitätsinfo)
+    const enriched = connections.value.map(c => {
+      const e = portGraph.forwardEdgeBetween(c.startTool, c.endTool)
+      return e
+        ? { ...JSON.parse(JSON.stringify(c)), port: { fromRole: e.fromRole, fromRoleKey: e.fromRoleKey, toRole: e.toRole, score: e.score } }
+        : JSON.parse(JSON.stringify(c))
+    })
     const content = {
       placedTools: JSON.parse(JSON.stringify(placedTools.value)),
-      connections: JSON.parse(JSON.stringify(connections.value)),
+      connections: enriched,
+      runs: JSON.parse(JSON.stringify(store.runs)),
       createdAt: new Date().toISOString()
     }
     store.setChainDoc(content)
@@ -297,5 +339,29 @@ async function saveChain() {
     saveMsgType.value = 'error'
   }
   setTimeout(() => saveMsg.value = '', 2000)
+}
+
+// ── Ausführen ──
+const runMsg = ref('')
+const running = ref(false)
+
+async function runChain() {
+  if (running.value) return
+  if (!placedTools.value.length) { runMsg.value = 'Keine Tools im Workspace'; return }
+  running.value = true
+  runMsg.value = 'Manifeste laden…'
+  try {
+    if (!portGraph.loaded) await portGraph.load(toolLibrary.value)
+    runMsg.value = 'Ausführungsplan…'
+    const plan = await buildRunPlan({ placedTools: placedTools.value, connections: connections.value, portGraph })
+    store.setRuns(plan)
+    await saveChain()
+    runMsg.value = `Plan: ${plan.steps.length} Steps · ${plan.totalInputs} Inputs (${plan.okInputs} via Port-Mapping)`
+  } catch (e) {
+    runMsg.value = '❌ ' + e.message
+  } finally {
+    running.value = false
+    setTimeout(() => runMsg.value = '', 6000)
+  }
 }
 </script>
