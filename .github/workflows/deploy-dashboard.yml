@@ -8,15 +8,15 @@ on:
       - 'docs/**'
   workflow_dispatch:
 
-env:
-  DEPLOY_HOST: tapassio.pantek.ch
-  DEPLOY_PORT: 2222
-  DEPLOY_USER: tapassio
-  DEPLOY_PATH: /www/tc/Dashboard/
-
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      DEPLOY_HOST: tapassio.pantek.ch
+      DEPLOY_PORT: 2222
+      DEPLOY_USER: tapassio
+      DEPLOY_PATH: /www/tc/Dashboard/
+      DEPLOY_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -32,22 +32,25 @@ jobs:
       - name: Install sshpass + rsync
         run: sudo apt-get update -qq && sudo apt-get install -y -qq sshpass rsync
 
-      - name: Deploy dist/ to /www/tc/Dashboard
-        env:
-          DEPLOY_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}
+      - name: Prepare ssh wrapper
         run: |
-          RS=-e "sshpass -p $DEPLOY_PASSWORD ssh -o StrictHostKeyChecking=accept-new -p $DEPLOY_PORT"
-          RCS="sshpass -p $DEPLOY_PASSWORD ssh -o StrictHostKeyChecking=accept-new -p $DEPLOY_PORT $DEPLOY_USER@$DEPLOY_HOST"
-          # alte Assets komplett ersetzen (data bleibt unangetastet)
-          $RCS "cd $DEPLOY_PATH && rm -rf assets && mkdir -p assets"
-          rsync -a --delete --exclude 'data' $RS dist/assets/ $DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/assets/
-          rsync -a $RS dist/index.html dist/favicon.ico dist/manifest.json dist/version.json $DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/
+          cat > /tmp/rssh <<WRAP
+          #!/bin/bash
+          exec sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR -p "$DEPLOY_PORT" "$@"
+          WRAP
+          chmod +x /tmp/rssh
+
+      - name: Deploy dist/ via rsync (assets replace, data preserved)
+        run: |
+          /tmp/rssh "$DEPLOY_USER@$DEPLOY_HOST" "cd $DEPLOY_PATH && rm -rf assets && mkdir -p assets"
+          rsync -a --delete --exclude data -e /tmp/rssh dist/assets/ "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/assets/"
+          rsync -a -e /tmp/rssh dist/index.html dist/favicon.ico dist/manifest.json dist/version.json "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/"
 
       - name: Verify live index.html references new bundle
         run: |
           sleep 3
-          LIVE=$(curl -sf "https://$DEPLOY_HOST/tc/Dashboard/" | grep -oE 'assets/index-[A-Za-z0-9._-]+\.js' | head -1)
+          LIVE=$(curl -sft "https://$DEPLOY_HOST/tc/Dashboard/" | grep -oE 'assets/index-[A-Za-z0-9._-]+\.js' | head -1)
           LOCAL=$(grep -oE 'assets/index-[A-Za-z0-9._-]+\.js' dist/index.html | head -1)
           echo "live=$LIVE  local=$LOCAL"
-          test "$LIVE" = "$LOCAL" || { echo "❌ live bundle stimmt nicht mit Build überein"; exit 1; }
-          echo "✅ Deploy verifiziert"
+          test "$LIVE" = "$LOCAL" || { echo "live bundle mismatch"; exit 1; }
+          echo "Deploy verifiziert"
