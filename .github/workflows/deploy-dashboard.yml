@@ -84,7 +84,10 @@ jobs:
           # Server-Admin ihn anlegt. Wenn die OIDC-Redirect-URI künftig auf
           # /tc/Dashboard/ umregistriert wird, kann dieser Block entfallen.
           & $winscp /ini=nul /script="$file2"
-          if ($LASTEXITCODE -ne 0) { Write-Warning "Legacy-/Dashboard-Mirror übersprungen (Ordner nicht anlegbar – Berechtigung fehlt). OIDC-Callback für /tc/ muss separat registriert werden." }
+          if ($LASTEXITCODE -ne 0) {
+            Write-Warning "Legacy-/Dashboard-Mirror uebersprungen (Ordner nicht anlegbar - Berechtigung fehlt). OIDC-Callback fuer /tc/ muss separat registriert werden."
+            $script:LASTEXITCODE = 0
+          }
 
       - name: Verify live bundle
         shell: pwsh
