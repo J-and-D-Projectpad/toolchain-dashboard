@@ -137,6 +137,9 @@
         </span>
         <div class="flex gap-2">
           <span v-if="saveMsg" :class="saveMsgType === 'ok' ? 'text-emerald-600' : 'text-red-600'" class="text-xs">{{ saveMsg }}</span>
+          <span v-if="runMsg" class="text-xs text-gray-600">{{ runMsg }}</span>
+          <button @click="runChain" :disabled="running"
+                  class="px-4 py-1.5 bg-emerald-600 text-white text-xs rounded hover:bg-emerald-700 disabled:opacity-50">▶ Run</button>
           <button @click="saveChain" class="px-4 py-1.5 bg-indigo-600 text-white text-xs rounded hover:bg-indigo-700">💾 Save</button>
         </div>
       </div>
@@ -152,6 +155,7 @@ import { useRouter } from 'vue-router'
 import { useToolchainStore } from '../stores/toolchainStore.js'
 import { useToolsStore, isToolManager } from '../stores/toolsStore.js'
 import { usePortGraphStore } from '../stores/portGraphStore.js'
+import { buildRunPlan } from '../utils/chainRunner.js'
 import { useCaseStore } from '../stores/caseStore.js'
 import { openToolUrl } from '../utils/toolUrl.js'
 
@@ -314,9 +318,17 @@ async function saveChain() {
   try {
     saveMsg.value = 'Saving…'
     saveMsgType.value = 'ok'
+    // Port-Metadaten live anreichern (Persistenz mit Kompatibilitätsinfo)
+    const enriched = connections.value.map(c => {
+      const e = portGraph.forwardEdgeBetween(c.startTool, c.endTool)
+      return e
+        ? { ...JSON.parse(JSON.stringify(c)), port: { fromRole: e.fromRole, fromRoleKey: e.fromRoleKey, toRole: e.toRole, score: e.score } }
+        : JSON.parse(JSON.stringify(c))
+    })
     const content = {
       placedTools: JSON.parse(JSON.stringify(placedTools.value)),
-      connections: JSON.parse(JSON.stringify(connections.value)),
+      connections: enriched,
+      runs: JSON.parse(JSON.stringify(store.runs)),
       createdAt: new Date().toISOString()
     }
     store.setChainDoc(content)
@@ -327,5 +339,29 @@ async function saveChain() {
     saveMsgType.value = 'error'
   }
   setTimeout(() => saveMsg.value = '', 2000)
+}
+
+// ── Ausführen ──
+const runMsg = ref('')
+const running = ref(false)
+
+async function runChain() {
+  if (running.value) return
+  if (!placedTools.value.length) { runMsg.value = 'Keine Tools im Workspace'; return }
+  running.value = true
+  runMsg.value = 'Manifeste laden…'
+  try {
+    if (!portGraph.loaded) await portGraph.load(toolLibrary.value)
+    runMsg.value = 'Ausführungsplan…'
+    const plan = await buildRunPlan({ placedTools: placedTools.value, connections: connections.value, portGraph })
+    store.setRuns(plan)
+    await saveChain()
+    runMsg.value = `Plan: ${plan.steps.length} Steps · ${plan.totalInputs} Inputs (${plan.okInputs} via Port-Mapping)`
+  } catch (e) {
+    runMsg.value = '❌ ' + e.message
+  } finally {
+    running.value = false
+    setTimeout(() => runMsg.value = '', 6000)
+  }
 }
 </script>

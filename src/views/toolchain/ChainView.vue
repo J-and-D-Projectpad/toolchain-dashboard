@@ -22,6 +22,24 @@
           <span>{{ findToolName(conn.startId) }}</span>
           <span class="text-indigo-400">→</span>
           <span>{{ findToolName(conn.endId) }}</span>
+          <span v-if="conn.port" class="text-emerald-600 font-medium"
+                :title="`Rollen-Mapping: ${conn.port.fromRole} → ${conn.port.toRole}`">
+            ({{ conn.port.fromRole }} → {{ conn.port.toRole }}, {{ conn.port.score }})
+          </span>
+          <span v-else class="text-amber-600">(kein Port-Match)</span>
+        </div>
+      </div>
+      <div v-if="chainDoc.runs?.length" class="border-t border-gray-100 pt-3">
+        <p class="text-xs text-gray-500 font-medium mb-2">Runs:</p>
+        <div v-for="(run, idx) in chainDoc.runs" :key="idx"
+             class="bg-gray-50 border border-gray-200 rounded-lg p-2 mb-2">
+          <div class="text-xs font-semibold text-gray-700">{{ run.generatedAt ? new Date(run.generatedAt).toLocaleString() : 'Run' }} · {{ run.steps?.length }} Steps · {{ run.totalInputs }} Inputs ({{ run.okInputs }} via Port-Mapping)</div>
+          <div v-for="(step, sIdx) in run.steps" :key="sIdx" class="text-xs text-gray-600 ml-3">
+            · {{ step.name }}
+            <span v-if="step.incoming.length" class="text-gray-500">
+              ← {{ step.incoming.map(i => i.status === 'ok' ? `${i.from}:${i.role} (${i.docCount} docs)` : `${i.from}: ${i.status}`).join(', ') }}
+            </span>
+          </div>
         </div>
       </div>
     </div>

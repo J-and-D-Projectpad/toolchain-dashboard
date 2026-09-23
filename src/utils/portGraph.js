@@ -175,6 +175,8 @@ export function computePortGraph(manifestsByKey) {
               to: dstKey,
               fromRole: readName(provideRole),
               toRole: readName(consumeRole),
+              fromRoleKey: readKey(provideRole),
+              toRoleKey: readKey(consumeRole) ,
               score: Number(score.toFixed(2)),
               rule: provideRole.structure?.length ? 'structure' : 'name-fallback',
             })
