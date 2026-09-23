@@ -80,8 +80,11 @@ jobs:
           )
           $file2 = Join-Path $env:TEMP 'deploy-dashboard-legacy.winscp'
           $lines2 | Set-Content $file2 -Encoding ascii
+          # Legacy-Mirror ist best effort: /www/Dashboard existiert nur, wenn der
+          # Server-Admin ihn anlegt. Wenn die OIDC-Redirect-URI künftig auf
+          # /tc/Dashboard/ umregistriert wird, kann dieser Block entfallen.
           & $winscp /ini=nul /script="$file2"
-          if ($LASTEXITCODE -ne 0) { throw "winscp legacy deploy failed ($LASTEXITCODE)" }
+          if ($LASTEXITCODE -ne 0) { Write-Warning "Legacy-/Dashboard-Mirror übersprungen (Ordner nicht anlegbar – Berechtigung fehlt). OIDC-Callback für /tc/ muss separat registriert werden." }
 
       - name: Verify live bundle
         shell: pwsh
