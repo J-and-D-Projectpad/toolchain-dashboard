@@ -21,7 +21,7 @@
           </div>
           <div class="flex gap-1 mt-2">
             <button @click="addToolToWorkspace(tool)"
-                    class="flex-1 py-0.5 bg-blue-600 text-white text-xs rounded hover:bg-blue-700"
+                    class="w-14 py-0.5 bg-blue-600 text-white text-xs rounded hover:bg-blue-700"
                     title="Ins Workspace hinzufügen">
               + Add
             </button>
@@ -124,7 +124,8 @@
               {{ isConnecting && connectionStart?.instanceId === tool.instanceId ? '⏹ Stop' : '🔗 Link' }}
             </button>
             <button @click.stop="openTool(tool)"
-                    class="flex-1 py-0.5 bg-blue-600 text-white text-xs rounded hover:bg-blue-700">Open</button>
+                    class="w-6 h-6 flex items-center justify-center rounded bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-bold"
+                    title="Tool in neuem Tab öffnen">↗</button>
           </div>
         </div>
       </div>
