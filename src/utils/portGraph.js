@@ -95,9 +95,15 @@ function typeSim(a, b) {
 function readKey(obj) { return (obj?.key ?? obj?.name ?? '').toString().trim() }
 function readName(obj) { return (obj?.name ?? obj?.key ?? '').toString().trim() }
 
+// Provenance fields exist in every tool's main role; they say nothing about
+// whether two tools fit together, so they are ignored when matching.
+const META_FIELDS = new Set(['sourceDocs', 'inheritedData'])
+const contentFields = (role) =>
+  (Array.isArray(role.structure) ? role.structure : []).filter(f => !META_FIELDS.has(f.key))
+
 function roleSim(consumeRole, provideRole) {
-  const mf = Array.isArray(consumeRole.structure) ? consumeRole.structure : []
-  const sf = Array.isArray(provideRole.structure) ? provideRole.structure : []
+  const mf = contentFields(consumeRole)
+  const sf = contentFields(provideRole)
   if (mf.length === 0 || sf.length === 0) {
     const s = nameSim(readName(consumeRole), readName(provideRole))
     if (s >= 1.0) return 1.0
