@@ -62,6 +62,7 @@
             <span class="text-gray-700">{{ targetLabel(m) }}</span>
             <span v-if="renameLabel(m)" class="text-xs px-2 py-0.5 bg-amber-100 text-amber-800 rounded-full">✎ {{ renameLabel(m) }}</span>
             <span v-if="(m.fieldMappings || []).some(fm => fm.single)" class="text-xs px-2 py-0.5 bg-sky-100 text-sky-800 rounded-full">1 value</span>
+            <span v-if="m.multiple" class="text-xs px-2 py-0.5 bg-violet-100 text-violet-800 rounded-full">all case docs</span>
             <Tooltip v-if="m.forwarded" text="Forwarded: this mapping's data keeps flowing further down the chain.">
               <span class="ml-auto text-xs px-2 py-0.5 bg-indigo-100 text-indigo-700 rounded-full">↗ forwarded</span>
             </Tooltip>
@@ -96,6 +97,11 @@
             <Tooltip text="Take only the first value instead of a list – for target fields that hold a single text, e.g. marketDefinition.marketName.">
               <label class="flex items-center gap-1 text-xs text-gray-600 cursor-pointer">
                 <input type="checkbox" v-model="formFor(conn).single" /> single value
+              </label>
+            </Tooltip>
+            <Tooltip text="Import from all documents of this case with the source structure (e.g. three TAM-SAM-SOM analyses), not only from one. Every document is recorded as a source.">
+              <label class="flex items-center gap-1 text-xs text-gray-600 cursor-pointer">
+                <input type="checkbox" v-model="formFor(conn).multiple" /> all case documents
               </label>
             </Tooltip>
             <Tooltip v-if="ditPresetsFor(conn).length" text="Apply a saved Data Import Template for this connection — the field mappings are created directly (grouped by target field).">
@@ -414,7 +420,7 @@ const form = reactive({})
 
 // Formular-Slot einer Verbindung lazy anlegen (stabil auch nach Load Example / neuen IDs)
 function formFor(conn) {
-  if (!form[conn.id]) form[conn.id] = { targetField: '', forwarded: false, selectedFields: [], rename: '', single: false }
+  if (!form[conn.id]) form[conn.id] = { targetField: '', forwarded: false, selectedFields: [], rename: '', single: false, multiple: false }
   return form[conn.id]
 }
 
@@ -484,7 +490,7 @@ async function loadAll() {
   loadTraceTree()
   // Formular-Slots pro Verbindung anlegen (nachdem die Toolchain geladen ist)
   toolchain.connections.forEach((c) => {
-    if (!form[c.id]) form[c.id] = { targetField: '', forwarded: false, selectedFields: [], rename: '', single: false }
+    if (!form[c.id]) form[c.id] = { targetField: '', forwarded: false, selectedFields: [], rename: '', single: false, multiple: false }
   })
 }
 
@@ -1490,6 +1496,7 @@ function addMapping(conn) {
       sourceSubType: st ? st.subType : undefined,
       targetField: f.targetField,
       forwarded: !!f.forwarded,
+      ...(f.multiple ? { multiple: true } : {}),
       fieldMappings: fields.map(name => fieldMappingFrom(name, f.targetField, f)),
     })
   })
@@ -1498,6 +1505,7 @@ function addMapping(conn) {
   f.selectedFields = []
   f.rename = ''
   f.single = false
+  f.multiple = false
 }
 
 // Ein Feld-Mapping aus dem Formular bauen (mit optionaler Umbenennung / Einzelwert)
