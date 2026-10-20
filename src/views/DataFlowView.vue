@@ -73,12 +73,13 @@
         <div class="border-t border-gray-100 pt-3">
           <div class="flex flex-wrap items-center gap-2 text-sm mb-3">
             <span class="font-medium text-gray-700">Input into {{ toolName(conn.endId) }}:</span>
-            <Tooltip text="Choose which field of the target tool receives the mapped data from the source structure.">
-              <select v-model="formFor(conn).targetField"
-                      class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white">
-                <option value="" disabled>target field…</option>
-                <option v-for="f in targetFields(conn.endId)" :key="f" :value="f">{{ f }}</option>
-              </select>
+            <Tooltip text="Choose which field of the target tool receives the mapped data. You can also type a path, e.g. project.description or swotFactors.strengths.">
+              <input v-model="formFor(conn).targetField" :list="'tf-' + conn.id"
+                     placeholder="target field or path…"
+                     class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white w-56" />
+              <datalist :id="'tf-' + conn.id">
+                <option v-for="f in targetFields(conn.endId)" :key="f" :value="f" />
+              </datalist>
             </Tooltip>
             <Tooltip text="If ticked, the mapped data keeps flowing further down the chain (the next connection can forward it again).">
               <label class="flex items-center gap-1 text-xs text-gray-600 cursor-pointer">
@@ -124,6 +125,34 @@
                   <input type="checkbox" :value="s.name + '::' + f" v-model="formFor(conn).selectedFields" />
                   {{ f }}
                 </label>
+              </div>
+              <!-- Unterfelder (Pfade) aus einem Beispiel-Dokument -->
+              <div class="mt-1">
+                <button v-if="!samplePaths[s._id]" @click="loadSamplePaths(s)"
+                        class="text-xs text-indigo-600 hover:underline">
+                  ▸ Show sub-fields (paths) from an example document
+                </button>
+                <span v-else-if="samplePaths[s._id] === 'loading'" class="text-xs text-gray-400">Loading example document…</span>
+                <div v-else class="flex flex-wrap gap-x-4 gap-y-1">
+                  <label v-for="p in samplePaths[s._id]" :key="p"
+                         class="inline-flex items-center gap-1.5 text-xs text-gray-600">
+                    <input type="checkbox" :value="s.name + '::' + p" v-model="formFor(conn).selectedFields" />
+                    <code>{{ p }}</code>
+                  </label>
+                  <span v-if="!samplePaths[s._id].length" class="text-xs text-gray-400">No example document with sub-fields found.</span>
+                </div>
+              </div>
+              <Tooltip text="Type your own path, e.g. mission.text, strategies.title or factorDetails[category=strength].">
+                <div class="flex items-center gap-2 mt-1">
+                  <input v-model="customPath[conn.id + '::' + s._id]" @keyup.enter="addCustomPath(conn, s)"
+                         placeholder="own path, e.g. factorDetails[category=strength]"
+                         class="px-2 py-1 border border-gray-300 rounded text-xs w-72" />
+                  <button @click="addCustomPath(conn, s)"
+                          class="px-2 py-1 border border-gray-300 text-gray-600 text-xs rounded hover:bg-gray-50">+ add path</button>
+                </div>
+              </Tooltip>
+              <div v-if="selectedFor(conn, s).length" class="text-xs text-gray-500 mt-1">
+                Selected: <code v-for="p in selectedFor(conn, s)" :key="p" class="mr-2">{{ p }}</code>
               </div>
             </div>
             <p v-if="!sourceStructuresFor(conn).length" class="text-xs text-gray-400">
@@ -360,6 +389,7 @@ import TraceNode from '../components/TraceNode.vue'
 import TraceSunburst from '../components/TraceSunburst.vue'
 import TraceGraph from '../components/TraceGraph.vue'
 import Tooltip from '../components/Tooltip.vue'
+import { listPaths } from '../utils/mappingPath.js'
 
 const toolchain = useToolchainStore()
 const toolsStore = useToolsStore()
@@ -488,6 +518,30 @@ function targetFields(instanceId) {
 
 const hideMeta = ref(true)  // Metadaten-Felder standardmäßig ausblenden
 const collapsed = reactive({})  // pro Verbindung: Struktur-Listen eingeklappt?
+
+// Unterfelder (Pfade) einer Struktur, abgeleitet aus einem Beispiel-Dokument
+const samplePaths = reactive({})   // structure _id -> 'loading' | string[]
+const customPath = reactive({})    // conn.id + '::' + structure _id -> eingegebener Pfad
+async function loadSamplePaths(s) {
+  samplePaths[s._id] = 'loading'
+  const doc = await fetchDoc(s.type, s.subType)
+  const paths = doc ? listPaths(doc.content || {}) : []
+  samplePaths[s._id] = paths.filter(p => p.includes('.') && !META_FIELDS.has(p.split('.')[0]))
+}
+function addCustomPath(conn, s) {
+  const key = conn.id + '::' + s._id
+  const p = (customPath[key] || '').trim()
+  if (!p) return
+  const v = s.name + '::' + p
+  const f = formFor(conn)
+  if (!f.selectedFields.includes(v)) f.selectedFields.push(v)
+  customPath[key] = ''
+}
+function selectedFor(conn, s) {
+  return (formFor(conn).selectedFields || [])
+    .filter(v => v.slice(0, v.lastIndexOf('::')) === s.name)
+    .map(v => v.slice(v.lastIndexOf('::') + 2))
+}
 const refDocs = ref([])  // Referenz-Quell-Dokumente je Mapping
 
 const META_FIELDS = new Set([
