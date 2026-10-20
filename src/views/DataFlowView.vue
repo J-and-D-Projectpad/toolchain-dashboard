@@ -57,8 +57,11 @@
           <div v-for="m in mappingsFor(conn)" :key="m.id"
                class="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm">
             <span class="font-medium text-gray-700">{{ m.sourceStructure }}</span>
+            <code class="text-xs text-gray-500">{{ (m.fieldMappings || []).map(fm => fm.source).join(', ') }}</code>
             <span class="text-gray-400">→</span>
             <span class="text-gray-700">{{ targetLabel(m) }}</span>
+            <span v-if="renameLabel(m)" class="text-xs px-2 py-0.5 bg-amber-100 text-amber-800 rounded-full">✎ {{ renameLabel(m) }}</span>
+            <span v-if="(m.fieldMappings || []).some(fm => fm.single)" class="text-xs px-2 py-0.5 bg-sky-100 text-sky-800 rounded-full">1 value</span>
             <Tooltip v-if="m.forwarded" text="Forwarded: this mapping's data keeps flowing further down the chain.">
               <span class="ml-auto text-xs px-2 py-0.5 bg-indigo-100 text-indigo-700 rounded-full">↗ forwarded</span>
             </Tooltip>
@@ -84,6 +87,15 @@
             <Tooltip text="If ticked, the mapped data keeps flowing further down the chain (the next connection can forward it again).">
               <label class="flex items-center gap-1 text-xs text-gray-600 cursor-pointer">
                 <input type="checkbox" v-model="formFor(conn).forwarded" /> forwarded
+              </label>
+            </Tooltip>
+            <Tooltip text="Rename fields inside each list entry so the target tool shows them, e.g. label→factorText (PESTEL → SWOT) or factorText→text (SWOT → TOWS). Several pairs with commas.">
+              <input v-model="formFor(conn).rename" placeholder="rename: label→factorText"
+                     class="px-2 py-1.5 border border-gray-300 rounded-lg text-xs w-48" />
+            </Tooltip>
+            <Tooltip text="Take only the first value instead of a list – for target fields that hold a single text, e.g. marketDefinition.marketName.">
+              <label class="flex items-center gap-1 text-xs text-gray-600 cursor-pointer">
+                <input type="checkbox" v-model="formFor(conn).single" /> single value
               </label>
             </Tooltip>
             <Tooltip v-if="ditPresetsFor(conn).length" text="Apply a saved Data Import Template for this connection — the field mappings are created directly (grouped by target field).">
@@ -389,7 +401,7 @@ import TraceNode from '../components/TraceNode.vue'
 import TraceSunburst from '../components/TraceSunburst.vue'
 import TraceGraph from '../components/TraceGraph.vue'
 import Tooltip from '../components/Tooltip.vue'
-import { listPaths } from '../utils/mappingPath.js'
+import { listPaths, parseRename } from '../utils/mappingPath.js'
 
 const toolchain = useToolchainStore()
 const toolsStore = useToolsStore()
@@ -402,7 +414,7 @@ const form = reactive({})
 
 // Formular-Slot einer Verbindung lazy anlegen (stabil auch nach Load Example / neuen IDs)
 function formFor(conn) {
-  if (!form[conn.id]) form[conn.id] = { targetField: '', forwarded: false, selectedFields: [] }
+  if (!form[conn.id]) form[conn.id] = { targetField: '', forwarded: false, selectedFields: [], rename: '', single: false }
   return form[conn.id]
 }
 
@@ -472,7 +484,7 @@ async function loadAll() {
   loadTraceTree()
   // Formular-Slots pro Verbindung anlegen (nachdem die Toolchain geladen ist)
   toolchain.connections.forEach((c) => {
-    if (!form[c.id]) form[c.id] = { targetField: '', forwarded: false, selectedFields: [] }
+    if (!form[c.id]) form[c.id] = { targetField: '', forwarded: false, selectedFields: [], rename: '', single: false }
   })
 }
 
@@ -1386,16 +1398,16 @@ function applyDitPreset(conn, ditId) {
     ? dit.mappings
     : (dit.fields || []).map(f => ({ source: f, target: dit.targetField || f }))
   const byTarget = {}
-  mappings.forEach(({ source, target }) => {
-    if (!target || !source) return
-    ;(byTarget[target] = byTarget[target] || []).push(source)
+  mappings.forEach((mp) => {
+    if (!mp.target || !mp.source) return
+    ;(byTarget[mp.target] = byTarget[mp.target] || []).push(mp)
   })
   let added = 0
   Object.entries(byTarget).forEach(([targetField, sources]) => {
     const exists = toolchain.dataFlow.some(m =>
       m.sourceInstanceId === conn.startId && m.targetInstanceId === conn.endId &&
       m.sourceStructure === dit.sourceStructure && m.targetField === targetField &&
-      sources.every(s => (m.fieldMappings || []).some(fm => fm.source === s && fm.target === targetField)))
+      sources.every(s => (m.fieldMappings || []).some(fm => fm.source === s.source && fm.target === targetField)))
     if (exists) return
     toolchain.addDataFlowMapping({
       sourceInstanceId: conn.startId,
@@ -1407,7 +1419,7 @@ function applyDitPreset(conn, ditId) {
       sourceSubType: dit.sourceSubType,
       targetField,
       forwarded: false,
-      fieldMappings: sources.map(source => ({ source, target: targetField })),
+      fieldMappings: sources.map(({ source, rename, single }) => ({ source, target: targetField, ...(rename ? { rename } : {}), ...(single ? { single } : {}) })),
     })
     added++
   })
@@ -1444,7 +1456,7 @@ function saveCurrentAsDit(conn) {
       sourceType: st?.type,
       sourceSubType: st?.subType,
       targetTool: tgtName,
-      mappings: fields.map(source => ({ source, target: targetField })),
+      mappings: fields.map(source => fieldMappingFrom(source, targetField, f)),
     })
   })
 }
@@ -1478,12 +1490,28 @@ function addMapping(conn) {
       sourceSubType: st ? st.subType : undefined,
       targetField: f.targetField,
       forwarded: !!f.forwarded,
-      fieldMappings: fields.map(name => ({ source: name, target: f.targetField })),
+      fieldMappings: fields.map(name => fieldMappingFrom(name, f.targetField, f)),
     })
   })
   f.targetField = ''
   f.forwarded = false
   f.selectedFields = []
+  f.rename = ''
+  f.single = false
+}
+
+// Ein Feld-Mapping aus dem Formular bauen (mit optionaler Umbenennung / Einzelwert)
+function fieldMappingFrom(source, target, f) {
+  const fm = { source, target }
+  const rename = parseRename(f.rename)
+  if (Object.keys(rename).length) fm.rename = rename
+  if (f.single) fm.single = true
+  return fm
+}
+const renameLabel = (m) => {
+  const pairs = {}
+  ;(m.fieldMappings || []).forEach(fm => Object.entries(fm.rename || {}).forEach(([a, b]) => { pairs[a] = b }))
+  return Object.entries(pairs).map(([a, b]) => `${a}→${b}`).join(', ')
 }
 
 function removeMapping(id) {
