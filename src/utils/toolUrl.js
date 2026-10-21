@@ -5,7 +5,7 @@
 // frische index.html beim Öffnen.
 import { canonicalToolUrl } from './toolBase.js'
 export const openToolUrl = (tool) => {
-  const url = canonicalToolUrl(tool?.toolUrl || tool?.link)
+  let url = canonicalToolUrl(tool?.toolUrl || tool?.link)
   if (!url || !/^https?:\/\//i.test(url)) return url
   // Deploy-Migration: Registrierungen mit altem /Tools/<Tool>/ auf /tc/<Tool>/ umbiegen
   url = url.replace('/Tools/', '/tc/')
