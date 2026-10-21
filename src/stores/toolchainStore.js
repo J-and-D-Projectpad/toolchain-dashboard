@@ -237,8 +237,10 @@ export const useToolchainStore = defineStore('toolchain', () => {
         _currentCaseId = caseId
         const key = storageKey()
         let loaded = false
+        // Das Case-Dokument in DocPouch ist massgebend; localStorage nur, wenn der Case dort noch keine Toolchain hat
+        const caseHasChain = !!(fallbackChain && fallbackChain.placedTools && fallbackChain.placedTools.length)
         try {
-            const raw = localStorage.getItem(key)
+            const raw = caseHasChain ? null : localStorage.getItem(key)
             if (raw) {
                 const saved = JSON.parse(raw)
                 placedTools.value  = saved.placedTools  || []

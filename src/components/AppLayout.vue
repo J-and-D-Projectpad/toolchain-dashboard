@@ -119,7 +119,8 @@ function clearChain() {
 // Laden sobald eingeloggt
 watch(() => auth.loggedIn, async (loggedIn) => {
   if (loggedIn) {
-    await setupDocPouch()         // Types anlegen + Tools seeden
+    // Types anlegen + Tools seeden: nur Admins dürfen Strukturen und Tool-Definitionen schreiben
+    if (auth.isAdmin) await setupDocPouch()
     await toolsStore.loadTools()  // Tools dynamisch aus DocPouch laden
     await caseStore.loadCases()   // Cases laden (inkl. ggf. frisch geseedetem PawCam)
   }

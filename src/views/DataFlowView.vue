@@ -493,10 +493,11 @@ function cachedByType(type, subType) {
 
 async function loadAll() {
   if (!caseStore.cases.length) await caseStore.loadCases()
+  await caseStore.whenSynced()   // erst die Toolchain des Cases aus DocPouch kennen, dann laden
   toolchain.loadForCase(caseStore.activeCaseId, caseStore.activeCase?.toolchain)
   if (!toolsStore.tools.length) await toolsStore.loadTools()
-  // Leere Toolchain automatisch mit der PawCam-Beispielkette befüllen
-  if (toolsStore.registeredTools.length) toolchain.seedIfEmpty(toolsStore.registeredTools)
+  // Nur der Beispiel-Case PawCam wird automatisch befüllt; andere Cases bleiben, wie sie sind
+  if (caseStore.activeCase?.name === 'PawCam' && toolsStore.registeredTools.length) toolchain.seedIfEmpty(toolsStore.registeredTools)
   await loadStructures()
   await loadAllDocs()
   await loadReferencedDocs()
@@ -1556,6 +1557,13 @@ async function publishDit(conn, scope) {
     const st = structures.value.find(s => s.name === m.sourceStructure)
       || structures.value.find(s => Number(s.type) === Number(m.sourceType) && Number(s.subType) === Number(m.sourceSubType))
     if (!st?._id) continue
+    // Mehrere Mappings aus derselben Quell-Struktur ergeben EINEN Eintrag (sonst doppelte Import-Knöpfe)
+    const same = entries.find(e => e.incomingStructureId === st._id)
+    if (same) {
+      same.fieldMappings.push(...(m.fieldMappings || []).map(fm => ({ ...fm })))
+      same.multiple = same.multiple || !!m.multiple
+      continue
+    }
     entries.push({
       templateName: `${m.sourceToolName || toolName(conn.startId)} → ${targetLabel(m)}`,
       incomingStructureId: st._id,
@@ -1568,12 +1576,18 @@ async function publishDit(conn, scope) {
   ditBusy[conn.id] = true
   try {
     const name = `${toolName(conn.endId)} ← ${toolName(conn.startId)}${scope === 'case' ? ' – ' + (caseStore.activeCase?.name || '') : ' (template)'}`
-    await client.createDocument({
-      title: name, type: 0, subType: 1,
-      content: { toolID, ...(scope === 'case' ? { caseId } : {}), name, structures: entries },
+    const content = { toolID, ...(scope === 'case' ? { caseId } : {}), name, structures: entries, updatedAt: new Date().toISOString() }
+    // Gibt es diesen DIT schon (gleiches Ziel-Tool, gleicher Case bzw. Vorlage, gleicher Name)? Dann aktualisieren statt verdoppeln.
+    const existing = ((await client.fetchDocuments({ type: 0, subType: 1 })) || []).find(d => {
+      const c = typeof d.content === 'string' ? JSON.parse(d.content) : (d.content || {})
+      return c.toolID === toolID && c.name === name && (scope === 'case' ? c.caseId === caseId : !c.caseId)
+    })
+    if (existing) await client.updateDocument(existing._id, { title: name, content })
+    else await client.createDocument({
+      title: name, type: 0, subType: 1, content,
       shareWithGroup: true, shareWithDepartment: scope === 'template', public: false,
     })
-    ditMsg[conn.id] = { ok: true, text: `Saved as DIT (${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}).` }
+    ditMsg[conn.id] = { ok: true, text: `${existing ? 'Updated' : 'Saved as'} DIT (${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}).` }
   } catch (e) {
     const msg = String(e?.message || e)
     ditMsg[conn.id] = { ok: false, text: /403|ROLE_REQUIRED/.test(msg) ? 'Not allowed: saving DITs requires the role manager.' : 'Saving failed: ' + msg }

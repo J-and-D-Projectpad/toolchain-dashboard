@@ -11,6 +11,19 @@ import { resolveDocPouchUrl } from './docpouchUrl.js'
 export const DOCPOUCH_URL = await resolveDocPouchUrl()
 const client = new DocPouchClient(DOCPOUCH_URL, 0)
 
+// docpouch-client löscht das Token bei jeder 403-Antwort. Mit Rollen bedeutet 403 aber nur
+// «für deine Rolle nicht erlaubt» – die Anmeldung bleibt gültig. Darum Token bei 403 behalten.
+const _request = client.request.bind(client)
+client.request = async (...args) => {
+    const token = client.authToken
+    try {
+        return await _request(...args)
+    } catch (e) {
+        if (String(e?.message).includes('API error: 403') && token && !client.authToken) client.authToken = token
+        throw e
+    }
+}
+
 // =============================================================================
 // OIDC-Konfiguration
 // client_id kommt aus register.mjs (einmalig ausführen)

@@ -207,9 +207,10 @@ async function loadTools() {
 
 onMounted(async () => {
   await loadTools()
+  await caseStore.whenSynced()   // erst die Toolchain des Cases aus DocPouch kennen, dann laden
   if (caseStore.activeCaseId) store.loadForCase(caseStore.activeCaseId, caseStore.activeCase?.toolchain)
-  // Leere Toolchain automatisch mit der PawCam-Beispielkette befüllen
-  if (toolLibrary.value.length) store.seedIfEmpty(toolLibrary.value)
+  // Nur der Beispiel-Case PawCam wird automatisch befüllt; andere Cases bleiben, wie sie sind
+  if (caseStore.activeCase?.name === 'PawCam' && toolLibrary.value.length) store.seedIfEmpty(toolLibrary.value)
 })
 
 watch(() => caseStore.activeCaseId, (id) => {

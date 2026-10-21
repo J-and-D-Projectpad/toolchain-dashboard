@@ -39,6 +39,8 @@ export const useCaseStore = defineStore('cases', () => {
         else localStorage.removeItem('activeCaseId')
     })
 
+    let syncPromise = null
+
     function loadCases() {
         const stored = loadFromStorage()
         if (stored && stored.length) {
@@ -50,8 +52,14 @@ export const useCaseStore = defineStore('cases', () => {
         if (!activeCaseId.value) {
             activeCaseId.value = cases.value[0]?.id || DEFAULT_CASE.id
         }
-        // DocPouch-Sync im Hintergrund
-        syncWithDocPouch()
+        // DocPouch-Sync im Hintergrund; wer die Daten aus DocPouch braucht, wartet mit whenSynced()
+        syncPromise = syncWithDocPouch()
+        return syncPromise
+    }
+
+    // Wartet, bis die Cases aus DocPouch geladen sind (sofort fertig, wenn noch kein Sync lief)
+    function whenSynced() {
+        return syncPromise || Promise.resolve()
     }
 
     async function syncWithDocPouch() {
@@ -91,9 +99,9 @@ export const useCaseStore = defineStore('cases', () => {
                     cases.value.push(c)
                     existingIds.add(c.id)
                 } else {
-                    // Update docId für lokalen PawCam
+                    // DocPouch ist massgebend: Name, Beschreibung und Toolchain übernehmen
                     const local = cases.value.find(l => l.id === c.id)
-                    if (local) local.docId = c.docId
+                    if (local) Object.assign(local, c)
                 }
             }
             saveToStorage(cases.value)
@@ -165,6 +173,6 @@ export const useCaseStore = defineStore('cases', () => {
 
     return {
         cases, activeCaseId, activeCase, loading, error,
-        loadCases, createCase, updateCase, saveToolchain, deleteCase
+        loadCases, whenSynced, createCase, updateCase, saveToolchain, deleteCase
     }
 })
