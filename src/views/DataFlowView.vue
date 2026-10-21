@@ -123,6 +123,19 @@
                 💾 Save DIT
               </button>
             </Tooltip>
+            <Tooltip text="Store the mappings of this connection as a Data Import Template in DocPouch, for this case only. The target tool then imports with it (DITs are the default). Requires the role manager.">
+              <button @click="publishDit(conn, 'case')" :disabled="!mappingsFor(conn).length || ditBusy[conn.id]"
+                      class="px-3 py-1.5 bg-teal-700 text-white text-xs rounded-lg hover:bg-teal-800 disabled:opacity-50">
+                ⬆ DIT for this case
+              </button>
+            </Tooltip>
+            <Tooltip text="Store the mappings of this connection as a DIT template for all cases (used where a case has no own DIT for the same source structure). Requires the role manager.">
+              <button @click="publishDit(conn, 'template')" :disabled="!mappingsFor(conn).length || ditBusy[conn.id]"
+                      class="px-3 py-1.5 border border-teal-700 text-teal-800 text-xs rounded-lg hover:bg-teal-50 disabled:opacity-50">
+                ⬆ DIT template
+              </button>
+            </Tooltip>
+            <span v-if="ditMsg[conn.id]" class="text-xs" :class="ditMsg[conn.id].ok ? 'text-teal-700' : 'text-red-600'">{{ ditMsg[conn.id].text }}</span>
             <Tooltip text="Show or hide the source structure field lists (the checkboxes you tick to map).">
               <button @click="toggleStructures(conn.id)"
                       class="px-3 py-1.5 border border-gray-300 text-gray-600 text-xs rounded-lg hover:bg-gray-50">
@@ -1520,6 +1533,53 @@ const renameLabel = (m) => {
   const pairs = {}
   ;(m.fieldMappings || []).forEach(fm => Object.entries(fm.rename || {}).forEach(([a, b]) => { pairs[a] = b }))
   return Object.entries(pairs).map(([a, b]) => `${a}→${b}`).join(', ')
+}
+
+// Mappings einer Verbindung als Data Import Template (DocPouch type 0 / subType 1) speichern.
+// toolID = Tool Definition Document des Ziel-Tools, incomingStructureId = Quell-Struktur.
+// scope 'case' -> nur für den aktiven Case, 'template' -> Vorlage für alle Cases.
+// Ob der Benutzer das darf (Rolle manager), entscheidet DocPouch.
+const ditBusy = reactive({})
+const ditMsg = reactive({})
+function placedTool(instanceId) {
+  return toolchain.placedTools.find(x => x.instanceId === instanceId) || null
+}
+async function publishDit(conn, scope) {
+  const target = placedTool(conn.endId)
+  const targetTool = toolForName(target?.name) || target
+  const toolID = targetTool?.docId
+  const caseId = caseStore.activeCase?.docId || null
+  if (!toolID) { ditMsg[conn.id] = { ok: false, text: 'Target tool is not registered in DocPouch (no tool definition).' }; return }
+  if (scope === 'case' && !caseId) { ditMsg[conn.id] = { ok: false, text: 'The active case is not stored in DocPouch yet.' }; return }
+  const entries = []
+  for (const m of mappingsFor(conn)) {
+    const st = structures.value.find(s => s.name === m.sourceStructure)
+      || structures.value.find(s => Number(s.type) === Number(m.sourceType) && Number(s.subType) === Number(m.sourceSubType))
+    if (!st?._id) continue
+    entries.push({
+      templateName: `${m.sourceToolName || toolName(conn.startId)} → ${targetLabel(m)}`,
+      incomingStructureId: st._id,
+      importString: '',
+      fieldMappings: (m.fieldMappings || []).map(fm => ({ ...fm })),
+      multiple: !!m.multiple,
+    })
+  }
+  if (!entries.length) { ditMsg[conn.id] = { ok: false, text: 'No source structure found for these mappings.' }; return }
+  ditBusy[conn.id] = true
+  try {
+    const name = `${toolName(conn.endId)} ← ${toolName(conn.startId)}${scope === 'case' ? ' – ' + (caseStore.activeCase?.name || '') : ' (template)'}`
+    await client.createDocument({
+      title: name, type: 0, subType: 1,
+      content: { toolID, ...(scope === 'case' ? { caseId } : {}), name, structures: entries },
+      shareWithGroup: true, shareWithDepartment: scope === 'template', public: false,
+    })
+    ditMsg[conn.id] = { ok: true, text: `Saved as DIT (${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}).` }
+  } catch (e) {
+    const msg = String(e?.message || e)
+    ditMsg[conn.id] = { ok: false, text: /403|ROLE_REQUIRED/.test(msg) ? 'Not allowed: saving DITs requires the role manager.' : 'Saving failed: ' + msg }
+  } finally {
+    ditBusy[conn.id] = false
+  }
 }
 
 function removeMapping(id) {
