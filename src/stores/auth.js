@@ -29,6 +29,8 @@ export const useAuthStore = defineStore('auth', () => {
     const isAdmin      = computed(() => role.value === 'admin')
     const isInstructor = computed(() => role.value === 'instructor' || role.value === 'admin')
     const canEdit      = computed(() => role.value !== 'viewer')
+    // DITs anlegen darf ab der Rolle manager (manager, admin, superadmin)
+    const canManageDits = computed(() => ['manager', 'admin', 'superadmin'].includes(role.value))
 
     async function _fetchWhoami() {
         try {
@@ -215,7 +217,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     return {
         initialized, loggedIn, username, role, errorMessage, loading,
-        isAdmin, isInstructor, canEdit,
+        isAdmin, isInstructor, canEdit, canManageDits,
         initOidc, startLogin, logout
     }
 })

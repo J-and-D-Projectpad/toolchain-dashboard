@@ -117,6 +117,7 @@
                 + Add mapping
               </button>
             </Tooltip>
+            <template v-if="auth.canManageDits">
             <Tooltip text="Save the current selection (structure, ticked fields, target field) as a reusable Data Import Template — no need to rebuild it per connection.">
               <button @click="saveCurrentAsDit(conn)" :disabled="!canAdd(conn)"
                       class="px-3 py-1.5 bg-emerald-600 text-white text-xs rounded-lg hover:bg-emerald-700 disabled:opacity-50">
@@ -135,6 +136,7 @@
                 ⬆ DIT template
               </button>
             </Tooltip>
+            </template>
             <span v-if="ditMsg[conn.id]" class="text-xs" :class="ditMsg[conn.id].ok ? 'text-teal-700' : 'text-red-600'">{{ ditMsg[conn.id].text }}</span>
             <Tooltip text="Show or hide the source structure field lists (the checkboxes you tick to map).">
               <button @click="toggleStructures(conn.id)"
