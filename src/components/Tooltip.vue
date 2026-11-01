@@ -7,9 +7,9 @@
 
 <script setup>
 defineProps({
-  text:     { type: String, required: true },
-  position: { type: String, default: 'top' },   // top | bottom
-})
+  text: { type: String, required: true },
+  position: { type: String, default: "top" }, // top | bottom
+});
 </script>
 
 <style scoped>
@@ -37,7 +37,9 @@ defineProps({
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.15s ease, visibility 0.15s;
+  transition:
+    opacity 0.15s ease,
+    visibility 0.15s;
   pointer-events: none;
 }
 .tt-top .tt-bubble {
@@ -53,7 +55,7 @@ defineProps({
   visibility: visible;
 }
 .tt-bubble::after {
-  content: '';
+  content: "";
   position: absolute;
   left: 50%;
   transform: translateX(-50%);

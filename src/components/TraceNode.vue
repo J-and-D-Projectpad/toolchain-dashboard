@@ -6,11 +6,7 @@
       :node="c"
       :depth="depth + 1"
     />
-    <details
-      v-if="node.extra.length"
-      class="trace-extra"
-      :open="depth < 1"
-    >
+    <details v-if="node.extra.length" class="trace-extra" :open="depth < 1">
       <summary class="trace-summary">
         <span class="trace-code">{{ node.extra.length }}</span> further sources
       </summary>
@@ -36,7 +32,7 @@
 defineProps({
   node: { type: Object, required: true },
   depth: { type: Number, default: 0 },
-})
+});
 </script>
 
 <style scoped>

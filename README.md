@@ -46,10 +46,10 @@ src/
 
 MIT License
 
-
 ## Harmonization (2026)
 
 Part of the Toolchain family of harmonized tools:
+
 - Unified 3-line header (icon/title, tagline, live metrics) styled like SWOT
 - Standard menu bar: Save / Load / Clear / Demo, user pill with logout, Toolchain Dashboard (new tab)
 - Dark footer with tool name + "Toolchain"

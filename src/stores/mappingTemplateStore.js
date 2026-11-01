@@ -1,12 +1,12 @@
-import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { defineStore } from "pinia";
+import { ref } from "vue";
 
-export const useMappingTemplateStore = defineStore('mappingTemplate', () => {
-  const templates = ref([])
+export const useMappingTemplateStore = defineStore("mappingTemplate", () => {
+  const templates = ref([]);
 
   async function loadAll() {
-    templates.value = []
+    templates.value = [];
   }
 
-  return { templates, loadAll }
-})
+  return { templates, loadAll };
+});

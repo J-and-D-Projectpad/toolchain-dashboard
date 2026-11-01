@@ -11,179 +11,225 @@
         :max-zoom="2"
       >
         <template #node-lineage="nodeProps">
-          <div
-            class="lg-node"
-            :style="{ borderColor: nodeProps.data.color }"
-          >
+          <div class="lg-node" :style="{ borderColor: nodeProps.data.color }">
             <div class="lg-head">
-              <span class="lg-code" :style="{ background: nodeProps.data.color }">[{{ nodeProps.data.code }}]</span>
+              <span
+                class="lg-code"
+                :style="{ background: nodeProps.data.color }"
+                >[{{ nodeProps.data.code }}]</span
+              >
               <span class="lg-type">{{ nodeProps.data.tool }}</span>
             </div>
-            <div class="lg-label" :title="nodeProps.data.label">{{ nodeProps.data.label }}</div>
+            <div class="lg-label" :title="nodeProps.data.label">
+              {{ nodeProps.data.label }}
+            </div>
           </div>
         </template>
       </VueFlow>
     </div>
     <div v-if="truncated" class="text-xs text-amber-600 mt-2">
-      ⚠ Showing the first {{ nodes.length }} nodes of the lineage (chain continues further up).
+      ⚠ Showing the first {{ nodes.length }} nodes of the lineage (chain
+      continues further up).
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { VueFlow } from '@vue-flow/core'
-import '@vue-flow/core/dist/style.css'
-import '@vue-flow/core/dist/theme-default.css'
+import { ref, watch } from "vue";
+import { VueFlow } from "@vue-flow/core";
+import "@vue-flow/core/dist/style.css";
+import "@vue-flow/core/dist/theme-default.css";
 
 const props = defineProps({
   report: { type: Object, default: null },
-  factorKey: { type: String, default: '' },
-})
+  factorKey: { type: String, default: "" },
+});
 
-const MAX_NODES = 12
-const TOOL_COLORS = ['#7c3aed', '#2b6cb0', '#10b981', '#d97706', '#db2777', '#0d9488', '#4f46e5', '#b45309', '#059669', '#c026d3']
+const MAX_NODES = 12;
+const TOOL_COLORS = [
+  "#7c3aed",
+  "#2b6cb0",
+  "#10b981",
+  "#d97706",
+  "#db2777",
+  "#0d9488",
+  "#4f46e5",
+  "#b45309",
+  "#059669",
+  "#c026d3",
+];
 
 function colorOf(r, instanceId) {
-  const i = r.chain.indexOf(instanceId)
-  return TOOL_COLORS[Math.max(0, i) % TOOL_COLORS.length]
+  const i = r.chain.indexOf(instanceId);
+  return TOOL_COLORS[Math.max(0, i) % TOOL_COLORS.length];
 }
 
 function factorSources(r, t, f) {
-  const incoming = r.flow.filter(m => m.targetInstanceId === t.instanceId)
-  const out = []
-  const push = (ref) => { if (ref && !out.some(o => o.factor === ref.factor)) out.push(ref) }
+  const incoming = r.flow.filter((m) => m.targetInstanceId === t.instanceId);
+  const out = [];
+  const push = (ref) => {
+    if (ref && !out.some((o) => o.factor === ref.factor)) out.push(ref);
+  };
   if (f._from && f._from.docId) {
-    r.tools.forEach(x => x.groups.forEach(g => g.factors.forEach(fx => {
-      if (fx.id === f._from.id || fx.code === f._from.code) push({ tool: x, factor: fx })
-    })))
+    r.tools.forEach((x) =>
+      x.groups.forEach((g) =>
+        g.factors.forEach((fx) => {
+          if (fx.id === f._from.id || fx.code === f._from.code)
+            push({ tool: x, factor: fx });
+        }),
+      ),
+    );
   }
   if (!out.length && f.links && f.links.length) {
-    incoming.forEach(m => {
-      const src = r.byId[m.sourceInstanceId]
-      if (!src) return
-      f.links.forEach(needle => src.groups.forEach(g => g.factors.forEach(fx => {
-        if (fx.id === needle || fx.code === needle || fx.label === needle) push({ tool: src, factor: fx })
-      })))
-    })
+    incoming.forEach((m) => {
+      const src = r.byId[m.sourceInstanceId];
+      if (!src) return;
+      f.links.forEach((needle) =>
+        src.groups.forEach((g) =>
+          g.factors.forEach((fx) => {
+            if (fx.id === needle || fx.code === needle || fx.label === needle)
+              push({ tool: src, factor: fx });
+          }),
+        ),
+      );
+    });
   }
   if (!out.length) {
-    incoming.forEach(m => {
-      const src = r.byId[m.sourceInstanceId]
-      if (!src) return
-      const srcFields = (m.fieldMappings || []).filter(fm => fm.target === f.field).map(fm => fm.source)
-      srcFields.forEach(sf => {
-        const g = src.groups.find(x => x.field === sf)
-        ;(g?.factors || []).forEach(fx => push({ tool: src, factor: fx }))
-      })
-    })
+    incoming.forEach((m) => {
+      const src = r.byId[m.sourceInstanceId];
+      if (!src) return;
+      const srcFields = (m.fieldMappings || [])
+        .filter((fm) => fm.target === f.field)
+        .map((fm) => fm.source);
+      srcFields.forEach((sf) => {
+        const g = src.groups.find((x) => x.field === sf);
+        (g?.factors || []).forEach((fx) => push({ tool: src, factor: fx }));
+      });
+    });
   }
   if (!out.length) {
-    const m = incoming[0]
-    const src = m ? r.byId[m.sourceInstanceId] : null
+    const m = incoming[0];
+    const src = m ? r.byId[m.sourceInstanceId] : null;
     if (src) {
-      const srcFields = new Set((m.fieldMappings || []).map(fm => fm.source))
-      const mapped = src.groups.filter(g => srcFields.has(g.field))
-      const groups = mapped.length ? mapped : src.groups
-      groups.forEach(g => g.factors.forEach(fx => push({ tool: src, factor: fx })))
+      const srcFields = new Set((m.fieldMappings || []).map((fm) => fm.source));
+      const mapped = src.groups.filter((g) => srcFields.has(g.field));
+      const groups = mapped.length ? mapped : src.groups;
+      groups.forEach((g) =>
+        g.factors.forEach((fx) => push({ tool: src, factor: fx })),
+      );
     }
   }
-  return out
+  return out;
 }
 
 function factorRef(r, key) {
-  if (!key) return null
-  const [iid, code] = key.split('::')
-  const t = r.byId[Number(iid)]
-  if (!t) return null
-  for (const g of t.groups) for (const f of g.factors) {
-    if (f.code === code || f.id === code) return { tool: t, factor: f, field: g.field }
-  }
-  return null
+  if (!key) return null;
+  const [iid, code] = key.split("::");
+  const t = r.byId[Number(iid)];
+  if (!t) return null;
+  for (const g of t.groups)
+    for (const f of g.factors) {
+      if (f.code === code || f.id === code)
+        return { tool: t, factor: f, field: g.field };
+    }
+  return null;
 }
 
-const NODE_W = 230
-const NODE_H = 64
-const GAP_X = 90
-const GAP_Y = 26
+const NODE_W = 230;
+const NODE_H = 64;
+const GAP_X = 90;
+const GAP_Y = 26;
 
-const nodes = ref([])
-const edges = ref([])
-const truncated = ref(false)
+const nodes = ref([]);
+const edges = ref([]);
+const truncated = ref(false);
 
 watch(
   () => [props.report, props.factorKey],
   () => {
-    const r = props.report
-    const key = props.factorKey
-    nodes.value = []
-    edges.value = []
-    truncated.value = false
-    if (!r || !key) return
-    const start = factorRef(r, key)
-    if (!start) return
+    const r = props.report;
+    const key = props.factorKey;
+    nodes.value = [];
+    edges.value = [];
+    truncated.value = false;
+    if (!r || !key) return;
+    const start = factorRef(r, key);
+    if (!start) return;
 
-    const nodesMap = {}
-    const edgeList = []
-    const queue = [{ key, ref: start }]
+    const nodesMap = {};
+    const edgeList = [];
+    const queue = [{ key, ref: start }];
     while (queue.length && Object.keys(nodesMap).length < MAX_NODES) {
-      const cur = queue.shift()
-      const fkey = cur.key
-      if (nodesMap[fkey]) continue
-      nodesMap[fkey] = cur.ref
-      const srcs = factorSources(r, cur.ref.tool, cur.ref.factor)
-      srcs.forEach(s => {
-        const sk = s.tool.instanceId + '::' + s.factor.code
-        edgeList.push({ source: sk, target: fkey })
-        queue.push({ key: sk, ref: { tool: s.tool, factor: s.factor } })
-      })
+      const cur = queue.shift();
+      const fkey = cur.key;
+      if (nodesMap[fkey]) continue;
+      nodesMap[fkey] = cur.ref;
+      const srcs = factorSources(r, cur.ref.tool, cur.ref.factor);
+      srcs.forEach((s) => {
+        const sk = s.tool.instanceId + "::" + s.factor.code;
+        edgeList.push({ source: sk, target: fkey });
+        queue.push({ key: sk, ref: { tool: s.tool, factor: s.factor } });
+      });
     }
-    const kept = edgeList.filter(e => nodesMap[e.source] && nodesMap[e.target])
-    truncated.value = Object.keys(nodesMap).length >= MAX_NODES
+    const kept = edgeList.filter(
+      (e) => nodesMap[e.source] && nodesMap[e.target],
+    );
+    truncated.value = Object.keys(nodesMap).length >= MAX_NODES;
 
-    const depth = {}
-    depth[key] = 0
-    let changed = true
+    const depth = {};
+    depth[key] = 0;
+    let changed = true;
     while (changed) {
-      changed = false
-      kept.forEach(e => {
-        if (depth[e.source] == null && depth[e.target] != null) { depth[e.source] = depth[e.target] + 1; changed = true }
-      })
+      changed = false;
+      kept.forEach((e) => {
+        if (depth[e.source] == null && depth[e.target] != null) {
+          depth[e.source] = depth[e.target] + 1;
+          changed = true;
+        }
+      });
     }
-    const maxDepth = Math.max(0, ...Object.values(depth))
+    const maxDepth = Math.max(0, ...Object.values(depth));
 
-    const byCol = {}
-    Object.keys(nodesMap).forEach(k => {
-      const col = maxDepth - (depth[k] ?? 0)
-      ;(byCol[col] = byCol[col] || []).push(k)
-    })
-    const rows = {}
-    const nodeArr = []
-    Object.keys(byCol).forEach(col => {
-      byCol[col].sort((a, b) => a.localeCompare(b))
+    const byCol = {};
+    Object.keys(nodesMap).forEach((k) => {
+      const col = maxDepth - (depth[k] ?? 0);
+      (byCol[col] = byCol[col] || []).push(k);
+    });
+    const rows = {};
+    const nodeArr = [];
+    Object.keys(byCol).forEach((col) => {
+      byCol[col].sort((a, b) => a.localeCompare(b));
       byCol[col].forEach((k, i) => {
-        rows[k] = i
-        const ref = nodesMap[k]
+        rows[k] = i;
+        const ref = nodesMap[k];
         nodeArr.push({
           id: k,
-          type: 'lineage',
-          position: { x: Number(col) * (NODE_W + GAP_X), y: i * (NODE_H + GAP_Y) },
-          data: { code: ref.factor.code, label: ref.factor.label, tool: ref.tool.name, color: colorOf(r, ref.tool.instanceId) },
-        })
-      })
-    })
+          type: "lineage",
+          position: {
+            x: Number(col) * (NODE_W + GAP_X),
+            y: i * (NODE_H + GAP_Y),
+          },
+          data: {
+            code: ref.factor.code,
+            label: ref.factor.label,
+            tool: ref.tool.name,
+            color: colorOf(r, ref.tool.instanceId),
+          },
+        });
+      });
+    });
 
-    nodes.value = nodeArr
-    edges.value = kept.map(e => ({
-      id: e.source + '->' + e.target,
+    nodes.value = nodeArr;
+    edges.value = kept.map((e) => ({
+      id: e.source + "->" + e.target,
       source: e.source,
       target: e.target,
       animated: true,
-      style: { stroke: '#94a3b8', strokeWidth: 1.5 },
-    }))
+      style: { stroke: "#94a3b8", strokeWidth: 1.5 },
+    }));
   },
   { immediate: true },
-)
+);
 </script>
 
 <style scoped>

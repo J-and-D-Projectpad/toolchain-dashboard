@@ -4,7 +4,11 @@
       <h2 class="text-2xl font-bold text-gray-900">Export Results</h2>
       <div class="flex space-x-2">
         <button class="btn-secondary">Back</button>
-        <button class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-all">Next</button>
+        <button
+          class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-all"
+        >
+          Next
+        </button>
       </div>
     </div>
 
@@ -19,5 +23,4 @@
   </div>
 </template>
 
-<script setup>
-</script>
+<script setup></script>

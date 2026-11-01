@@ -2,7 +2,7 @@
 
 **Strategic Analysis Tools + DocPouch + Tool Manager + Toolchain Dashboard**
 
-*For Master-level students in Business Administration, Strategy, and Innovation.*
+_For Master-level students in Business Administration, Strategy, and Innovation._
 
 > Everything in this manual uses **PawCam** as the running example: a start-up that combines
 > AI dog recognition, a hardware collar, a mobile app, and a dog-sitting service under one brand.
@@ -24,19 +24,19 @@ The tools cover the strategy process from the **normative level** (vision, missi
 
 ### The tools
 
-| # | Tool | Focus | Strategy level |
-|---|------|-------|----------------|
-| 1 | **Vision-Mission-Values (VMCV)** | Vision, mission, corporate values tree | Normative |
-| 2 | **PESTEL** | External environment analysis | Strategic |
-| 3 | **SWOT** | Strengths, Weaknesses, Opportunities, Threats | Strategic |
-| 4 | **TOWS** | Strategies derived from SWOT | Strategic |
-| 5 | **Distance-from-Core-Mapper** | Core-distance / adjacency analysis | Strategic |
-| 6 | **TAM-SAM-SOM** | Market size estimation | Strategic |
-| 7 | **Scoring (Utility Value Analysis)** | Multi-criteria scoring | Operative |
-| 8 | **Systemic Consensing** | Decision-making with minimal resistance | Operative |
-| 9 | **Kano** | Feature satisfaction model | Operative |
-| 10 | **Ranker** | Multi-criteria ranking | Operative |
-| 11 | **Tool Manager** | Administration (register tools + structures) | Admin |
+| #   | Tool                                 | Focus                                         | Strategy level |
+| --- | ------------------------------------ | --------------------------------------------- | -------------- |
+| 1   | **Vision-Mission-Values (VMCV)**     | Vision, mission, corporate values tree        | Normative      |
+| 2   | **PESTEL**                           | External environment analysis                 | Strategic      |
+| 3   | **SWOT**                             | Strengths, Weaknesses, Opportunities, Threats | Strategic      |
+| 4   | **TOWS**                             | Strategies derived from SWOT                  | Strategic      |
+| 5   | **Distance-from-Core-Mapper**        | Core-distance / adjacency analysis            | Strategic      |
+| 6   | **TAM-SAM-SOM**                      | Market size estimation                        | Strategic      |
+| 7   | **Scoring (Utility Value Analysis)** | Multi-criteria scoring                        | Operative      |
+| 8   | **Systemic Consensing**              | Decision-making with minimal resistance       | Operative      |
+| 9   | **Kano**                             | Feature satisfaction model                    | Operative      |
+| 10  | **Ranker**                           | Multi-criteria ranking                        | Operative      |
+| 11  | **Tool Manager**                     | Administration (register tools + structures)  | Admin          |
 
 ---
 
@@ -81,7 +81,7 @@ Structures are the **schemas**. For example, the **SWOT** structure (`type 3, su
 For data flow, structures additionally declare two special fields:
 
 - `sourceDocs` — records which inputs a document received (content + reference to the source document).
-- `inheritedData` — data that flows *through* a tool without being modified (with origin document IDs).
+- `inheritedData` — data that flows _through_ a tool without being modified (with origin document IDs).
 
 ### 2.3 Authentication
 
@@ -102,7 +102,7 @@ The **Tool Manager** is the administration app. Its job is:
 
 1. **Register a tool** — give it a name, description, URL, icon.
 2. **Define its document structures** — which `type`/`subType` and which fields each document type uses.
-3. **Assign structures to tools** — the tool's *assignments* map logical roles to concrete DocPouch
+3. **Assign structures to tools** — the tool's _assignments_ map logical roles to concrete DocPouch
    structures (e.g., SWOT's role `analysis` → structure `3/0`).
 
 Once registered, the tool appears automatically in the **Toolchain Dashboard** (registered tools count).
@@ -162,6 +162,7 @@ the target tool**:
 
 > **Which documents a tool imports.** When a tool (e.g. DistanceCore) is opened from the Dashboard
 > workspace, it reads the **active case's toolchain** and shows:
+>
 > - an **"⬇ Import from …"** button per upstream link, and
 > - a **chain pill** (`⬆ Vision → PESTEL → SWOT → TOWS`) listing every tool **transitively
 >   upstream** in chain order.
@@ -192,7 +193,7 @@ A **mapping** looks like this:
 
 ### 4.3.1 Data Import Templates (DIT)
 
-A **Data Import Template (DIT)** defines *which data structures a tool can import and how*:
+A **Data Import Template (DIT)** defines _which data structures a tool can import and how_:
 the **source** tool &amp; structure that provides the data, the **target** tool that imports it,
 and the **field mapping** (source field → target field). Instead of ticking the same boxes on every
 connection again, you define the template once and apply it as a ready-made mapping:
@@ -212,15 +213,16 @@ A DIT is stored with the toolchain (persisted in the case document) and looks li
   "name": "SWOT factors from PESTEL",
   "sourceTool": "PESTEL",
   "sourceStructure": "PESTLE Stakeholder Input",
-  "sourceType": 11, "sourceSubType": 1,
+  "sourceType": 11,
+  "sourceSubType": 1,
   "targetTool": "SWOT",
   "mappings": [
-    { "source": "political",    "target": "opportunities" },
-    { "source": "economic",     "target": "opportunities" },
-    { "source": "social",       "target": "opportunities" },
-    { "source": "technological","target": "opportunities" },
-    { "source": "environmental","target": "opportunities" },
-    { "source": "legal",        "target": "opportunities" }
+    { "source": "political", "target": "opportunities" },
+    { "source": "economic", "target": "opportunities" },
+    { "source": "social", "target": "opportunities" },
+    { "source": "technological", "target": "opportunities" },
+    { "source": "environmental", "target": "opportunities" },
+    { "source": "legal", "target": "opportunities" }
   ]
 }
 ```
@@ -248,11 +250,11 @@ activities → norms).
 
 **PawCam example:**
 
-| Element | Content |
-|---------|---------|
-| Vision | *"Happy dogs, perfect care."* |
-| Mission | *"We combine professional dog care with smart, privacy-compliant technology so owners can experience their dogs live, anytime — transparent, safe, and lovingly cared for."* |
-| Values | Trust & Transparency, Animal Welfare & Safety, Data Privacy & Tech Ethics, Service Quality & Sitter Excellence |
+| Element | Content                                                                                                                                                                      |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vision  | _"Happy dogs, perfect care."_                                                                                                                                                |
+| Mission | _"We combine professional dog care with smart, privacy-compliant technology so owners can experience their dogs live, anytime — transparent, safe, and lovingly cared for."_ |
+| Values  | Trust & Transparency, Animal Welfare & Safety, Data Privacy & Tech Ethics, Service Quality & Sitter Excellence                                                               |
 
 These values flow **forward** into SWOT, TOWS, and Distance-from-Core-Mapper.
 
@@ -261,8 +263,8 @@ These values flow **forward** into SWOT, TOWS, and Distance-from-Core-Mapper.
 Analyse the **external environment** across Political, Economic, Social, Technological,
 Environmental, and Legal factors. Multiple stakeholders can contribute inputs.
 
-**PawCam example:** Regulatory risk (future AI-surveillance rules) under *Political*; rising
-willingness to pay for premium pet care under *Social*.
+**PawCam example:** Regulatory risk (future AI-surveillance rules) under _Political_; rising
+willingness to pay for premium pet care under _Social_.
 
 ### 5.3 SWOT
 
@@ -270,12 +272,12 @@ Four quadrants — **Strengths, Weaknesses, Opportunities, Threats** — plus a 
 
 **PawCam example:**
 
-| Quadrant | Factor |
-|----------|--------|
-| Strengths | First-mover technology combo, Emotional value proposition, Vertical integration, Privacy by design |
-| Weaknesses | High hardware cost, Physical location dependency, Technical complexity, Unproven brand |
-| Opportunities | Pet humanization trend, Technology licensing, Adjacent service expansion, Data-driven products |
-| Threats | Regulatory risk, Low switching costs, Data breach, Economic downturn |
+| Quadrant      | Factor                                                                                             |
+| ------------- | -------------------------------------------------------------------------------------------------- |
+| Strengths     | First-mover technology combo, Emotional value proposition, Vertical integration, Privacy by design |
+| Weaknesses    | High hardware cost, Physical location dependency, Technical complexity, Unproven brand             |
+| Opportunities | Pet humanization trend, Technology licensing, Adjacent service expansion, Data-driven products     |
+| Threats       | Regulatory risk, Low switching costs, Data breach, Economic downturn                               |
 
 Via data flow, the **opportunities** can be pre-filled from PESTEL's external factors.
 
@@ -283,8 +285,8 @@ Via data flow, the **opportunities** can be pre-filled from PESTEL's external fa
 
 Derive **strategies** from the SWOT factors: SO (strengths×opportunities), ST, WO, WT.
 
-**PawCam example (SO):** *"Trust-led premium marketing"* combines the strength *Privacy by design*
-with the opportunity *Pet humanization trend*. TOWS imports the SWOT factors as `swotFactors`.
+**PawCam example (SO):** _"Trust-led premium marketing"_ combines the strength _Privacy by design_
+with the opportunity _Pet humanization trend_. TOWS imports the SWOT factors as `swotFactors`.
 
 ### 5.5 Distance-from-Core-Mapper
 
@@ -366,7 +368,7 @@ All tools share the same **header/footer look**. Use the ready-made layout compo
 </template>
 
 <script setup>
-import ToolShell from '../components/ToolShell.vue'
+import ToolShell from "../components/ToolShell.vue";
 </script>
 ```
 
@@ -380,17 +382,17 @@ What the template provides:
 
 Props:
 
-| Prop | Type | Default | Purpose |
-|---|---|---|---|
-| `toolName` | String | — (required) | Tool title in header + footer |
-| `subtitle` | String | `''` | Subtitle under the title |
-| `logo` | String | `'🛠️'` | Emoji/logo shown next to the title |
-| `metrics` | String | `''` | Optional metrics line (e.g. factor counts) |
-| `homePath` | String | `'/'` | Link target of the title (`''` = no link) |
-| `connected` | Boolean/null | `null` | DocPouch connection status (null = hidden) |
-| `configLoaded` | Boolean/null | `null` | Configuration loaded? (null = hidden) |
-| `configDocId` | String | `''` | Shown next to the config status |
-| `configLoadError` | String | `''` | Error message if config failed |
+| Prop              | Type         | Default      | Purpose                                    |
+| ----------------- | ------------ | ------------ | ------------------------------------------ |
+| `toolName`        | String       | — (required) | Tool title in header + footer              |
+| `subtitle`        | String       | `''`         | Subtitle under the title                   |
+| `logo`            | String       | `'🛠️'`       | Emoji/logo shown next to the title         |
+| `metrics`         | String       | `''`         | Optional metrics line (e.g. factor counts) |
+| `homePath`        | String       | `'/'`        | Link target of the title (`''` = no link)  |
+| `connected`       | Boolean/null | `null`       | DocPouch connection status (null = hidden) |
+| `configLoaded`    | Boolean/null | `null`       | Configuration loaded? (null = hidden)      |
+| `configDocId`     | String       | `''`         | Shown next to the config status            |
+| `configLoadError` | String       | `''`         | Error message if config failed             |
 
 Slots: `header-actions`, `controls`, default (main content).
 
@@ -401,8 +403,8 @@ language, so a retrofit is straightforward.
 
 ## 8. Dynamic, tool-agnostic traceability
 
-The Dashboard's **report and trace views are fully dynamic** — nothing about the tool *set* or the
-*chain* is hardcoded. Everything is derived from the current Toolchain configuration:
+The Dashboard's **report and trace views are fully dynamic** — nothing about the tool _set_ or the
+_chain_ is hardcoded. Everything is derived from the current Toolchain configuration:
 
 - **Which tools exist** — from the tools registered in DocPouch (`+ Add Tool`, structure assignments).
 - **Which documents each tool reads** — its **structure** (`type`/`subType`) is resolved from
@@ -443,7 +445,7 @@ optional, but each one improves how the Dashboard displays and reasons about you
 ### 9.2 Field naming & display
 
 Field names are read generically from the document. The Dashboard converts `camelCase` field names
-into readable headings automatically (`political` → *Political*). The **display name is resolved
+into readable headings automatically (`political` → _Political_). The **display name is resolved
 dynamically**, in this priority order:
 
 1. **`FIELD_LABELS`** — curated overrides in the Dashboard for the reference tools (see table below).
@@ -452,18 +454,18 @@ dynamically**, in this priority order:
    `displayName` on the field in the structure, and the Dashboard uses it automatically.
 3. **Auto-conversion** — `camelCase` → title case.
 
-| Field name | `FIELD_LABELS` override |
-|---|---|
-| `coreElements` | Core Elements |
-| `customerSegments` | Customer Segments |
-| `verticalIntegration` | Vertical Integration |
-| `marketName` | Market Name |
-| `marketSector` | Market Sector |
-| `marketPopulation` | Market Population |
-| `pricePerUnit` | Price Per Unit |
-| `samPercentage` | SAM Percentage |
-| `filterText` | Filter |
-| `targetText` | Target Customers |
+| Field name            | `FIELD_LABELS` override |
+| --------------------- | ----------------------- |
+| `coreElements`        | Core Elements           |
+| `customerSegments`    | Customer Segments       |
+| `verticalIntegration` | Vertical Integration    |
+| `marketName`          | Market Name             |
+| `marketSector`        | Market Sector           |
+| `marketPopulation`    | Market Population       |
+| `pricePerUnit`        | Price Per Unit          |
+| `samPercentage`       | SAM Percentage          |
+| `filterText`          | Filter                  |
+| `targetText`          | Target Customers        |
 
 For new tools, **set `displayName` on each field of the structure** in DocPouch — the Dashboard
 picks it up automatically, with no code change required.
@@ -530,4 +532,4 @@ look and shows the DocPouch / configuration status in the footer.
 
 ---
 
-*Documentation for the Toolchain suite (DocPouch, Tool Manager, Toolchain Dashboard, and the 10 analysis tools).*
+_Documentation for the Toolchain suite (DocPouch, Tool Manager, Toolchain Dashboard, and the 10 analysis tools)._

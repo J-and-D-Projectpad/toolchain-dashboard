@@ -29,20 +29,20 @@
 </template>
 
 <script setup>
-import ToolHeader from './ToolHeader.vue'
-import ToolFooter from './ToolFooter.vue'
+import ToolHeader from "./ToolHeader.vue";
+import ToolFooter from "./ToolFooter.vue";
 
 defineProps({
-  toolName:   { type: String, required: true },
-  subtitle:   { type: String, default: '' },
-  logo:       { type: String, default: '🛠️' },
-  metrics:    { type: String, default: '' },
-  homePath:   { type: String, default: '/' },
-  connected:  { type: Boolean, default: null },
-  configLoaded:  { type: Boolean, default: null },
-  configDocId:   { type: String, default: '' },
-  configLoadError: { type: String, default: '' },
-})
+  toolName: { type: String, required: true },
+  subtitle: { type: String, default: "" },
+  logo: { type: String, default: "🛠️" },
+  metrics: { type: String, default: "" },
+  homePath: { type: String, default: "/" },
+  connected: { type: Boolean, default: null },
+  configLoaded: { type: Boolean, default: null },
+  configDocId: { type: String, default: "" },
+  configLoadError: { type: String, default: "" },
+});
 </script>
 
 <style scoped>
@@ -51,7 +51,7 @@ defineProps({
   flex-direction: column;
   min-height: 100vh;
   background: #f8f9fa;
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: "Inter", system-ui, sans-serif;
 }
 .tool-controls {
   background: #ffffff;
