@@ -1,147 +1,229 @@
 {
   "tools": [
     {
-      "id": 6, "name": "Vision", "icon": "🏛️",
-      "description": "Vision, Mission & Values", "purpose": "Vision, Mission & Values",
-      "color": "#D7CCC8", "link": "/vision", "toolUrl": "https://tapassio.pantek.ch/tc/VisionMissionValues/",
-      "type": "normative", "week": 1,
+      "id": 6,
+      "name": "Vision",
+      "icon": "🏛️",
+      "description": "Vision, Mission & Values",
+      "purpose": "Vision, Mission & Values",
+      "color": "#D7CCC8",
+      "slug": "VisionMissionValues",
+      "link": "/vision",
+      "type": "normative",
+      "week": 1,
       "outputFields": [
-        {"name":"company","label":"Company","type":"text"},
-        {"name":"vision","label":"Vision","type":"text"},
-        {"name":"mission","label":"Mission","type":"text"},
-        {"name":"values","label":"Values","type":"object"}
+        { "name": "company", "label": "Company", "type": "text" },
+        { "name": "vision", "label": "Vision", "type": "text" },
+        { "name": "mission", "label": "Mission", "type": "text" },
+        { "name": "values", "label": "Values", "type": "object" }
       ]
     },
     {
-      "id": 2, "name": "PESTEL", "icon": "🌍",
-      "description": "External influencing factors", "purpose": "External influencing factors",
-      "color": "#C8E6C9", "link": "/pestel", "toolUrl": "https://tapassio.pantek.ch/tc/PESTEL/",
-      "type": "strategic", "week": 2,
+      "id": 2,
+      "name": "PESTEL",
+      "icon": "🌍",
+      "description": "External influencing factors",
+      "purpose": "External influencing factors",
+      "color": "#C8E6C9",
+      "slug": "PESTEL",
+      "link": "/pestel",
+      "type": "strategic",
+      "week": 2,
       "outputFields": [
-        {"name":"title","label":"Title","type":"text"},
-        {"name":"political","label":"Political","type":"list"},
-        {"name":"economic","label":"Economic","type":"list"},
-        {"name":"social","label":"Social","type":"list"},
-        {"name":"technological","label":"Technological","type":"list"},
-        {"name":"environmental","label":"Environment","type":"list"},
-        {"name":"legal","label":"Legal","type":"list"}
+        { "name": "title", "label": "Title", "type": "text" },
+        { "name": "political", "label": "Political", "type": "list" },
+        { "name": "economic", "label": "Economic", "type": "list" },
+        { "name": "social", "label": "Social", "type": "list" },
+        { "name": "technological", "label": "Technological", "type": "list" },
+        { "name": "environmental", "label": "Environment", "type": "list" },
+        { "name": "legal", "label": "Legal", "type": "list" }
       ]
     },
     {
-      "id": 1, "name": "SWOT", "icon": "🔲",
-      "description": "Strengths, weaknesses, opportunities, threats", "purpose": "Strengths, weaknesses, opportunities, threats",
-      "color": "#FFCDD2", "link": "/swot", "toolUrl": "https://tapassio.pantek.ch/tc/SWOT/",
-      "type": "strategic", "week": 3,
+      "id": 1,
+      "name": "SWOT",
+      "icon": "🔲",
+      "description": "Strengths, weaknesses, opportunities, threats",
+      "purpose": "Strengths, weaknesses, opportunities, threats",
+      "color": "#FFCDD2",
+      "slug": "SWOT",
+      "link": "/swot",
+      "type": "strategic",
+      "week": 3,
       "outputFields": [
-        {"name":"title","label":"Title","type":"text"},
-        {"name":"strengths","label":"Strengths","type":"list"},
-        {"name":"weaknesses","label":"Weaknesses","type":"list"},
-        {"name":"opportunities","label":"Opportunities","type":"list"},
-        {"name":"threats","label":"Threats","type":"list"}
+        { "name": "title", "label": "Title", "type": "text" },
+        { "name": "strengths", "label": "Strengths", "type": "list" },
+        { "name": "weaknesses", "label": "Weaknesses", "type": "list" },
+        { "name": "opportunities", "label": "Opportunities", "type": "list" },
+        { "name": "threats", "label": "Threats", "type": "list" }
       ]
     },
     {
-      "id": 3, "name": "TOWS", "icon": "♟️",
-      "description": "Derive strategies from SWOT", "purpose": "Derive strategies from SWOT",
-      "color": "#C5CAE9", "link": "/tows", "toolUrl": "https://tapassio.pantek.ch/tc/TOWS/",
-      "type": "strategic", "week": 4,
+      "id": 3,
+      "name": "TOWS",
+      "icon": "♟️",
+      "description": "Derive strategies from SWOT",
+      "purpose": "Derive strategies from SWOT",
+      "color": "#C5CAE9",
+      "slug": "TOWS",
+      "link": "/tows",
+      "type": "strategic",
+      "week": 4,
       "outputFields": [
-        {"name":"title","label":"Title","type":"text"},
-        {"name":"so_strategies","label":"SO Strategies","type":"list"},
-        {"name":"st_strategies","label":"ST Strategies","type":"list"},
-        {"name":"wo_strategies","label":"WO Strategies","type":"list"},
-        {"name":"wt_strategies","label":"WT Strategies","type":"list"}
+        { "name": "title", "label": "Title", "type": "text" },
+        { "name": "so_strategies", "label": "SO Strategies", "type": "list" },
+        { "name": "st_strategies", "label": "ST Strategies", "type": "list" },
+        { "name": "wo_strategies", "label": "WO Strategies", "type": "list" },
+        { "name": "wt_strategies", "label": "WT Strategies", "type": "list" }
       ]
     },
     {
-      "id": 7, "name": "DistanceCore", "icon": "📐",
-      "description": "Core-Distance Analysis", "purpose": "Core-Distance Analysis",
-      "color": "#B2EBF2", "link": "/distancecore", "toolUrl": "https://tapassio.pantek.ch/tc/DistanceCore/",
-      "type": "strategic", "week": 5,
+      "id": 7,
+      "name": "DistanceCore",
+      "icon": "📐",
+      "description": "Core-Distance Analysis",
+      "purpose": "Core-Distance Analysis",
+      "color": "#B2EBF2",
+      "slug": "DistanceCore",
+      "link": "/distancecore",
+      "type": "strategic",
+      "week": 5,
       "outputFields": [
-        {"name":"title","label":"Title","type":"text"},
-        {"name":"customerSegments","label":"Customer segments","type":"text"},
-        {"name":"products","label":"Products","type":"text"},
-        {"name":"geographies","label":"Geographies","type":"text"},
-        {"name":"capabilities","label":"Capabilities","type":"text"},
-        {"name":"verticalIntegration","label":"Vertical integration","type":"text"},
-        {"name":"channels","label":"Channels","type":"text"},
-        {"name":"needs","label":"Needs","type":"text"},
-        {"name":"opportunities","label":"Opportunities","type":"list"}
+        { "name": "title", "label": "Title", "type": "text" },
+        {
+          "name": "customerSegments",
+          "label": "Customer segments",
+          "type": "text"
+        },
+        { "name": "products", "label": "Products", "type": "text" },
+        { "name": "geographies", "label": "Geographies", "type": "text" },
+        { "name": "capabilities", "label": "Capabilities", "type": "text" },
+        {
+          "name": "verticalIntegration",
+          "label": "Vertical integration",
+          "type": "text"
+        },
+        { "name": "channels", "label": "Channels", "type": "text" },
+        { "name": "needs", "label": "Needs", "type": "text" },
+        { "name": "opportunities", "label": "Opportunities", "type": "list" }
       ]
     },
     {
-      "id": 9, "name": "TAMSAMSOM", "icon": "📊",
-      "description": "TAM-SAM-SOM market sizing analysis", "purpose": "TAM, SAM & SOM market sizing",
-      "color": "#DCEDC8", "link": "https://tapassio.pantek.ch/tc/TAMSAMSOM/", "toolUrl": "https://tapassio.pantek.ch/tc/TAMSAMSOM/",
-      "type": "strategic", "week": 6,
+      "id": 9,
+      "name": "TAMSAMSOM",
+      "icon": "📊",
+      "description": "TAM-SAM-SOM market sizing analysis",
+      "purpose": "TAM, SAM & SOM market sizing",
+      "color": "#DCEDC8",
+      "slug": "TAMSAMSOM",
+      "type": "strategic",
+      "week": 6,
       "outputFields": [
-        {"name":"title","label":"Title","type":"text"},
-        {"name":"marketName","label":"Market description","type":"text"},
-        {"name":"marketSector","label":"Market sector","type":"text"},
-        {"name":"currency","label":"Currency","type":"text"},
-        {"name":"marketPopulation","label":"Market population","type":"number"},
-        {"name":"pricePerUnit","label":"Price per unit","type":"number"},
-        {"name":"samPercentage","label":"SAM percentage","type":"number"},
-        {"name":"filterText","label":"Geographic filter","type":"text"},
-        {"name":"somModel","label":"SOM model","type":"object"},
-        {"name":"timeframe","label":"Time horizon","type":"text"},
-        {"name":"targetText","label":"Target segment","type":"text"}
+        { "name": "marketName", "label": "Market description", "type": "text" },
+        { "name": "marketSector", "label": "Market sector", "type": "text" },
+        { "name": "currency", "label": "Currency", "type": "text" },
+        {
+          "name": "marketPopulation",
+          "label": "Market population",
+          "type": "number"
+        },
+        { "name": "pricePerUnit", "label": "Price per unit", "type": "number" },
+        {
+          "name": "samPercentage",
+          "label": "SAM percentage",
+          "type": "number"
+        },
+        { "name": "filterText", "label": "Geographic filter", "type": "text" },
+        { "name": "somModel", "label": "SOM model", "type": "object" },
+        { "name": "timeframe", "label": "Time horizon", "type": "text" },
+        { "name": "targetText", "label": "Target segment", "type": "text" }
       ]
     },
     {
-      "id": 4, "name": "Scoring", "icon": "🎯",
-      "description": "Evaluate options against criteria", "purpose": "Evaluate options against criteria",
-      "color": "#FFF9C4", "link": "/scoring", "toolUrl": "https://tapassio.pantek.ch/tc/ScoringModel/",
-      "type": "operative", "week": 7,
+      "id": 4,
+      "name": "Scoring",
+      "icon": "🎯",
+      "description": "Evaluate options against criteria",
+      "purpose": "Evaluate options against criteria",
+      "color": "#FFF9C4",
+      "slug": "ScoringModel",
+      "link": "/scoring",
+      "type": "operative",
+      "week": 7,
       "outputFields": [
-        {"name":"title","label":"Title","type":"text"},
-        {"name":"alternatives","label":"Alternatives","type":"list"},
-        {"name":"criteria","label":"Criteria","type":"list"},
-        {"name":"scores","label":"Scores","type":"matrix"}
+        { "name": "title", "label": "Title", "type": "text" },
+        { "name": "alternatives", "label": "Alternatives", "type": "list" },
+        { "name": "criteria", "label": "Criteria", "type": "list" },
+        { "name": "scores", "label": "Scores", "type": "matrix" }
       ]
     },
     {
-      "id": 5, "name": "SysConsens", "icon": "🤝",
-      "description": "Systemic consensus process", "purpose": "Systemic consensus process",
-      "color": "#E1BEE7", "link": "/sysconsens", "toolUrl": "https://tapassio.pantek.ch/tc/SysConsens/",
-      "type": "operative", "week": 8,
+      "id": 5,
+      "name": "SysConsens",
+      "icon": "🤝",
+      "description": "Systemic consensus process",
+      "purpose": "Systemic consensus process",
+      "color": "#E1BEE7",
+      "slug": "SysConsens",
+      "link": "/sysconsens",
+      "type": "operative",
+      "week": 8,
       "outputFields": [
-        {"name":"title","label":"Title","type":"text"},
-        {"name":"question","label":"Question","type":"text"},
-        {"name":"options","label":"Options","type":"list"},
-        {"name":"participants","label":"Participants","type":"list"},
-        {"name":"votes","label":"Votes","type":"matrix"}
+        { "name": "title", "label": "Title", "type": "text" },
+        { "name": "question", "label": "Question", "type": "text" },
+        { "name": "options", "label": "Options", "type": "list" },
+        { "name": "participants", "label": "Participants", "type": "list" },
+        { "name": "votes", "label": "Votes", "type": "matrix" }
       ]
     },
     {
-      "id": 8, "name": "Kano", "icon": "😍",
-      "description": "Kano quality model", "purpose": "Kano model: functionality vs. satisfaction",
-      "color": "#FFE0B2", "link": "https://tapassio.pantek.ch/tc/Kano/", "toolUrl": "https://tapassio.pantek.ch/tc/Kano/",
-      "type": "operative", "week": 9,
+      "id": 8,
+      "name": "Kano",
+      "icon": "😍",
+      "description": "Kano quality model",
+      "purpose": "Kano model: functionality vs. satisfaction",
+      "color": "#FFE0B2",
+      "slug": "Kano",
+      "type": "operative",
+      "week": 9,
       "outputFields": [
-        {"name":"title","label":"Title","type":"text"},
-        {"name":"features","label":"Features","type":"list"},
-        {"name":"questionnaireResults","label":"Questionnaire results","type":"list"}
+        { "name": "title", "label": "Title", "type": "text" },
+        { "name": "features", "label": "Features", "type": "list" },
+        {
+          "name": "questionnaireResults",
+          "label": "Questionnaire results",
+          "type": "list"
+        }
       ]
     },
     {
-      "id": 10, "name": "Ranker", "icon": "🏆",
-      "description": "Multi-criteria decision ranking", "purpose": "Rank alternatives by weight",
-      "color": "#BBDEFB", "link": "https://tapassio.pantek.ch/tc/Ranker/", "toolUrl": "https://tapassio.pantek.ch/tc/Ranker/",
-      "type": "operative", "week": 10,
+      "id": 10,
+      "name": "Ranker",
+      "icon": "🏆",
+      "description": "Multi-criteria decision ranking",
+      "purpose": "Rank alternatives by weight",
+      "color": "#BBDEFB",
+      "slug": "Ranker",
+      "type": "operative",
+      "week": 10,
       "outputFields": [
-        {"name":"title","label":"Title","type":"text"},
-        {"name":"criteria","label":"Criteria","type":"list"},
-        {"name":"alternatives","label":"Alternatives","type":"list"},
-        {"name":"scores","label":"Scores","type":"matrix"}
+        { "name": "title", "label": "Title", "type": "text" },
+        { "name": "criteria", "label": "Criteria", "type": "list" },
+        { "name": "alternatives", "label": "Alternatives", "type": "list" },
+        { "name": "scores", "label": "Scores", "type": "matrix" }
       ]
     },
     {
-      "id": 11, "name": "ToolManager", "icon": "🛠️",
-      "description": "Tool Manager: register & manage tools", "purpose": "Tool Manager: register & manage tools",
-      "color": "#CFD8DC", "link": "https://tapassio.pantek.ch/tc/ToolManager/", "toolUrl": "https://tapassio.pantek.ch/tc/ToolManager/",
-      "type": "operative", "week": 11,
+      "id": 11,
+      "name": "ToolManager",
+      "icon": "🛠️",
+      "description": "Tool Manager: register & manage tools",
+      "purpose": "Tool Manager: register & manage tools",
+      "color": "#CFD8DC",
+      "slug": "ToolManager",
+      "link": "/admin/tools",
+      "type": "operative",
+      "week": 11,
       "outputFields": []
     }
   ]
