@@ -49,6 +49,7 @@ jobs:
             ('put -resume {0} /www/tc/Dashboard/assets/' -f (Join-Path $dist 'assets\*')),
             ('put {0} /www/tc/Dashboard/index.html' -f (Join-Path $dist 'index.html')),
             ('put {0} /www/tc/Dashboard/favicon.ico' -f (Join-Path $dist 'favicon.ico')),
+            ('put {0} /www/tc/Dashboard/Logo.png' -f (Join-Path $dist 'Logo.png')),
             ('put {0} /www/tc/Dashboard/manifest.json' -f (Join-Path $dist 'manifest.json')),
             ('put {0} /www/tc/Dashboard/version.json' -f (Join-Path $dist 'version.json')),
             'exit'
@@ -74,6 +75,7 @@ jobs:
             ('put -resume {0} /www/Dashboard/assets/' -f (Join-Path $dist 'assets\*')),
             ('put {0} /www/Dashboard/index.html' -f (Join-Path $dist 'index.html')),
             ('put {0} /www/Dashboard/favicon.ico' -f (Join-Path $dist 'favicon.ico')),
+            ('put {0} /www/Dashboard/Logo.png' -f (Join-Path $dist 'Logo.png')),
             ('put {0} /www/Dashboard/manifest.json' -f (Join-Path $dist 'manifest.json')),
             ('put {0} /www/Dashboard/version.json' -f (Join-Path $dist 'version.json')),
             'exit'
