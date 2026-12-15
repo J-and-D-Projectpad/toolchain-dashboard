@@ -396,8 +396,8 @@ onMounted(async () => {
   await loadTools();
   if (caseStore.activeCaseId)
     store.loadForCase(caseStore.activeCaseId, caseStore.activeCase?.toolchain);
-  // Leere Toolchain automatisch mit der PawCam-Beispielkette befüllen
-  if (toolLibrary.value.length) store.seedIfEmpty(toolLibrary.value);
+  // No automatic fixed example chain: an empty workspace stays empty. Users can
+  // load the PawCam example explicitly via the "Example" button (D15).
 });
 
 watch(

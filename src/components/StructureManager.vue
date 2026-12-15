@@ -123,6 +123,32 @@
               class="form-input text-lg font-bold w-full"
               placeholder="Structure name"
             />
+            <div
+              v-if="isEditing || isCreating"
+              class="flex items-center gap-4 mt-2 text-xs text-gray-600"
+            >
+              <label class="flex items-center gap-1">
+                Type
+                <input
+                  v-model.number="editType"
+                  type="number"
+                  min="0"
+                  class="form-input w-16 text-sm"
+                />
+              </label>
+              <label class="flex items-center gap-1">
+                SubType
+                <input
+                  v-model.number="editSubType"
+                  type="number"
+                  min="0"
+                  class="form-input w-16 text-sm"
+                />
+              </label>
+              <span class="text-gray-400"
+                >Placement in DocPouch (required by the server)</span
+              >
+            </div>
             <div v-else>
               <h2 class="text-xl font-bold text-gray-900">
                 {{ selected?.name }}
@@ -411,8 +437,8 @@
           </p>
           <ul class="text-xs text-blue-700 space-y-1 list-disc list-inside">
             <li>
-              <strong>toolID:</strong> ID of the tool that uses this template
-              (e.g. <code>tows</code>, <code>pestel</code>)
+              <strong>toolID:</strong> ID (<code>_id</code>) of the tool's Tool
+              Definition document — copy it from the Tool Manager row.
             </li>
             <li>
               <strong>structures:</strong> List of
@@ -561,6 +587,8 @@ const message = ref("");
 const messageType = ref("ok");
 const editTitle = ref("");
 const editFields = ref([]);
+const editType = ref(0);
+const editSubType = ref(0);
 const docEditData = ref({});
 
 const DOC_TYPE_MAP = {
@@ -573,6 +601,7 @@ const DOC_TYPE_MAP = {
   SysConsens: DOC_TYPES.SYS_CONSENS,
   "Data Import Template": { type: 0, subType: 1 },
   "Data Import String": { type: 0, subType: 2 },
+  "Documents Flow Recommendation": { type: 0, subType: 3 },
 };
 
 const filteredStructures = computed(() =>
@@ -732,12 +761,16 @@ function openNew() {
   isCreating.value = true;
   isEditing.value = false;
   editTitle.value = "";
+  editType.value = 0;
+  editSubType.value = 0;
   editFields.value = [{ name: "", type: "string", items: "" }];
   message.value = "";
 }
 
 function startEdit() {
   editTitle.value = selected.value.name;
+  editType.value = selected.value.type ?? 0;
+  editSubType.value = selected.value.subType ?? 0;
   editFields.value = selected.value.fields.map((f) => ({
     ...f,
     items: f.items ?? "",
@@ -778,6 +811,8 @@ const save = async () => {
       const created = await createStructure(
         editTitle.value.trim(),
         cleanFields,
+        editType.value,
+        editSubType.value,
       );
       structures.value.push(created);
       selected.value = created;
@@ -788,8 +823,12 @@ const save = async () => {
         selected.value._id,
         editTitle.value.trim(),
         cleanFields,
+        editType.value,
+        editSubType.value,
       );
       selected.value.name = editTitle.value.trim();
+      selected.value.type = Number(editType.value);
+      selected.value.subType = Number(editSubType.value);
       selected.value.fields = cleanFields;
       const idx = structures.value.findIndex(
         (s) => s._id === selected.value._id,

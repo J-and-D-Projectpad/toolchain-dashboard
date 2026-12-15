@@ -1,3 +1,5 @@
+export const REF_PREFIX = "__REF__:";
+
 export const SEED_STRUCTURES = [
   {
     id: "Data Import String",
@@ -33,6 +35,22 @@ export const SEED_STRUCTURES = [
         displayName: "Structures",
         type: "array",
         items: "__REF__:Data Import String",
+      },
+    ],
+  },
+  {
+    id: "Documents Flow Recommendation",
+    name: "Documents Flow Recommendation",
+    description:
+      "Recommended document flows between tool structures (declared-flow side of the flow view).",
+    type: 0,
+    subType: 3,
+    fields: [
+      {
+        name: "flows",
+        displayName: "Flows",
+        type: "array",
+        items: "object",
       },
     ],
   },

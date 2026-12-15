@@ -68,6 +68,168 @@
       </div>
     </div>
 
+    <!-- Declared (0/3) vs actual (sourceDocs) flows -->
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-base font-semibold text-gray-800">
+          🔎 Declared vs Actual Document Flows
+        </h3>
+        <span class="text-xs text-gray-400">
+          {{ flowDocs.length }} recommendation doc(s) ·
+          {{ flowActualCount }} actual pair(s)
+        </span>
+      </div>
+      <p class="text-xs text-gray-500 mb-3">
+        Declared flows are read from
+        <code>Documents Flow Recommendation</code> (0/3) documents; the current
+        Case mappings are shown as an additional declared proxy. Actual flows
+        are reconstructed recursively from each document's
+        <code>sourceDocs[].docId</code> chain. Edges that exist in only one
+        source are marked with ⚠.
+      </p>
+
+      <div class="flex flex-wrap items-end gap-2 mb-3">
+        <label class="text-xs text-gray-600">
+          From structure
+          <select
+            v-model="declaredFlowDraft.fromStructureId"
+            class="block mt-1 px-2 py-1.5 border border-gray-300 rounded-lg text-sm bg-white max-w-xs"
+          >
+            <option value="" disabled>source structure…</option>
+            <option v-for="s in structures" :key="s._id" :value="s._id">
+              {{ structureLabel(s) }}
+            </option>
+          </select>
+        </label>
+        <label class="text-xs text-gray-600">
+          To tool
+          <select
+            v-model="declaredFlowDraft.toToolId"
+            class="block mt-1 px-2 py-1.5 border border-gray-300 rounded-lg text-sm bg-white max-w-xs"
+          >
+            <option value="" disabled>target tool…</option>
+            <option
+              v-for="t in declaredTargetTools"
+              :key="t.docId"
+              :value="t.docId"
+            >
+              {{ t.name }}
+            </option>
+          </select>
+        </label>
+        <label class="text-xs text-gray-600">
+          To structure (optional)
+          <select
+            v-model="declaredFlowDraft.toStructureId"
+            class="block mt-1 px-2 py-1.5 border border-gray-300 rounded-lg text-sm bg-white max-w-xs"
+          >
+            <option value="">—</option>
+            <option v-for="s in structures" :key="s._id" :value="s._id">
+              {{ structureLabel(s) }}
+            </option>
+          </select>
+        </label>
+        <button
+          @click="addDeclaredFlow"
+          class="px-3 py-1.5 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700"
+        >
+          + Declare flow
+        </button>
+      </div>
+      <p v-if="flowSaveError" class="text-red-600 text-xs mb-2">
+        {{ flowSaveError }}
+      </p>
+      <p v-if="flowError" class="text-red-600 text-xs mb-2">
+        {{ flowError }}
+      </p>
+      <p v-if="!flowComparison.length" class="text-xs text-gray-400">
+        No declared or actual flows found yet.
+      </p>
+      <div v-else class="border border-gray-200 rounded-lg overflow-hidden">
+        <table class="w-full text-sm">
+          <thead class="bg-gray-50">
+            <tr>
+              <th
+                class="text-left px-4 py-2 text-xs font-semibold text-gray-500"
+              >
+                Flow
+              </th>
+              <th
+                class="text-left px-4 py-2 text-xs font-semibold text-gray-500"
+              >
+                Status
+              </th>
+              <th
+                class="text-left px-4 py-2 text-xs font-semibold text-gray-500"
+              >
+                Sources
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="row in flowComparison"
+              :key="row.key"
+              class="border-t border-gray-100"
+              :class="row.status === 'both' ? '' : 'bg-red-50 text-red-800'"
+            >
+              <td class="px-4 py-2 font-medium">
+                {{ row.fromTool }} <span class="text-gray-400">→</span>
+                {{ row.toTool }}
+              </td>
+              <td class="px-4 py-2 text-xs">
+                <span
+                  v-if="row.status === 'both'"
+                  class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full"
+                  >✓ both</span
+                >
+                <span
+                  v-else
+                  class="px-2 py-0.5 bg-red-100 text-red-700 rounded-full"
+                >
+                  ⚠
+                  {{
+                    row.status === "declared-only"
+                      ? "declared only"
+                      : "actual only"
+                  }}
+                </span>
+              </td>
+              <td class="px-4 py-2 text-xs text-gray-600">
+                <div
+                  v-for="d in row.declared"
+                  :key="'d' + (d.docId || '') + d.index"
+                >
+                  <span
+                    class="px-1.5 py-0.5 bg-indigo-50 text-indigo-700 rounded"
+                    >{{ d.source }}</span
+                  >
+                  {{ d.fromStructure || d.fromStructureId || d.fromTool }}
+                  →
+                  {{ d.toStructure || d.toTool }}
+                  <button
+                    v-if="d.source === '0/3'"
+                    @click="removeDeclaredFlow(d)"
+                    class="ml-1 text-red-500 hover:text-red-700"
+                    title="Remove declared recommendation"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div v-for="a in row.actual" :key="'a' + a.fromTool + a.toTool">
+                  <span
+                    class="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 rounded"
+                    >sourceDocs</span
+                  >
+                  depth {{ a.depth }}
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- Connections / mappings -->
     <div v-if="toolchain.connections.length" class="space-y-4">
       <div
@@ -628,7 +790,17 @@ import {
   listStructures,
   loadDocuments,
   listDocuments,
+  saveDocument,
+  updateDocument,
 } from "../services/docpouchService.js";
+import {
+  buildFlowComparison,
+  collectActualFlows,
+  mappingToDeclaredFlow,
+  normalizeDeclaredFlows,
+  parseDocContent,
+  FLOW_DOC_NAME,
+} from "../utils/flowDocs.js";
 import TraceNode from "../components/TraceNode.vue";
 import TraceSunburst from "../components/TraceSunburst.vue";
 import TraceGraph from "../components/TraceGraph.vue";
@@ -720,12 +892,10 @@ async function loadAll() {
     caseStore.activeCase?.toolchain,
   );
   if (!toolsStore.tools.length) await toolsStore.loadTools();
-  // Leere Toolchain automatisch mit der PawCam-Beispielkette befüllen
-  if (toolsStore.registeredTools.length)
-    toolchain.seedIfEmpty(toolsStore.registeredTools);
   await loadStructures();
   await loadAllDocs();
   await loadReferencedDocs();
+  await loadFlowComparison();
   loadTraceTree();
   // Formular-Slots pro Verbindung anlegen (nachdem die Toolchain geladen ist)
   toolchain.connections.forEach((c) => {
@@ -789,6 +959,122 @@ function targetFields(instanceId) {
 const hideMeta = ref(true); // Metadaten-Felder standardmäßig ausblenden
 const collapsed = reactive({}); // pro Verbindung: Struktur-Listen eingeklappt?
 const refDocs = ref([]); // Referenz-Quell-Dokumente je Mapping
+
+// ── Declared (0/3) vs actual (sourceDocs) flows ─────────────────
+const flowDocs = ref([]);
+const flowComparison = ref([]);
+const flowError = ref("");
+const flowSaveError = ref("");
+const declaredFlowDraft = reactive({
+  fromStructureId: "",
+  toToolId: "",
+  toStructureId: "",
+});
+
+const declaredTargetTools = computed(() =>
+  [...toolsStore.tools]
+    .filter((t) => t.docId && t.name)
+    .sort((a, b) => a.name.localeCompare(b.name)),
+);
+
+const flowActualCount = computed(
+  () => flowComparison.value.filter((f) => f.actual.length).length,
+);
+
+function structureLabel(s) {
+  return `${s.name} (${s.type}/${s.subType})`;
+}
+
+async function loadFlowComparison() {
+  flowError.value = "";
+  try {
+    const docs = docList.value.length ? docList.value : await listDocuments();
+    flowDocs.value = (docs || []).filter(
+      (d) => Number(d.type) === 0 && Number(d.subType) === 3,
+    );
+    const declaredFromDocs = normalizeDeclaredFlows(flowDocs.value, {
+      structures: structures.value,
+      tools: toolsStore.tools,
+    });
+    const declaredFromMappings = (toolchain.dataFlow || [])
+      .map(mappingToDeclaredFlow)
+      .filter((f) => f.fromTool && f.toTool);
+    const actual = collectActualFlows(docs || []);
+    flowComparison.value = buildFlowComparison(
+      [...declaredFromDocs, ...declaredFromMappings],
+      actual,
+    );
+  } catch (e) {
+    flowError.value = e?.message || "Flows could not be compared";
+    flowComparison.value = [];
+  }
+}
+
+async function addDeclaredFlow() {
+  flowSaveError.value = "";
+  const draft = {
+    fromStructureId: declaredFlowDraft.fromStructureId,
+    toToolId: declaredFlowDraft.toToolId,
+    toStructureId: declaredFlowDraft.toStructureId,
+  };
+  if (!draft.fromStructureId || !draft.toToolId) {
+    flowSaveError.value =
+      "Choose a source structure and the target tool for the recommendation.";
+    return;
+  }
+  try {
+    const existing = flowDocs.value[0];
+    const existingContent = existing ? parseDocContent(existing) : {};
+    const existingFlows = Array.isArray(existingContent.flows)
+      ? existingContent.flows.filter((f) => f && typeof f === "object")
+      : [];
+    const flows = [...existingFlows, draft];
+    if (existing) {
+      await updateDocument(existing._id, {
+        _id: existing._id,
+        title: existing.title || FLOW_DOC_NAME,
+        content: { ...existingContent, flows },
+        type: 0,
+        subType: 3,
+        public: true,
+      });
+    } else {
+      await saveDocument(FLOW_DOC_NAME, 0, 3, { flows });
+    }
+    declaredFlowDraft.fromStructureId = "";
+    declaredFlowDraft.toToolId = "";
+    declaredFlowDraft.toStructureId = "";
+    await loadAllDocs();
+    await loadFlowComparison();
+  } catch (e) {
+    flowSaveError.value = e?.message || "Recommendation could not be saved";
+  }
+}
+
+async function removeDeclaredFlow(flow) {
+  if (!flow?.docId) return;
+  const doc = flowDocs.value.find((d) => d._id === flow.docId);
+  if (!doc) return;
+  if (!confirm("Remove this declared flow recommendation?")) return;
+  const content = parseDocContent(doc);
+  const flows = (Array.isArray(content.flows) ? content.flows : []).filter(
+    (_f, index) => index !== flow.index,
+  );
+  try {
+    await updateDocument(doc._id, {
+      _id: doc._id,
+      title: doc.title || FLOW_DOC_NAME,
+      content: { ...content, flows },
+      type: 0,
+      subType: 3,
+      public: true,
+    });
+    await loadAllDocs();
+    await loadFlowComparison();
+  } catch (e) {
+    flowSaveError.value = e?.message || "Recommendation could not be removed";
+  }
+}
 
 const META_FIELDS = new Set([
   "_id",
@@ -1903,21 +2189,53 @@ function resetDitForm() {
   ditForm.mappings = {};
 }
 
-function saveDit() {
+async function saveDit() {
   const s = ditStructures.value.find((x) => x.name === ditForm.sourceStructure);
   if (!s) return;
   const mappings = Object.entries(ditForm.mappings)
     .filter(([, target]) => target)
     .map(([source, target]) => ({ source, target }));
+  const name = ditForm.name.trim();
+  const targetTool = ditForm.targetTool;
   toolchain.addDit({
-    name: ditForm.name.trim(),
+    name,
     sourceTool: ditForm.sourceTool,
     sourceStructure: s.name,
     sourceType: s.type,
     sourceSubType: s.subType,
-    targetTool: ditForm.targetTool,
+    targetTool,
     mappings,
   });
+
+  // Materialise the template as real DocPouch documents (D9): one
+  // 0/2 import string per source structure, referenced by a 0/1 DIT whose
+  // toolID is the target tool's Tool Definition document ID.
+  try {
+    const targetToolDoc = toolsStore.tools.find(
+      (t) => t.name === targetTool && t.docId,
+    );
+    const importString = mappings
+      .map((m) => `[${m.source}] => [${m.target}]`)
+      .join("; ");
+    const importDoc = await saveDocument(
+      `Import String — ${name} — ${s.name}`,
+      0,
+      2,
+      {
+        templateName: name,
+        incomingStructureId: s._id || "",
+        importString,
+      },
+    );
+    const importId = importDoc?._id || importDoc?.id;
+    await saveDocument(`Data Import Template — ${name}`, 0, 1, {
+      toolID: targetToolDoc?.docId || "",
+      structures: importId ? [importId] : [],
+    });
+  } catch (e) {
+    console.warn("DIT documents could not be published to DocPouch:", e);
+  }
+
   resetDitForm();
   showDitForm.value = false;
 }

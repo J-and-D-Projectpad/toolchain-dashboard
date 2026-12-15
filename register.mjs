@@ -1,13 +1,22 @@
-// register.mjs – einmalig ausführen
-// Ausführen: node register.mjs
-// Voraussetzung: DocPouch läuft auf http://localhost:3030
+// register.mjs – one-off OIDC client registration (optional CLI path).
+// The Dashboard now performs first-run registration in the browser (D13);
+// this script remains for administrators who prefer the command line.
+//
+//   REGISTRATION_TOKEN    required, issued by the docPouch admin
+//   DOCPOUCH_URL          default http://localhost:3030
+//   REDIRECT_URI          default http://localhost:5173/tc/Dashboard/
+//   REDIRECT_URI_PROD     optional additional production redirect URI
 
-const DOCPOUCH_URL = "http://localhost:3030";
-const REDIRECT_URI = "http://localhost:5173/tc/Dashboard/";
-const REDIRECT_URI_PROD = "https://tapassio.pantek.ch/tc/Dashboard/";
-const REGISTRATION_TOKEN = "mein-lokales-test-token-123";
+const DOCPOUCH_URL = process.env.DOCPOUCH_URL || "http://localhost:3030";
+const REDIRECT_URI =
+  process.env.REDIRECT_URI || "http://localhost:5173/tc/Dashboard/";
+const REDIRECT_URI_PROD = process.env.REDIRECT_URI_PROD || "";
+const REGISTRATION_TOKEN = process.env.REGISTRATION_TOKEN || "";
 
 async function register() {
+  if (!REGISTRATION_TOKEN) {
+    throw new Error("REGISTRATION_TOKEN environment variable is required");
+  }
   // 1) Discovery abrufen um registration_endpoint zu finden
   const discovery = await fetch(
     `${DOCPOUCH_URL}/.well-known/openid-configuration`,
@@ -19,6 +28,9 @@ async function register() {
     config.registration_endpoint || `${DOCPOUCH_URL}/oidc/register`;
   console.log("registration_endpoint:", endpoint);
 
+  const redirectUris = [REDIRECT_URI];
+  if (REDIRECT_URI_PROD) redirectUris.push(REDIRECT_URI_PROD);
+
   // 2) Client registrieren
   const resp = await fetch(endpoint, {
     method: "POST",
@@ -28,8 +40,8 @@ async function register() {
     },
     body: JSON.stringify({
       client_name: "toolchain-dashboard",
-      redirect_uris: [REDIRECT_URI, REDIRECT_URI_PROD],
-      post_logout_redirect_uris: [REDIRECT_URI, REDIRECT_URI_PROD],
+      redirect_uris: redirectUris,
+      post_logout_redirect_uris: redirectUris,
       grant_types: ["authorization_code"],
       response_types: ["code"],
       token_endpoint_auth_method: "none",
@@ -45,7 +57,9 @@ async function register() {
   const result = await resp.json();
   console.log("\n✅ Registrierung erfolgreich!");
   console.log("client_id:", result.client_id);
-  console.log("\n→ Diese client_id in src/utils/docpouch.js eintragen.");
+  console.log(
+    "\n→ Configure the Dashboard on first visit with the registration token, or store this client_id via src/services/oidcSetup.js.",
+  );
   return result;
 }
 

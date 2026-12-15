@@ -15,6 +15,12 @@
       </div>
     </div>
 
+    <!-- First-run OIDC registration (D13) -->
+    <SetupGate
+      v-if="!oidcSetupReady && !auth.loggedIn"
+      @configured="oidcSetupReady = true"
+    />
+
     <!-- Login-Overlay (OIDC) -->
     <SignInModal
       v-if="auth.initialized && !auth.loggedIn && !loginDismissed"
@@ -188,6 +194,8 @@ import { setupDocPouch } from "../services/setupDocPouch.js";
 import { useCaseStore } from "../stores/caseStore.js";
 import { loadPawcamSamples } from "../services/sampleDataService.js";
 import SignInModal from "./SignInModal.vue";
+import SetupGate from "./SetupGate.vue";
+import { loadOidcSetup } from "../services/oidcSetup.js";
 
 import { DOCPOUCH_URL } from "../utils/docpouch.js";
 
@@ -198,6 +206,7 @@ const toolsStore = useToolsStore();
 const caseStore = useCaseStore();
 
 const loginDismissed = ref(false);
+const oidcSetupReady = ref(!!loadOidcSetup());
 
 const docpouchUrl = DOCPOUCH_URL;
 

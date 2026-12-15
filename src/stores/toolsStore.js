@@ -70,22 +70,18 @@ export const useToolsStore = defineStore("tools", () => {
     error.value = null;
     try {
       const docs = await loadDocuments(TOOL_DOC_TYPE, TOOL_DOC_SUBTYPE);
-      if (docs.length) {
-        const regBySlug = new Map();
-        toolsData.tools.forEach((t) => regBySlug.set(t.slug, t));
-        tools.value = docs.map((doc) => {
-          const content =
-            typeof doc.content === "string"
-              ? JSON.parse(doc.content)
-              : doc.content;
-          const slug =
-            slugFromUrl(content.url || content.toolUrl) || content.slug;
-          const reg = (slug && regBySlug.get(slug)) || null;
-          return enrichTool({ docId: doc._id, ...(reg || {}), ...content });
-        });
-      } else {
-        fallbackToJson();
-      }
+      const regBySlug = new Map();
+      toolsData.tools.forEach((t) => regBySlug.set(t.slug, t));
+      tools.value = docs.map((doc) => {
+        const content =
+          typeof doc.content === "string"
+            ? JSON.parse(doc.content)
+            : doc.content;
+        const slug =
+          slugFromUrl(content.url || content.toolUrl) || content.slug;
+        const reg = (slug && regBySlug.get(slug)) || null;
+        return enrichTool({ docId: doc._id, ...(reg || {}), ...content });
+      });
     } catch (e) {
       error.value = e.message;
       console.warn(

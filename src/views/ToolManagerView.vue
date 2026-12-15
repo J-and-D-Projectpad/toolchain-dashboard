@@ -353,7 +353,7 @@
                     </div>
                     <div class="flex-1">
                       <label class="text-xs text-gray-500 block mb-1"
-                        >Upload image (PNG, JPG, max 50 KB)</label
+                        >Upload image (PNG, JPG, max 40 KB)</label
                       >
                       <input
                         type="file"
@@ -732,11 +732,13 @@
 import { ref, computed, onMounted } from "vue";
 import { useAuthStore } from "../stores/auth.js";
 import { useToolsStore } from "../stores/toolsStore.js";
-import { fetchManifest } from "../services/manifestService.js";
+import {
+  fetchManifest,
+  validateManifest,
+} from "../services/manifestService.js";
 import {
   listStructures,
   createStructure,
-  updateStructure,
   saveDocument,
   updateDocument,
   removeDocument,
@@ -826,9 +828,17 @@ const ownStructureId = computed(() => {
   return s?._id ?? null;
 });
 
-const incomingStructureOptions = computed(() =>
-  sortedDataStructures.value.filter((ds) => ds._id !== ownStructureId.value),
-);
+const incomingStructureOptions = computed(() => {
+  // Incoming data must not include structures this tool generates itself:
+  // exclude the name-matched structure and every assigned role structure.
+  const ownIds = new Set(
+    Object.values(toolForm.value.assignments || {})
+      .map((a) => a?.structureId)
+      .filter(Boolean),
+  );
+  if (ownStructureId.value) ownIds.add(ownStructureId.value);
+  return sortedDataStructures.value.filter((ds) => !ownIds.has(ds._id));
+});
 
 // --- Tool CRUD ---
 
@@ -920,6 +930,48 @@ function toggleIncoming(id) {
 
 // --- Manifest ---
 
+// Pre-fills the form icon from a manifest and surfaces limit violations as a
+// warning (D7). Icon problems never block onboarding.
+async function prefillManifestIcon(manifest) {
+  const iconWarning = validateManifest(manifest).warnings.find((w) =>
+    w.toLowerCase().includes("icon"),
+  );
+  manifestIconWarning.value = "";
+  if (!manifest.icon || typeof manifest.icon !== "string") {
+    manifestIconWarning.value = iconWarning || "";
+    return;
+  }
+  const body = manifest.icon.startsWith("data:")
+    ? manifest.icon.slice(manifest.icon.indexOf(",") + 1)
+    : manifest.icon;
+  if (!isBase64Icon(body)) {
+    manifestIconWarning.value =
+      iconWarning || "Manifest icon is not a usable image — it was ignored.";
+    return;
+  }
+  if (base64ByteSize(body) > MAX_ICON_BYTES) {
+    manifestIconWarning.value =
+      "Manifest icon exceeds 40 KB — it was not taken over.";
+    return;
+  }
+  try {
+    const img = await loadImage(
+      manifest.icon.startsWith("data:") ? manifest.icon : iconDataUrl(body),
+    );
+    if (Math.max(img.width, img.height) > MAX_ICON_DIMENSION) {
+      manifestIconWarning.value = `Manifest icon exceeds ${MAX_ICON_DIMENSION} px — it was not taken over.`;
+      return;
+    }
+  } catch {
+    manifestIconWarning.value =
+      "Manifest icon could not be decoded — it was not taken over.";
+    return;
+  }
+  // Never overwrite a user-selected icon.
+  if (!toolForm.value.icon) toolForm.value.icon = body;
+  manifestIconWarning.value = iconWarning || "";
+}
+
 async function loadManifestFromUrl() {
   manifestError.value = "";
   manifestIconWarning.value = "";
@@ -930,6 +982,7 @@ async function loadManifestFromUrl() {
   try {
     const manifest = await fetchManifest(url);
     currentManifest.value = manifest;
+    await prefillManifestIcon(manifest);
 
     manifestRoles.value = normalizeManifestRoles(manifest);
     manifestVersion.value = manifest.version || "";
@@ -1196,31 +1249,27 @@ async function confirmRolesReview() {
           ? draft.subType
           : manifestRoles.value.findIndex((r) => readRoleKey(r) === roleKey);
 
-      const created = await createStructure(cleanedName, fullFields);
-      let finalStructure = {
+      const created = await createStructure(
+        cleanedName,
+        fullFields,
+        draftType,
+        draftSubType,
+        draft?.description || "",
+      );
+      // Trust the server response for the actual placement; only fall back to
+      // the requested values when the server does not echo them.
+      const finalStructure = {
         ...created,
-        type: draftType,
-        subType: draftSubType,
-        fields: fullFields,
+        type: created?.type ?? draftType,
+        subType: created?.subType ?? draftSubType,
+        fields: created?.fields ?? fullFields,
       };
-      const hasReferences = fullFields.some((f) => f.items || f.structure);
-      if (
-        hasReferences ||
-        created.type !== draftType ||
-        created.subType !== draftSubType
-      ) {
-        try {
-          await updateStructure(created._id, cleanedName, fullFields);
-        } catch (e) {
-          console.warn("Update nach create fehlgeschlagen:", e);
-        }
-      }
       createdStructures[roleKey] = finalStructure;
       roleDecisions.value[roleKey] = {
         mode: "new",
         structureId: finalStructure._id,
-        type: draftType,
-        subType: draftSubType,
+        type: finalStructure.type,
+        subType: finalStructure.subType,
       };
     }
   } catch (e) {
@@ -1267,7 +1316,17 @@ async function saveTool() {
   saving.value = true;
   iconUploadError.value = "";
   try {
-    const outgoingIds = ownStructureId.value ? [ownStructureId.value] : [];
+    const assignmentStructureIds = Object.values(
+      toolForm.value.assignments || {},
+    )
+      .map((a) => a?.structureId)
+      .filter(Boolean);
+    const outgoingIds = [
+      ...new Set([
+        ...(ownStructureId.value ? [ownStructureId.value] : []),
+        ...assignmentStructureIds,
+      ]),
+    ];
     const toolData = {
       ...toolForm.value,
       outgoingDataStructureIDs: outgoingIds,

@@ -9,6 +9,7 @@
 //   auf einem gemeinsamen `title`-Feld beruhen)
 // Kanten-Schwelle = TTM SUGGESTION_THRESHOLD (0.35).
 import { newStemmer } from "snowball-stemmers";
+import { toolSpecificFields } from "./provenanceFields.js";
 
 const englishStem = newStemmer("english");
 const SUGGESTION_THRESHOLD = 0.35;
@@ -124,8 +125,10 @@ function readName(obj) {
 }
 
 function roleSim(consumeRole, provideRole) {
-  const mf = Array.isArray(consumeRole.structure) ? consumeRole.structure : [];
-  const sf = Array.isArray(provideRole.structure) ? provideRole.structure : [];
+  // Ignore shared provenance conventions (sourceDocs/inheritedData) so they do
+  // not score 1.0 for every pair and inflate all suggestion scores (D11).
+  const mf = toolSpecificFields(consumeRole.structure);
+  const sf = toolSpecificFields(provideRole.structure);
   if (mf.length === 0 || sf.length === 0) {
     const s = nameSim(readName(consumeRole), readName(provideRole));
     if (s >= 1.0) return 1.0;
@@ -178,7 +181,10 @@ function roleSim(consumeRole, provideRole) {
 }
 
 function directionOf(role) {
-  return role?.direction ?? "both";
+  // PORTS.md §1: undeclared direction means "provides". A consumer must opt in
+  // with direction: "consumes" (or "both"), otherwise any two manifests would
+  // connect implicitly (D15).
+  return role?.direction ?? "provides";
 }
 
 function directionAllows(provideRole, consumeRole) {

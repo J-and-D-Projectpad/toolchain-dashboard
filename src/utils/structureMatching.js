@@ -1,4 +1,5 @@
 import { newStemmer } from "snowball-stemmers";
+import { toolSpecificFields } from "./provenanceFields.js";
 
 const STRUCTURE_SYNONYMS = {
   criterion: ["criteria", "measure", "metric"],
@@ -113,7 +114,10 @@ function compareFieldTypeScore(manifestType, structType) {
 }
 
 function scoreFieldShape(role, structure) {
-  if (!role.structure || role.structure.length === 0) {
+  // sourceDocs/inheritedData are shared provenance conventions, not
+  // tool-specific signals – compare only the remaining fields (D11).
+  const manifestFields = toolSpecificFields(role.structure);
+  if (manifestFields.length === 0) {
     return { nameScore: 0, typeScore: 0, fieldScore: 0, matchedField: false };
   }
   const structFields = Array.isArray(structure.fields) ? structure.fields : [];
@@ -123,7 +127,7 @@ function scoreFieldShape(role, structure) {
   let nameSum = 0,
     typeSum = 0;
   let matchedAny = false;
-  for (const mf of role.structure) {
+  for (const mf of manifestFields) {
     const mKey = readFieldKey(mf);
     if (!mKey) continue;
     let best = { name: 0, type: 0, matched: false };
@@ -139,7 +143,7 @@ function scoreFieldShape(role, structure) {
       typeSum += best.type;
     }
   }
-  const denom = role.structure.length;
+  const denom = manifestFields.length;
   const avgName = matchedAny ? nameSum / denom : 0;
   const avgType = matchedAny ? typeSum / denom : 0;
   const fieldScore = 0.7 * avgName + 0.3 * avgType;
@@ -182,7 +186,7 @@ function nameFallbackScore(role, structure) {
 }
 
 function scoreMatch(role, structure) {
-  const hasManifestFields = !!role.structure && role.structure.length > 0;
+  const hasManifestFields = toolSpecificFields(role.structure).length > 0;
   if (!hasManifestFields) {
     const fb = nameFallbackScore(role, structure);
     return {

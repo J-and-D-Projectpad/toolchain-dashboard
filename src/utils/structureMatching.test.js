@@ -98,4 +98,53 @@ describe("Dashboard structureMatching (Rollen-Matching)", () => {
     expect(order).toEqual([]);
     expect(cycle).toEqual(["a", "b"]);
   });
+
+  it("ignoriert sourceDocs/inheritedData beim Feld-Matching (D11)", () => {
+    const manifest = {
+      roles: [
+        {
+          key: "r",
+          structure: [
+            { key: "sourceDocs", type: "array" },
+            { key: "inheritedData", type: "object" },
+            { key: "alpha", type: "string" },
+          ],
+        },
+      ],
+    };
+    const structures = [
+      struct("s", "r", 0, 0, [
+        { name: "sourceDocs", type: "array" },
+        { name: "inheritedData", type: "object" },
+        { name: "beta", type: "number" },
+      ]),
+    ];
+    const matches = findMatchesForRoles(manifest, structures);
+    // Both carry the provenance fields – without the exclusion these alone
+    // would score 1.0 and suggest a match.
+    expect(matches.r).toBeNull();
+  });
+
+  it("matcht weiterhin über echte Tool-Felder trotz Provenienz-Feldern", () => {
+    const manifest = {
+      roles: [
+        {
+          key: "topic",
+          structure: [
+            { key: "sourceDocs", type: "array" },
+            { key: "title", type: "string" },
+          ],
+        },
+      ],
+    };
+    const structures = [
+      struct("s", "Different name", 0, 0, [
+        { name: "sourceDocs", type: "array" },
+        { name: "title", type: "string" },
+      ]),
+    ];
+    const matches = findMatchesForRoles(manifest, structures);
+    expect(matches.topic?.structure._id).toBe("s");
+    expect(matches.topic.score).toBeGreaterThanOrEqual(SUGGESTION_THRESHOLD);
+  });
 });

@@ -6,6 +6,7 @@
 
 import DocPouchClient from "docpouch-client";
 import { resolveDocPouchUrl } from "./docpouchUrl.js";
+import { loadOidcSetup, defaultRedirectUri } from "../services/oidcSetup.js";
 
 // URL einmalig beim Start ermitteln (lokal oder remote)
 export const DOCPOUCH_URL = await resolveDocPouchUrl();
@@ -13,19 +14,22 @@ const client = new DocPouchClient(DOCPOUCH_URL, 0);
 
 // =============================================================================
 // OIDC-Konfiguration
-// client_id kommt aus register.mjs (einmalig ausführen)
+// client_id kommt aus der First-Run-Registrierung (SetupGate -> oidcSetup.js)
+// oder – als letzter Fallback – aus der früheren fest eingebauten Registrierung.
 // =============================================================================
 const IS_LOCAL = DOCPOUCH_URL.startsWith("http://localhost");
 
-const CLIENT_ID = IS_LOCAL
+const FALLBACK_CLIENT_ID = IS_LOCAL
   ? "tKzxHjHwGVZQby_LYItBGEdse77YVv8Od01W8UNHBp_" // lokal registriert (localhost:3030)
   : "DEqgmCisexIsrPGFKZfcLqjUd9uCQcGgY9IJh3n2vXp"; // Produktions-Registrierung (docpouch.pantek.app) - /tc/Dashboard/ redirect
 
+const storedOidcSetup = loadOidcSetup();
+
 export const OIDC_CONFIG = {
   issuer: `${DOCPOUCH_URL}/oidc`,
-  clientId: CLIENT_ID,
+  clientId: storedOidcSetup?.clientId || FALLBACK_CLIENT_ID,
 
-  redirectUri: window.location.origin + import.meta.env.BASE_URL,
+  redirectUri: storedOidcSetup?.redirectUri || defaultRedirectUri(),
   scope: "openid profile email offline_access",
 };
 
@@ -129,12 +133,49 @@ export async function saveDocument(title, type, subType, content) {
 export async function listStructures() {
   return client.getStructures();
 }
-// Server speichert als 'name', API erwartet 'title' – beide senden
-export async function createStructure(title, fields) {
-  return client.createStructure({ title, name: title, fields });
+// Server speichert als 'name', API erwartet 'title' – beide senden.
+// type/subType are required by the server schema (docpouch-client 1.3.x);
+// every structure must be placed explicitly.
+function structurePlacement(type, subType) {
+  const t = Number(type);
+  const st = Number(subType);
+  if (!Number.isFinite(t) || !Number.isFinite(st)) {
+    throw new Error("Structure type and subType are required");
+  }
+  return { type: t, subType: st };
 }
-export async function updateStructure(id, title, fields) {
-  return client.updateStructure(id, { title, name: title, fields });
+
+export async function createStructure(
+  title,
+  fields,
+  type,
+  subType,
+  description = "",
+) {
+  return client.createStructure({
+    title,
+    name: title,
+    description,
+    fields,
+    ...structurePlacement(type, subType),
+  });
+}
+export async function updateStructure(
+  id,
+  title,
+  fields,
+  type,
+  subType,
+  description = "",
+) {
+  return client.updateStructure(id, {
+    _id: id,
+    title,
+    name: title,
+    description,
+    fields,
+    ...structurePlacement(type, subType),
+  });
 }
 export async function deleteStructure(id) {
   return client.removeStructure(id);
