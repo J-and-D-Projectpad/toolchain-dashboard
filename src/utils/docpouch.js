@@ -76,6 +76,20 @@ export function getToken() {
   return client.authToken;
 }
 
+/**
+ * Selbstheilung des Client-Tokens: docpouch-client setzt `authToken` bei jedem
+ * 401 auf `null` (auch bei berechtigten Nicht-Admin-Requests wie admin-only
+ * Strukturen). Hängt der Wrapper hier noch über ein gültiges gespeichertes
+ * OIDC-Token, wird es sofort wieder angewendet, statt die Session aufzugeben.
+ */
+function ensureClientToken() {
+  if (client.authToken) return;
+  const token =
+    localStorage.getItem("oidc_access_token") ||
+    localStorage.getItem("authToken");
+  if (token) client.setToken(token);
+}
+
 // Legacy JWT-Login (nicht mehr verwendet, bleibt für Kompatibilität)
 export async function login(username, password) {
   const data = await client.login({ name: username, password: password });
@@ -89,32 +103,40 @@ export async function login(username, password) {
 // client-Methoden: createDocument, listDocuments, fetchDocuments, updateDocument, removeDocument
 // =============================================================================
 export async function listDocuments() {
+  ensureClientToken();
   return client.listDocuments();
 }
 export async function fetchDocuments(type, subType) {
+  ensureClientToken();
   return client.fetchDocuments({ type, subType });
 }
 export async function createDocument(title, content) {
+  ensureClientToken();
   return client.createDocument({ title, content });
 }
 export async function updateDocument(id, data) {
+  ensureClientToken();
   return client.updateDocument(id, data);
 }
 export async function removeDocument(id) {
+  ensureClientToken();
   return client.removeDocument(id);
 }
 export async function deleteDocument(id) {
+  ensureClientToken();
   return client.removeDocument(id);
 }
 
 // loadDocuments: filtert serverseitig über fetchDocuments
 export async function loadDocuments(type, subType) {
+  ensureClientToken();
   return client.fetchDocuments({
     type: Number(type),
     subType: Number(subType),
   });
 }
 export async function saveDocument(title, type, subType, content) {
+  ensureClientToken();
   return client.createDocument({
     title,
     type: Number(type),
@@ -131,6 +153,7 @@ export async function saveDocument(title, type, subType, content) {
 // client-Methoden: createStructure, getStructures, updateStructure, removeStructure
 // =============================================================================
 export async function listStructures() {
+  ensureClientToken();
   return client.getStructures();
 }
 // Server speichert als 'name', API erwartet 'title' – beide senden.

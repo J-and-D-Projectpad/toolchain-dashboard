@@ -286,10 +286,23 @@ function clearChain() {
 watch(
   () => auth.loggedIn,
   async (loggedIn) => {
-    if (loggedIn) {
-      await setupDocPouch(); // Types anlegen + Tools seeden
+    if (!loggedIn) return;
+    // Daten zuerst laden – die Seed-Prozesse (nur für Admins) dürfen die
+    // Nutzlast nie blockieren oder den Client-Token zerstören.
+    try {
       await toolsStore.loadTools(); // Tools dynamisch aus DocPouch laden
       await caseStore.loadCases(); // Cases laden (inkl. ggf. frisch geseedetem PawCam)
+    } catch (e) {
+      console.warn("Erstes Laden trotz Login fehlgeschlagen:", e.message);
+    }
+    // Strukturen/Tools-TDD nur anlegen/seedieren, wenn die Rolle es darf
+    // (structures/create ist admin-only → würde als Nutzer 401 auslösen).
+    if (auth.isAdmin) {
+      try {
+        await setupDocPouch(); // Types anlegen + Tools seeden
+      } catch (e) {
+        console.warn("setupDocPouch (Seed) fehlgeschlagen:", e.message);
+      }
     }
   },
   { immediate: true },

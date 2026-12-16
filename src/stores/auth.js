@@ -188,12 +188,19 @@ export const useAuthStore = defineStore("auth", () => {
       "docpouch_oidc_redirect_uri",
     ].forEach((k) => sessionStorage.removeItem(k));
 
+    // Login erfolgreich: der Logout-Zustand ist beendet. Ohne diese Zeile würde
+    // der nächste Reload im initOidc-LOGOUT_KEY-Zweig enden, das (gültige)
+    // gespeicherte Token ignorieren und die SPA erneut als abgemeldet anzeigen.
+    sessionStorage.removeItem(LOGOUT_KEY);
+
     loggedIn.value = true;
   }
 
   async function startLogin() {
     loading.value = true;
     errorMessage.value = null;
+    // Ein neuer Login ersetzt jeden zuvor gesetzten Logout-Zustand.
+    sessionStorage.removeItem(LOGOUT_KEY);
     try {
       const discovery = await fetch(
         `${DOCPOUCH_URL}/.well-known/openid-configuration`,
