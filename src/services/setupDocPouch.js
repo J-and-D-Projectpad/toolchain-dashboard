@@ -9,33 +9,13 @@ import {
 import toolsData from "../data/management-tools.json";
 import { toolUrlFromSlug } from "../utils/toolBase.js";
 import { SEED_STRUCTURES, REF_PREFIX } from "../utils/seedStructures.js";
+import { findTool, docTypeFor } from "../utils/toolLookup.js";
 
 const TOOL_DOC_TYPE = 0;
 const TOOL_DOC_SUBTYPE = 0;
 
-const NAME_TO_KEY = {
-  SWOT: "SWOT",
-  PESTEL: "PESTEL",
-  TOWS: "TOWS",
-  Scoring: "SCORING",
-  SysConsens: "SYS_CONSENS",
-  Vision: "VISION_MISSION_VALUES",
-  DistanceCore: "DISTANCE_CORE",
-  Kano: "KANO",
-  TAMSAMSOM: "TAM_SAM_SOM",
-  Ranker: "RANKER",
-  ToolManager: "TOOL_MANAGER",
-};
-
-const TYPE_MAP = { normative: 1, strategic: 2, operative: 3 };
-
-export const DOC_TYPES = Object.fromEntries(
-  toolsData.tools.map((tool) => {
-    const key = NAME_TO_KEY[tool.name] ?? tool.name.toUpperCase();
-    return [key, { type: TYPE_MAP[tool.type] ?? 1, subType: tool.id }];
-  }),
-);
-
+// Platzierung (type/subType) wird pro Tool aus dem Katalog abgeleitet
+// (siehe utils/toolLookup.js) – keine Tool-Namen im Code.
 const TOOL_STRUCTURES = [
   {
     title: "SWOT",
@@ -288,11 +268,9 @@ async function seedStructures() {
   }
 
   // Strukturen brauchen eine explizite (type, subType)-Platzierung. Für die
-  // Tool-Strukturen entspricht sie der Toolchain-Position aus DOC_TYPES.
-  const placementFor = (title) => {
-    const key = NAME_TO_KEY[title] ?? title.toUpperCase();
-    return DOC_TYPES[key] ?? { type: 0, subType: 0 };
-  };
+  // Tool-Strukturen entspricht sie der Platzierung des zugehörigen Tools.
+  const placementFor = (title) =>
+    docTypeFor(findTool(toolsData.tools, title)) ?? { type: 0, subType: 0 };
 
   const allStructures = [...existing];
   for (const s of TOOL_STRUCTURES) {

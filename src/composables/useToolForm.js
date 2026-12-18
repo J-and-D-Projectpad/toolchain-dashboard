@@ -8,16 +8,22 @@ import {
   updateDocument,
   listStructures,
 } from "../services/docpouchService.js";
-import { DOC_TYPES } from "../services/setupDocPouch.js";
+import { useToolsStore } from "../stores/toolsStore.js";
+import {
+  findTool,
+  docTypeFor,
+  findStructureForTool,
+} from "../utils/toolLookup.js";
 
-export function useToolForm(structureName) {
+// toolKey = Slug, Name oder Link eines Tools (z.B. "SWOT", "vision").
+// Tool, Platzierung (type/subType) und Felder kommen dynamisch aus DocPouch.
+export function useToolForm(toolKey) {
   const route = useRoute();
-  useLogbookEntry();
+  const toolsStore = useToolsStore();
 
-  const docType = DOC_TYPES[structureName];
-  if (!docType)
-    throw new Error(`useToolForm: unknown structure "${structureName}"`);
-
+  const tool = ref(null);
+  const docType = ref(null);
+  const notFound = ref(false);
   const structure = ref(null);
   const fields = ref([]);
   const showForm = ref(false);
@@ -28,23 +34,27 @@ export function useToolForm(structureName) {
   const saveMsg = ref("");
   const saveMsgType = ref("ok");
 
+  useLogbookEntry(() => tool.value?.name);
+
+  async function resolveTool() {
+    if (!toolsStore.tools.length) await toolsStore.loadTools();
+    tool.value = findTool(toolsStore.tools, toolKey);
+    docType.value = docTypeFor(tool.value);
+    notFound.value = !docType.value;
+    if (notFound.value) console.warn("useToolForm: unbekanntes Tool", toolKey);
+  }
+
   async function loadStructure() {
     try {
       const all = await listStructures();
-      const s = all.find(
-        (s) =>
-          s.name === structureName ||
-          s.title === structureName ||
-          s.name?.toLowerCase() === structureName.toLowerCase() ||
-          s.title?.toLowerCase() === structureName.toLowerCase(),
-      );
+      const s = findStructureForTool(all, tool.value, toolKey);
       if (s && s.fields?.length) {
         structure.value = s;
         fields.value = s.fields.map((f) => ({
           name: f.name,
-          label: f.label ?? f.name,
+          label: f.label ?? f.displayName ?? f.name,
           type: f.type ?? "string",
-          multi: f.multi ?? false,
+          multi: f.multi ?? f.type === "array",
           icon: f.icon ?? "📝",
           placeholder: f.placeholder ?? "",
           bgColor: f.bgColor ?? "bg-gray-50",
@@ -94,10 +104,11 @@ export function useToolForm(structureName) {
         });
         editingId.value = null;
       } else {
+        if (!docType.value) throw new Error("Unknown tool: " + toolKey);
         await saveDocument(
           form.value.title,
-          docType.type,
-          docType.subType,
+          docType.value.type,
+          docType.value.subType,
           content,
         );
       }
@@ -130,9 +141,16 @@ export function useToolForm(structureName) {
   }
 
   async function loadAll() {
+    if (!docType.value) {
+      documents.value = [];
+      return;
+    }
     loading.value = true;
     try {
-      documents.value = await loadDocuments(docType.type, docType.subType);
+      documents.value = await loadDocuments(
+        docType.value.type,
+        docType.value.subType,
+      );
     } catch (e) {
       console.warn("useToolForm: Laden fehlgeschlagen:", e.message);
     } finally {
@@ -141,11 +159,13 @@ export function useToolForm(structureName) {
   }
 
   onMounted(async () => {
+    await resolveTool();
+    if (notFound.value) return;
     await loadStructure();
     if (!fields.value.length) {
       console.warn(
         "useToolForm: Keine Felder für",
-        structureName,
+        toolKey,
         "- verwende Standard-Felder",
       );
     }
@@ -166,6 +186,8 @@ export function useToolForm(structureName) {
     saveMsg,
     saveMsgType,
     structure,
+    tool,
+    notFound,
     docType,
     addItem,
     removeItem,

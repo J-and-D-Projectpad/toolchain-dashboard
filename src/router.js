@@ -1,6 +1,9 @@
 import { createRouter, createWebHashHistory } from "vue-router";
 import ToolchainView from "./views/ToolchainView.vue";
 
+// Feste Seiten des Dashboards. Tools haben KEINE eigenen Einträge mehr:
+// jedes in DocPouch registrierte Tool wird über die generischen Routen
+// unten geöffnet – per /tool/<slug> oder über seinen Link (z.B. /swot).
 const routes = [
   { path: "/", name: "home", component: ToolchainView },
   { path: "/toolchain", name: "toolchain", component: ToolchainView },
@@ -15,39 +18,9 @@ const routes = [
     component: () => import("./views/DataFlowView.vue"),
   },
   {
-    path: "/distancecore",
-    name: "distancecore",
-    component: () => import("./views/tools/DistanceCoreView.vue"),
-  },
-  {
-    path: "/pestel",
-    name: "pestel",
-    component: () => import("./views/tools/PestelView.vue"),
-  },
-  {
-    path: "/scoring",
-    name: "scoring",
-    component: () => import("./views/tools/ScoringView.vue"),
-  },
-  {
-    path: "/swot",
-    name: "swot",
-    component: () => import("./views/tools/SwotView.vue"),
-  },
-  {
-    path: "/sysconsens",
-    name: "sysconsens",
-    component: () => import("./views/tools/SysConsensView.vue"),
-  },
-  {
-    path: "/tows",
-    name: "tows",
-    component: () => import("./views/tools/TowsView.vue"),
-  },
-  {
-    path: "/vision",
-    name: "vision",
-    component: () => import("./views/tools/VisionMissionValuesView.vue"),
+    path: "/documents",
+    name: "documents",
+    component: () => import("./views/DocPouchView.vue"),
   },
   {
     path: "/logbook",
@@ -60,9 +33,25 @@ const routes = [
     component: () => import("./views/ToolManagerView.vue"),
     meta: { requiresAdmin: true },
   },
+  // ── Generische Tool-Routen ──
+  {
+    path: "/tool/:toolKey",
+    name: "tool",
+    component: () => import("./views/tools/GenericToolView.vue"),
+    props: true,
+  },
+  {
+    // Kurzform über den Link des Tools (z.B. /swot, /vision). Feste Seiten
+    // oben haben Vorrang, weil statische Pfade vor Parametern gewinnen.
+    path: "/:toolKey",
+    name: "toolByLink",
+    component: () => import("./views/tools/GenericToolView.vue"),
+    props: true,
+  },
 ];
 
 export default createRouter({
-  history: createWebHashHistory("/tc/Dashboard/"),
+  // Basis-Pfad kommt aus vite.config.js (base) – nicht doppelt eintragen.
+  history: createWebHashHistory(import.meta.env.BASE_URL),
   routes,
 });

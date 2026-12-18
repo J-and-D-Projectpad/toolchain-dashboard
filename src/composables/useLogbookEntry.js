@@ -1,20 +1,38 @@
 // src/composables/useLogbookEntry.js
-// Einmalig in jede Tool-View importieren – erkennt den Tool-Namen automatisch.
+// Schreibt beim Öffnen einer Tool-Seite einen Logbuch-Eintrag.
+// Der Tool-Name kommt dynamisch aus dem toolsStore (DocPouch), nicht aus
+// einer festen Liste.
 
 import { onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { useLogbookStore } from "../stores/logbookStore.js";
-import toolsData from "../data/management-tools.json";
+import { useToolsStore } from "../stores/toolsStore.js";
+import { findTool } from "../utils/toolLookup.js";
 
-export function useLogbookEntry() {
+// resolveName (optional): Funktion, die den Tool-Namen liefert – z.B. wenn
+// der Aufrufer das Tool selbst schon aufgelöst hat. Wird erst NACH dem
+// Mounten abgefragt, deshalb darf sie asynchron befüllte Werte lesen.
+export function useLogbookEntry(resolveName) {
   const route = useRoute();
   const logbook = useLogbookStore();
+  const toolsStore = useToolsStore();
 
-  onMounted(() => {
-    // Tool-Name aus management-tools.json per Route-Pfad ermitteln
-    // z.B. route.path === '/swot' → findet { name: 'SWOT', link: '/swot', ... }
-    const tool = toolsData.tools.find((t) => t.link === route.path);
-    const toolName = tool?.name ?? route.name ?? "Unknown";
+  onMounted(async () => {
+    // Kurz warten, damit der Aufrufer sein Tool auflösen kann.
+    await Promise.resolve();
+    if (!toolsStore.tools.length) {
+      try {
+        await toolsStore.loadTools();
+      } catch {
+        /* Logbuch ist optional */
+      }
+    }
+    const fromCaller = typeof resolveName === "function" ? resolveName() : null;
+    const tool =
+      findTool(toolsStore.tools, route.params?.toolKey) ||
+      toolsStore.tools.find((t) => t.link === route.path) ||
+      null;
+    const toolName = fromCaller ?? tool?.name ?? route.name ?? "Unknown";
     logbook.addEntry(toolName, route.query.docId ?? null);
   });
 }

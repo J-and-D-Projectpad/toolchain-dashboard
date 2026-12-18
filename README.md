@@ -36,6 +36,23 @@ src/
 └── main.js              # App entry point
 ```
 
+## Configuration (nothing tool-specific in code)
+
+| What                                             | Where                                                                                 |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Tool catalogue (fallback + seed)                 | `src/data/management-tools.json` (also served at `<base>/data/management-tools.json`) |
+| Registered tools (live)                          | DocPouch, type 0 / subType 0                                                          |
+| Input fields of a tool                           | DocPouch data structure with the tool's name                                          |
+| Example case (chain, data flow, DITs, case link) | `src/config/example-case.json`                                                        |
+| Deploy path, DocPouch URL, OIDC client IDs       | `.env` (see `.env.example`)                                                           |
+
+### Adding a tool
+
+1. Register it in the Tool Manager (or add it to `management-tools.json`).
+2. Create a data structure with the same name.
+3. Done: it opens at `#/tool/<slug>` (or its `link`, e.g. `#/swot`), appears in
+   Documents and can be used in chains. No route or view needed.
+
 ## Tech stack
 
 - **Frontend**: Vue.js 3 (Composition API), Vite, TailwindCSS, Pinia, Vue Router

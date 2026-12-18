@@ -49,19 +49,14 @@ client.createDocument({
 | createOrUpdateDocumentType | createType         |
 | deleteDocument             | removeDocument     |
 
-## DOC_TYPES (type/subType pro Tool)
+## Ablageort (type/subType) pro Tool
 
-| Tool                | type | subType |
-| ------------------- | ---- | ------- |
-| VisionMissionValues | 1    | 1       |
-| SWOT                | 2    | 1       |
-| PESTEL              | 3    | 1       |
-| TOWS                | 4    | 1       |
-| Scoring             | 5    | 1       |
-| DistanceCore        | 6    | 1       |
-| SysConsens          | 7    | 1       |
+Es gibt keine feste Tabelle mehr. Der Ablageort wird zur Laufzeit bestimmt
+(`src/utils/toolLookup.js` → `docTypeFor`):
 
-```
+1. Hat das Tool-Dokument in DocPouch ein Feld `docType: { type, subType }`, gilt dieses.
+2. Sonst: `type` aus der Ebene (`normative` = 1, `strategic` = 2, `operative` = 3),
+   `subType` = Tool-`id`.
 
-Was möchtest du als nächstes angehen?
-```
+Neue Tools brauchen dafür keinen Code – nur einen Eintrag (DocPouch oder
+`src/data/management-tools.json`) und eine gleichnamige Datenstruktur.

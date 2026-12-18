@@ -13,7 +13,7 @@
         desc, title, …)
       </label>
       <Tooltip
-        text="Rebuild the PawCam example toolchain: 6 linked tools, connections, data-flow mappings and DITs (previous links are reset)."
+        :text="`Rebuild the ${toolchain.exampleCase.case.name} example toolchain: ${toolchain.exampleCase.chain.length} linked tools, connections, data-flow mappings and DITs (previous links are reset).`"
       >
         <button
           @click="loadExample"
@@ -825,6 +825,7 @@ function formFor(conn) {
 async function loadStructures() {
   try {
     structures.value = (await listStructures()) || [];
+    toolchain.setStructureIndex(structures.value);
   } catch (e) {
     structuresError.value = e?.message || "Failed to load structures";
     console.warn("Strukturen konnten nicht geladen werden:", e);
@@ -1107,7 +1108,9 @@ function loadExample() {
     return;
   }
   loadReferencedDocs();
-  alert("PawCam example toolchain loaded (tools, links and data flow reset).");
+  alert(
+    `${toolchain.exampleCase.case.name} example toolchain loaded (tools, links and data flow reset).`,
+  );
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -1217,12 +1220,15 @@ function toolOutputStructure(placed) {
   );
   if (sn) return sn;
   const norm = placed.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const exampleNorm = String(toolchain.exampleCase.case.name || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
   if (norm && docList.value.length) {
     const doc = docList.value.find((d) => {
       const t = ((d.title || "") + " " + ((d.content || {}).name || ""))
         .toLowerCase()
         .replace(/[^a-z0-9]/g, "");
-      return t.includes(norm) && t.includes("pawcam") === false;
+      return t.includes(norm) && !(exampleNorm && t.includes(exampleNorm));
     });
     if (doc && doc.type != null)
       return {
