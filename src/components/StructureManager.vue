@@ -64,7 +64,7 @@
               No documents available.
             </div>
             <button
-              v-if="DOC_TYPE_MAP[s.name]"
+              v-if="docTypeForStructure(s)"
               @click="
                 selectStructure(s);
                 openNewDoc();
@@ -569,7 +569,6 @@ import {
   updateDocument,
   removeDocument,
 } from "@/services/docpouchService.js";
-import { DOC_TYPES } from "@/services/setupDocPouch.js";
 
 const structures = ref([]);
 const selected = ref(null);
@@ -591,18 +590,12 @@ const editType = ref(0);
 const editSubType = ref(0);
 const docEditData = ref({});
 
-const DOC_TYPE_MAP = {
-  VisionMissionValues: DOC_TYPES.VISION_MISSION_VALUES,
-  SWOT: DOC_TYPES.SWOT,
-  PESTEL: DOC_TYPES.PESTEL,
-  TOWS: DOC_TYPES.TOWS,
-  Scoring: DOC_TYPES.SCORING,
-  DistanceCore: DOC_TYPES.DISTANCE_CORE,
-  SysConsens: DOC_TYPES.SYS_CONSENS,
-  "Data Import Template": { type: 0, subType: 1 },
-  "Data Import String": { type: 0, subType: 2 },
-  "Documents Flow Recommendation": { type: 0, subType: 3 },
-};
+// Wo liegen die Dokumente einer Struktur? Dort, wo die Struktur selbst in
+// DocPouch platziert ist (type/subType) – keine eigene Berechnung.
+function docTypeForStructure(s) {
+  if (!s || s.type == null || s.subType == null) return null;
+  return { type: Number(s.type), subType: Number(s.subType) };
+}
 
 const filteredStructures = computed(() =>
   structures.value.filter((s) =>
@@ -683,7 +676,7 @@ function cancelDocEdit() {
 
 async function saveDocument_() {
   if (!selected.value) return;
-  const docType = DOC_TYPE_MAP[selected.value.name];
+  const docType = docTypeForStructure(selected.value);
   if (!docType) return;
   saving.value = true;
   try {
@@ -733,7 +726,7 @@ async function deleteSelectedDoc() {
 }
 
 async function loadDocsForStructure(s) {
-  const docType = DOC_TYPE_MAP[s.name];
+  const docType = docTypeForStructure(s);
   if (!docType) {
     documents.value = [];
     return;

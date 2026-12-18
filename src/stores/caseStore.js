@@ -6,15 +6,17 @@ import {
   updateDocument,
   removeDocument,
 } from "../services/docpouchService.js";
+import exampleCase from "../config/example-case.json";
 
 const STORAGE_KEY = "toolchain-cases";
 const CASE_DOC_TYPE = 98;
 const CASE_DOC_SUBTYPE = 0;
 
+// Standard-Case kommt aus der Beispiel-Konfiguration (keine Namen im Code).
 const DEFAULT_CASE = {
-  id: "pawcam",
-  name: "PawCam",
-  description: "Standard toolchain for the PawCam case study",
+  id: exampleCase.case?.id || "default",
+  name: exampleCase.case?.name || "Default",
+  description: exampleCase.case?.description || "",
   docId: null,
 };
 
@@ -54,7 +56,7 @@ export const useCaseStore = defineStore("cases", () => {
   });
 
   function dedupeByName(list) {
-    // Vereinigt gleichnamige Cases ('pawcam'-Seed + DocPouch-Import) zu einem Eintrag.
+    // Vereinigt gleichnamige Cases (Standard-Seed + DocPouch-Import) zu einem Eintrag.
     // Die Variante mit DocPouch-Verknüpfung gewinnt; die lokale id bleibt erhalten,
     // damit bestehende activeCaseId-Verweise funktionieren.
     const byName = new Map();
@@ -117,11 +119,11 @@ export const useCaseStore = defineStore("cases", () => {
     if (!parsed.length) {
       try {
         const doc = await saveDocument(
-          "PawCam",
+          DEFAULT_CASE.name,
           CASE_DOC_TYPE,
           CASE_DOC_SUBTYPE,
           {
-            name: "PawCam",
+            name: DEFAULT_CASE.name,
             description: DEFAULT_CASE.description,
             toolchain: null,
           },
@@ -129,14 +131,14 @@ export const useCaseStore = defineStore("cases", () => {
         const newCase = {
           docId: doc._id,
           id: doc._id,
-          name: "PawCam",
+          name: DEFAULT_CASE.name,
           description: DEFAULT_CASE.description,
           toolchain: null,
         };
         parsed.push(newCase);
       } catch (e) {
         console.warn(
-          "caseStore: PawCam in DocPouch anlegen fehlgeschlagen:",
+          "caseStore: Standard-Case in DocPouch anlegen fehlgeschlagen:",
           e.message,
         );
       }

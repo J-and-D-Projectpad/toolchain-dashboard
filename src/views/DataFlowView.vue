@@ -13,7 +13,7 @@
         desc, title, …)
       </label>
       <Tooltip
-        text="Rebuild the PawCam example toolchain: 6 linked tools, connections, data-flow mappings and DITs (previous links are reset)."
+        :text="`Rebuild the ${toolchain.exampleCase.case.name} example toolchain: ${toolchain.exampleCase.chain.length} linked tools, connections, data-flow mappings and DITs (previous links are reset).`"
       >
         <button
           @click="loadExample"
@@ -800,7 +800,10 @@ import {
   normalizeDeclaredFlows,
   parseDocContent,
   FLOW_DOC_NAME,
+  FLOW_DOC_TYPE,
+  FLOW_DOC_SUBTYPE,
 } from "../utils/flowDocs.js";
+import { isProvenanceField } from "../utils/provenanceFields.js";
 import TraceNode from "../components/TraceNode.vue";
 import TraceSunburst from "../components/TraceSunburst.vue";
 import TraceGraph from "../components/TraceGraph.vue";
@@ -825,6 +828,7 @@ function formFor(conn) {
 async function loadStructures() {
   try {
     structures.value = (await listStructures()) || [];
+    toolchain.setStructureIndex(structures.value);
   } catch (e) {
     structuresError.value = e?.message || "Failed to load structures";
     console.warn("Strukturen konnten nicht geladen werden:", e);
@@ -1034,12 +1038,14 @@ async function addDeclaredFlow() {
         _id: existing._id,
         title: existing.title || FLOW_DOC_NAME,
         content: { ...existingContent, flows },
-        type: 0,
-        subType: 3,
+        type: FLOW_DOC_TYPE,
+        subType: FLOW_DOC_SUBTYPE,
         public: true,
       });
     } else {
-      await saveDocument(FLOW_DOC_NAME, 0, 3, { flows });
+      await saveDocument(FLOW_DOC_NAME, FLOW_DOC_TYPE, FLOW_DOC_SUBTYPE, {
+        flows,
+      });
     }
     declaredFlowDraft.fromStructureId = "";
     declaredFlowDraft.toToolId = "";
@@ -1065,8 +1071,8 @@ async function removeDeclaredFlow(flow) {
       _id: doc._id,
       title: doc.title || FLOW_DOC_NAME,
       content: { ...content, flows },
-      type: 0,
-      subType: 3,
+      type: FLOW_DOC_TYPE,
+      subType: FLOW_DOC_SUBTYPE,
       public: true,
     });
     await loadAllDocs();
@@ -1107,7 +1113,9 @@ function loadExample() {
     return;
   }
   loadReferencedDocs();
-  alert("PawCam example toolchain loaded (tools, links and data flow reset).");
+  alert(
+    `${toolchain.exampleCase.case.name} example toolchain loaded (tools, links and data flow reset).`,
+  );
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -1139,7 +1147,12 @@ function escHtml(s) {
     .replace(/>/g, "&gt;");
 }
 
-const FACTOR_SKIP_FIELDS = new Set([
+// Allgemeine Meta-Felder, die in keinem Tool ein inhaltlicher Faktor sind.
+// Tool-spezifisches steht NICHT hier, sondern ergibt sich aus den Daten:
+// - Provenienz-Felder (provenanceFields.js),
+// - Felder, die per Datenfluss von einem Upstream-Tool befüllt werden,
+// - Strukturfelder mit `report: false` oder `meta: true`.
+const REPORT_META_FIELDS = new Set([
   "title",
   "name",
   "desc",
@@ -1153,16 +1166,29 @@ const FACTOR_SKIP_FIELDS = new Set([
   "icon",
   "source",
   "promptUsed",
-  "sourceDocs",
-  "inheritedData",
   "code",
   "history",
   "_id",
   "id",
-  "swotFactors",
   "meta",
-  "stakeholderName",
 ]);
+
+// Felder, die für ein platziertes Tool keine eigenen Faktoren sind.
+function skipFieldsFor(placed, struct) {
+  const skip = new Set(REPORT_META_FIELDS);
+  toolchain.dataFlow
+    .filter((m) => m.targetInstanceId === placed.instanceId)
+    .forEach((m) => {
+      if (m.targetField) skip.add(m.targetField);
+      (m.fieldMappings || []).forEach(
+        (fm) => fm?.target && skip.add(fm.target),
+      );
+    });
+  (struct?.fields || []).forEach((f) => {
+    if (f?.name && (f.report === false || f.meta === true)) skip.add(f.name);
+  });
+  return skip;
+}
 
 // Struktur (type/subType) eines platzierten Tools bestimmen (tool-agnostisch, robust):
 // 1) dataFlow (dieses Tool ist Quelle einer Mapping) — braucht keine Assignments/Strukturen
@@ -1217,12 +1243,15 @@ function toolOutputStructure(placed) {
   );
   if (sn) return sn;
   const norm = placed.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const exampleNorm = String(toolchain.exampleCase.case.name || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
   if (norm && docList.value.length) {
     const doc = docList.value.find((d) => {
       const t = ((d.title || "") + " " + ((d.content || {}).name || ""))
         .toLowerCase()
         .replace(/[^a-z0-9]/g, "");
-      return t.includes(norm) && t.includes("pawcam") === false;
+      return t.includes(norm) && !(exampleNorm && t.includes(exampleNorm));
     });
     if (doc && doc.type != null)
       return {
@@ -1236,10 +1265,10 @@ function toolOutputStructure(placed) {
 
 // Faktoren generisch aus dem Dokument extrahieren:
 // Array-Felder -> je Eintrag ein Faktor; Skalar-Felder -> Attribut-Gruppe mit einem Faktor.
-function extractFactorGroups(content) {
+function extractFactorGroups(content, skip = REPORT_META_FIELDS) {
   const groups = [];
   Object.entries(content || {}).forEach(([field, value]) => {
-    if (FACTOR_SKIP_FIELDS.has(field)) return;
+    if (skip.has(field) || isProvenanceField(field)) return;
     if (Array.isArray(value)) {
       const factors = value.map((item, i) => {
         let label = factorLabel(item) || `(${field} ${i + 1})`;
@@ -1346,7 +1375,10 @@ async function buildToolchainReport() {
       content: doc.content || {},
       // displayName je Feld aus der Strukturdefinition (dynamisch, kein Hardcode)
       fieldDisplay: {},
-      groups: extractFactorGroups(doc.content || {}),
+      groups: extractFactorGroups(
+        doc.content || {},
+        skipFieldsFor(placed, struct),
+      ),
     };
     if (struct.fields && Array.isArray(struct.fields)) {
       struct.fields.forEach((f) => {
@@ -1581,26 +1613,11 @@ function rank(f) {
 }
 
 // #4 Listen als Markdown-Tabelle statt quotierter Semikolon-Kette
-// Spezielle, lesbare Feld-Labels (camelCase-Feldname -> Anzeigename)
-const FIELD_LABELS = {
-  samPercentage: "SAM Percentage",
-  filterText: "Filter",
-  targetText: "Target Customers",
-  coreElements: "Core Elements",
-  customerSegments: "Customer Segments",
-  verticalIntegration: "Vertical Integration",
-  marketName: "Market Name",
-  marketSector: "Market Sector",
-  marketPopulation: "Market Population",
-  pricePerUnit: "Price Per Unit",
-};
 function fieldLabel(field, t) {
-  // 1) kuratierte Zuordnung im Dashboard (deine Vorgaben für die Referenz-Tools)
-  if (FIELD_LABELS[field]) return FIELD_LABELS[field];
-  // 2) dynamischer displayName aus der Strukturdefinition des Tools (DocPouch) — neue Tools
+  // 1) displayName aus der Strukturdefinition des Tools (DocPouch)
   if (t && t.fieldDisplay && t.fieldDisplay[field])
     return t.fieldDisplay[field];
-  // 3) automatische camelCase->Titel Umwandlung
+  // 2) automatische camelCase->Titel Umwandlung
   return String(field)
     .replace(/([A-Z])/g, " $1")
     .replace(/^./, (c) => c.toUpperCase())

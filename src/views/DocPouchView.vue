@@ -23,7 +23,7 @@
       <tbody>
         <tr
           v-for="docType in docTypes"
-          :key="docType.name"
+          :key="docType.key"
           class="border-b border-gray-100 hover:bg-gray-50 transition-colors"
         >
           <!-- Spalte 1: Tool-Name → öffnet Tool-Seite mit allen Dokumenten -->
@@ -72,6 +72,7 @@
           <!-- Spalte 3: Button → öffnet das Tool selbst (neuer Tab) -->
           <td class="py-4 px-4 align-top text-right">
             <button
+              v-if="docType.toolUrl"
               @click="openToolNewTab(docType)"
               class="px-3 py-1.5 text-xs bg-indigo-50 text-indigo-700 border border-indigo-200 rounded hover:bg-indigo-100 transition-colors whitespace-nowrap"
               title="Open tool in new tab"
@@ -86,97 +87,75 @@
 </template>
 
 <script setup>
+// Übersicht: alle registrierten Tools mit ihren Dokumenten.
+// Die Liste kommt dynamisch aus dem toolsStore (DocPouch).
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { loadDocuments } from "@/services/docpouchService.js";
-import { DOC_TYPES } from "@/services/setupDocPouch.js";
-import { toolchainToolBase } from "@/utils/toolBase.js";
+import { useToolsStore } from "@/stores/toolsStore.js";
+import { writableRoles } from "@/utils/toolLookup.js";
 
 const router = useRouter();
-
-const BASE = toolchainToolBase();
-
-const docTypes = ref([
-  {
-    name: "VisionMissionValues",
-    description: "Vision, Mission and Corporate Values",
-    route: "/vision",
-    toolUrl: `${BASE}/VisionMissionValues/`,
-    docType: DOC_TYPES.VISION_MISSION_VALUES,
-    documents: [],
-  },
-  {
-    name: "SWOT",
-    description: "Strengths, weaknesses, opportunities, threats",
-    route: "/swot",
-    toolUrl: `${BASE}/SWOT/`,
-    docType: DOC_TYPES.SWOT,
-    documents: [],
-  },
-  {
-    name: "PESTEL",
-    description: "External influencing factors",
-    route: "/pestel",
-    toolUrl: `${BASE}/PESTEL/`,
-    docType: DOC_TYPES.PESTEL,
-    documents: [],
-  },
-  {
-    name: "TOWS",
-    description: "Strategy development from SWOT",
-    route: "/tows",
-    toolUrl: `${BASE}/TOWS/`,
-    docType: DOC_TYPES.TOWS,
-    documents: [],
-  },
-  {
-    name: "Scoring",
-    description: "Evaluation matrix",
-    route: "/scoring",
-    toolUrl: `${BASE}/Scoring/`,
-    docType: DOC_TYPES.SCORING,
-    documents: [],
-  },
-  {
-    name: "DistanceCore",
-    description: "Distance from core mapper",
-    route: "/distancecore",
-    toolUrl: `${BASE}/DistanceCore/`,
-    docType: DOC_TYPES.DISTANCE_CORE,
-    documents: [],
-  },
-  {
-    name: "SysConsens",
-    description: "Systemic consensus",
-    route: "/sysconsens",
-    toolUrl: `${BASE}/SysConsens/`,
-    docType: DOC_TYPES.SYS_CONSENS,
-    documents: [],
-  },
-]);
+const toolsStore = useToolsStore();
+const docTypes = ref([]);
 
 onMounted(async () => {
-  for (const tool of docTypes.value) {
-    tool.documents = await loadDocuments(
-      tool.docType.type,
-      tool.docType.subType,
-    );
+  if (!toolsStore.tools.length) await toolsStore.loadTools();
+  // Eine Zeile pro Tool und beschreibbarer Rolle (aus den assignments).
+  docTypes.value = toolsStore.registeredTools.flatMap((t) => {
+    const roles = writableRoles(t);
+    const base = `/tool/${encodeURIComponent(t.slug || t.name)}`;
+    if (!roles.length)
+      return [
+        {
+          key: t.name,
+          name: t.name,
+          description: "⚠️ no data structure assigned",
+          route: base,
+          toolUrl: t.toolUrl,
+          docType: null,
+          documents: [],
+        },
+      ];
+    return roles.map((r) => ({
+      key: t.name + ":" + r.key,
+      name: roles.length > 1 ? `${t.name} · ${r.key}` : t.name,
+      description: t.description ?? t.purpose ?? "",
+      route: base,
+      role: r.key,
+      toolUrl: t.toolUrl,
+      docType: { type: r.type, subType: r.subType },
+      documents: [],
+    }));
+  });
+  for (const entry of docTypes.value) {
+    if (!entry.docType) continue;
+    try {
+      entry.documents = await loadDocuments(
+        entry.docType.type,
+        entry.docType.subType,
+      );
+    } catch (e) {
+      console.warn("DocPouchView:", entry.name, e.message);
+    }
   }
 });
 
 // 1. Klick auf Tool-Name → zur Tool-Seite (zeigt alle Dokumente dieses Tools)
 const openToolDocs = (docType) => {
-  router.push(docType.route);
+  router.push({ path: docType.route, query: { role: docType.role } });
 };
 
 // 2. Klick auf Dokument-Name → zur Tool-Seite mit Dokument-ID als Query-Parameter
-//    Die Tool-Seite kann dann ?docId=... auslesen und dieses Dokument direkt laden
 const openDocument = (docType, doc) => {
-  router.push({ path: docType.route, query: { docId: doc._id } });
+  router.push({
+    path: docType.route,
+    query: { docId: doc._id, role: docType.role },
+  });
 };
 
-// 3. Button "Tool öffnen ↗" → öffnet das Tool direkt auf dem Pantek-Server (neuer Tab)
+// 3. Button "Tool öffnen ↗" → öffnet das eigenständige Tool (neuer Tab)
 const openToolNewTab = (docType) => {
-  window.open(docType.toolUrl, "_blank");
+  if (docType.toolUrl) window.open(docType.toolUrl, "_blank", "noopener");
 };
 </script>

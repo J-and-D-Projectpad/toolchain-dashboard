@@ -14,7 +14,7 @@ const SERVER = process.env.DOCPOUCH_SERVER ?? "https://docpouch.pantek.app";
 const PORT = 443;
 const USERNAME = process.env.DOCPOUCH_USER ?? "admin";
 const PASSWORD = process.env.DOCPOUCH_PASSWORD; // Zugangsdaten über ENV bereitstellen
-const JSON_FILE = "./management-tools.json";
+const JSON_FILE = process.env.TOOLS_JSON ?? "./src/data/management-tools.json";
 // -----------------------------------------------------------------------------
 
 if (!PASSWORD) {

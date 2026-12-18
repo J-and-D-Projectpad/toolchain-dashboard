@@ -69,11 +69,18 @@
           ><span>|</span
           ><span>🔗 {{ toolchain.placedTools.length }} Tools linked</span
           ><span>|</span>
-          <a
-            href="https://tapassio.pantek.ch/PawCam/index.html"
+          <component
+            :is="example.case.url ? 'a' : 'span'"
+            :href="example.case.url || undefined"
             target="_blank"
             class="hover:text-white transition-colors"
-            >📁 1 Case</a
+            >📁 {{ caseStore.cases.length }}
+            {{ caseStore.cases.length === 1 ? "Case" : "Cases" }}</component
+          ><span>|</span>
+          <router-link
+            to="/documents"
+            class="hover:text-white transition-colors"
+            >🗂️ Documents</router-link
           ><span>|</span>
           <router-link
             v-if="auth.isAdmin"
@@ -151,7 +158,7 @@
             :disabled="exampleLoading"
             class="dash-btn"
             style="background: #e83e8c"
-            title="🎬 Example: PawCam-Beispiel-Case laden – Creates the PawCam sample documents in DocPouch and links the PawCam example toolchain (PESTEL → SWOT → TOWS → Scoring → SysConsens) in the workspace"
+            :title="`🎬 Example: ${example.case.name} – creates the sample documents in DocPouch and links the example toolchain (${example.chain.join(' → ')}) in the workspace`"
           >
             🎬 Example
           </button>
@@ -189,7 +196,7 @@ import { ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useAuthStore } from "../stores/auth.js";
 import { useToolchainStore } from "../stores/toolchainStore.js";
-import { useToolsStore, isToolManager } from "../stores/toolsStore.js";
+import { useToolsStore } from "../stores/toolsStore.js";
 import { setupDocPouch } from "../services/setupDocPouch.js";
 import { useCaseStore } from "../stores/caseStore.js";
 import { loadPawcamSamples } from "../services/sampleDataService.js";
@@ -212,10 +219,10 @@ const docpouchUrl = DOCPOUCH_URL;
 
 async function saveChain() {
   const content = {
-    placedTools: JSON.parse(JSON.stringify(toolchain.placedTools.value)),
-    connections: JSON.parse(JSON.stringify(toolchain.connections.value)),
-    dataFlow: JSON.parse(JSON.stringify(toolchain.dataFlow.value)),
-    documentsUsed: JSON.parse(JSON.stringify(toolchain.documentsUsed.value)),
+    placedTools: JSON.parse(JSON.stringify(toolchain.placedTools)),
+    connections: JSON.parse(JSON.stringify(toolchain.connections)),
+    dataFlow: JSON.parse(JSON.stringify(toolchain.dataFlow)),
+    documentsUsed: JSON.parse(JSON.stringify(toolchain.documentsUsed)),
     createdAt: new Date().toISOString(),
   };
   toolchain.setChainDoc(content);
@@ -232,52 +239,36 @@ function loadChain() {
 
 const exampleLoading = ref(false);
 
-// Beispiel-Case PawCam: Beispieldokumente nach DocPouch schreiben
-// (idempotent) und die PawCam-Beispielverkettung ins Workspace legen.
-const PAWCAM_CHAIN = ["PESTEL", "SWOT", "TOWS", "Scoring", "SysConsens"];
+// Beispiel-Case (src/config/example-case.json): Beispieldokumente nach
+// DocPouch schreiben (idempotent) und die Beispielkette ins Workspace legen.
+const example = toolchain.exampleCase;
 
 async function loadExample() {
   if (exampleLoading.value) return;
   if (
-    toolchain.placedTools.value.length &&
-    !confirm("Beispiel-Case PawCam laden? Das aktuelle Workspace wird ersetzt.")
+    toolchain.placedTools.length &&
+    !confirm(
+      `Beispiel-Case ${example.case.name} laden? Das aktuelle Workspace wird ersetzt.`,
+    )
   )
     return;
   exampleLoading.value = true;
   try {
+    if (!toolsStore.tools.length) await toolsStore.loadTools();
     try {
-      await loadPawcamSamples();
+      await loadPawcamSamples(toolsStore.registeredTools);
     } catch (e) {
       console.warn("Example: DocPouch-Samples nicht ladbar:", e.message);
     }
-
-    const byName = (n) =>
-      toolsStore.tools.find(
-        (t) =>
-          !isToolManager(t) && (t.name || "").toLowerCase() === n.toLowerCase(),
-      );
-
-    toolchain.clearAll();
-    const placed = [];
-    for (const name of PAWCAM_CHAIN) {
-      const tool = byName(name);
-      if (tool) placed.push(toolchain.addTool(tool));
-      else console.warn("Example: Tool nicht gefunden:", name);
-    }
-    for (let i = 0; i < placed.length - 1; i++) {
-      toolchain.addConnection(placed[i], placed[i + 1]);
-    }
-    console.log("Example: PawCam-Kette aktiv:", placed.length, "Tools");
+    const ok = toolchain.buildExampleToolchain(toolsStore.registeredTools);
+    if (!ok) console.warn("Example: zu wenige Tools der Kette gefunden");
   } finally {
     exampleLoading.value = false;
   }
 }
 
 function clearChain() {
-  if (
-    toolchain.placedTools.value.length &&
-    confirm("Workspace wirklich leeren?")
-  ) {
+  if (toolchain.placedTools.length && confirm("Workspace wirklich leeren?")) {
     toolchain.clearAll();
   }
 }
@@ -299,7 +290,7 @@ watch(
     // (structures/create ist admin-only → würde als Nutzer 401 auslösen).
     if (auth.isAdmin) {
       try {
-        await setupDocPouch(); // Types anlegen + Tools seeden
+        await setupDocPouch(); // reservierte Strukturen 0/0–0/3 anlegen
       } catch (e) {
         console.warn("setupDocPouch (Seed) fehlgeschlagen:", e.message);
       }

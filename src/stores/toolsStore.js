@@ -7,14 +7,18 @@ import {
   slugFromUrl,
   canonicalToolUrl,
 } from "../utils/toolBase.js";
+import { normKey } from "../utils/toolLookup.js";
 
 export const TOOL_DOC_TYPE = 0;
 export const TOOL_DOC_SUBTYPE = 0;
 
-export const TOOL_MANAGER_ID = 11;
+// Der ToolManager ist eine Seite des Dashboards, kein Analyse-Tool.
+// Erkannt über Name/Slug/Link – nicht über eine feste ID.
 export const isToolManager = (t) =>
-  t &&
-  (t.id === TOOL_MANAGER_ID || (t.name || "").toLowerCase() === "toolmanager");
+  !!t &&
+  (normKey(t.name) === "toolmanager" ||
+    normKey(t.slug) === "toolmanager" ||
+    /^\/admin\/tools\/?$/i.test(t.link || ""));
 
 export const isDashboardTool = (t) =>
   t &&

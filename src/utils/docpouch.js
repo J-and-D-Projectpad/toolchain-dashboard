@@ -19,9 +19,13 @@ const client = new DocPouchClient(DOCPOUCH_URL, 0);
 // =============================================================================
 const IS_LOCAL = DOCPOUCH_URL.startsWith("http://localhost");
 
+// Reihenfolge: First-Run-Registrierung (SetupGate) → Umgebungsvariable
+// (VITE_OIDC_CLIENT_ID / VITE_OIDC_CLIENT_ID_LOCAL) → bisherige Registrierung.
 const FALLBACK_CLIENT_ID = IS_LOCAL
-  ? "tKzxHjHwGVZQby_LYItBGEdse77YVv8Od01W8UNHBp_" // lokal registriert (localhost:3030)
-  : "DEqgmCisexIsrPGFKZfcLqjUd9uCQcGgY9IJh3n2vXp"; // Produktions-Registrierung (docpouch.pantek.app) - /tc/Dashboard/ redirect
+  ? import.meta.env.VITE_OIDC_CLIENT_ID_LOCAL ||
+    "tKzxHjHwGVZQby_LYItBGEdse77YVv8Od01W8UNHBp_" // lokal registriert (localhost:3030)
+  : import.meta.env.VITE_OIDC_CLIENT_ID ||
+    "DEqgmCisexIsrPGFKZfcLqjUd9uCQcGgY9IJh3n2vXp"; // Produktions-Registrierung (docpouch.pantek.app)
 
 const storedOidcSetup = loadOidcSetup();
 

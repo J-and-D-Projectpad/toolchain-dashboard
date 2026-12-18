@@ -4,234 +4,155 @@
 import { defineStore } from "pinia";
 import { ref, watch } from "vue";
 import { useCaseStore } from "./caseStore.js";
+import exampleCase from "../config/example-case.json";
+import {
+  findTool,
+  pickRole,
+  resolveStructurePlacement,
+} from "../utils/toolLookup.js";
 
 export const useToolchainStore = defineStore("toolchain", () => {
-  // ── Standard-Datenfluss für die PawCam-Kette (Beispiel + Default) ──
-  // sourceTool/targetTool sind Namens-Schlüssel, die auf platzierte Instanzen gemappt werden.
-  const DEFAULT_DATA_FLOW = [
-    {
-      sourceTool: "Vision",
-      targetTool: "PESTEL",
-      sourceStructure: "VMCV-normativeCore",
-      sourceType: 1,
-      sourceSubType: 0,
-      targetField: "description",
-      fieldMappings: [{ source: "mission", target: "description" }],
-      forwarded: true,
-    },
-    {
-      sourceTool: "PESTEL",
-      targetTool: "SWOT",
-      sourceStructure: "PESTLE Stakeholder Input",
-      sourceType: 11,
-      sourceSubType: 1,
-      targetField: "opportunities",
-      fieldMappings: [
-        { source: "political", target: "opportunities" },
-        { source: "economic", target: "opportunities" },
-        { source: "social", target: "opportunities" },
-        { source: "technological", target: "opportunities" },
-        { source: "environmental", target: "opportunities" },
-        { source: "legal", target: "opportunities" },
-      ],
-      forwarded: false,
-    },
-    {
-      sourceTool: "SWOT",
-      targetTool: "TOWS",
-      sourceStructure: "SWOT",
-      sourceType: 3,
-      sourceSubType: 0,
-      targetField: "swotFactors",
-      fieldMappings: [
-        { source: "strengths", target: "swotFactors" },
-        { source: "weaknesses", target: "swotFactors" },
-        { source: "opportunities", target: "swotFactors" },
-        { source: "threats", target: "swotFactors" },
-      ],
-      forwarded: false,
-    },
-    {
-      sourceTool: "TOWS",
-      targetTool: "DistanceCore",
-      sourceStructure: "TOWS Analysis",
-      sourceType: 2,
-      sourceSubType: 0,
-      targetField: "opportunities",
-      fieldMappings: [{ source: "strategies", target: "opportunities" }],
-      forwarded: false,
-    },
-    {
-      sourceTool: "DistanceCore",
-      targetTool: "TAMSAMSOM",
-      sourceStructure: "DistanceCore-Mapper",
-      sourceType: 4,
-      sourceSubType: 0,
-      targetField: "marketDefinition",
-      fieldMappings: [
-        { source: "customerSegments", target: "targetText" },
-        { source: "geographies", target: "filterText" },
-        { source: "products", target: "marketName" },
-      ],
-      forwarded: false,
-    },
-  ];
+  // ── Beispiel-Case (Kette, Datenfluss, DITs) ─────────────────
+  // Alle fallspezifischen Angaben stehen in src/config/example-case.json.
+  // Hier ist nichts tool-spezifisch: Tools werden per Slug/Name/Link gesucht.
+  const EXAMPLE = exampleCase;
 
-  // ── Standard-DITs (Data Import Templates) für die PawCam-Kette (Beispiel) ──
-  // Beschreiben, welche Datenstruktur welches Tool importiert und WIE (source->target).
-  const DEFAULT_DITS = [
-    {
-      name: "PESTEL ← Vision (mission)",
-      sourceTool: "Vision",
-      sourceStructure: "VMCV-normativeCore",
-      sourceType: 1,
-      sourceSubType: 0,
-      targetTool: "PESTEL",
-      mappings: [{ source: "mission", target: "description" }],
-    },
-    {
-      name: "SWOT ← PESTEL (external factors)",
-      sourceTool: "PESTEL",
-      sourceStructure: "PESTLE Stakeholder Input",
-      sourceType: 11,
-      sourceSubType: 1,
-      targetTool: "SWOT",
-      mappings: [
-        { source: "political", target: "opportunities" },
-        { source: "economic", target: "opportunities" },
-        { source: "social", target: "opportunities" },
-        { source: "technological", target: "opportunities" },
-        { source: "environmental", target: "opportunities" },
-        { source: "legal", target: "opportunities" },
-      ],
-    },
-    {
-      name: "TOWS ← SWOT (all factors)",
-      sourceTool: "SWOT",
-      sourceStructure: "SWOT",
-      sourceType: 3,
-      sourceSubType: 0,
-      targetTool: "TOWS",
-      mappings: [
-        { source: "strengths", target: "swotFactors" },
-        { source: "weaknesses", target: "swotFactors" },
-        { source: "opportunities", target: "swotFactors" },
-        { source: "threats", target: "swotFactors" },
-      ],
-    },
-    {
-      name: "DistanceCore ← TOWS (strategies)",
-      sourceTool: "TOWS",
-      sourceStructure: "TOWS Analysis",
-      sourceType: 2,
-      sourceSubType: 0,
-      targetTool: "DistanceCore",
-      mappings: [{ source: "strategies", target: "opportunities" }],
-    },
-    {
-      name: "TAMSAMSOM ← DistanceCore (market)",
-      sourceTool: "DistanceCore",
-      sourceStructure: "DistanceCore-Mapper",
-      sourceType: 4,
-      sourceSubType: 0,
-      targetTool: "TAMSAMSOM",
-      mappings: [
-        { source: "customerSegments", target: "targetText" },
-        { source: "geographies", target: "filterText" },
-        { source: "products", target: "marketName" },
-      ],
-    },
-  ];
-
-  const toolKeyword = (name) => {
-    const n = (name || "").toLowerCase();
-    if (n.includes("vision")) return "Vision";
-    if (n.includes("pestel") || n.includes("pestle")) return "PESTEL";
-    if (n.includes("swot")) return "SWOT";
-    if (n.includes("tows")) return "TOWS";
-    if (n.includes("distance")) return "DistanceCore";
-    if (n.includes("tam")) return "TAMSAMSOM";
-    return null;
+  // Strukturen aus DocPouch (für Links ohne feste type/subType-Nummern).
+  // Wird von Views gesetzt, die die Strukturen ohnehin laden.
+  let structureIndex = [];
+  const setStructureIndex = (list) => {
+    structureIndex = Array.isArray(list) ? list : [];
   };
 
-  // Wendet den Standard-Datenfluss auf die platzierten Instanzen an (nur wenn noch leer).
-  const applyDefaultDataFlow = () => {
-    const nameToInstance = {};
-    placedTools.value.forEach((t) => {
-      const k = toolKeyword(t.name);
-      if (k && nameToInstance[k] == null) nameToInstance[k] = t.instanceId;
+  // Woher kommen die Quelldaten eines Links? Reihenfolge:
+  // 1) Rollen-Zuordnung (assignments) des Quell-Tools – der Vertrag, über den
+  //    auch die Formulare schreiben, damit Kette und Formulare zusammenpassen
+  // 2) Nummern aus example-case.json (Werte des laufenden DocPouch)
+  // 3) Struktur per Name in DocPouch (nur wenn eindeutig)
+  const placementOf = (link, sourceTool) => {
+    const role = pickRole(sourceTool, {
+      roleKey: link.sourceRole,
+      structureName: link.sourceStructure,
+      structures: structureIndex,
     });
+    if (role) {
+      const s = structureIndex.find((x) => x?._id === role.structureId);
+      return {
+        type: role.type,
+        subType: role.subType,
+        structure: s?.name ?? s?.title ?? link.sourceStructure,
+      };
+    }
+    const p = resolveStructurePlacement(structureIndex, link.sourceStructure, {
+      type: link.sourceType,
+      subType: link.sourceSubType,
+    });
+    return {
+      type: p?.type,
+      subType: p?.subType,
+      structure: link.sourceStructure,
+    };
+  };
+
+  // Platzierte Instanz zu einem Tool-Schlüssel aus der Konfig finden.
+  const instanceFor = (key) =>
+    findTool(placedTools.value, key)?.instanceId ?? null;
+
+  // Wendet den Beispiel-Datenfluss auf die platzierten Instanzen an.
+  const applyDefaultDataFlow = () => {
     let added = 0;
-    DEFAULT_DATA_FLOW.forEach((df) => {
-      const src = nameToInstance[df.sourceTool];
-      const tgt = nameToInstance[df.targetTool];
+    (EXAMPLE.links || []).forEach((link) => {
+      const src = instanceFor(link.source);
+      const tgt = instanceFor(link.target);
       if (src == null || tgt == null) return;
+      const srcTool = placedTools.value.find((t) => t.instanceId === src);
+      const tgtTool = placedTools.value.find((t) => t.instanceId === tgt);
+      const placement = placementOf(link, srcTool);
       const exists = dataFlow.value.some(
         (m) =>
           m.sourceInstanceId === src &&
           m.targetInstanceId === tgt &&
-          m.sourceStructure === df.sourceStructure &&
-          m.targetField === df.targetField,
+          (m.sourceStructure === link.sourceStructure ||
+            m.sourceStructure === placement.structure) &&
+          m.targetField === link.targetField,
       );
       if (exists) return;
       dataFlow.value.push({
         id: "df-" + (dataFlow.value.length + 1) + "-" + Date.now(),
         sourceInstanceId: src,
         targetInstanceId: tgt,
-        sourceToolName: df.sourceTool,
-        targetToolName: df.targetTool,
-        sourceStructure: df.sourceStructure,
-        sourceType: df.sourceType,
-        sourceSubType: df.sourceSubType,
-        targetField: df.targetField,
-        forwarded: df.forwarded,
-        fieldMappings: df.fieldMappings,
+        sourceToolName: srcTool?.name ?? link.source,
+        targetToolName: tgtTool?.name ?? link.target,
+        sourceStructure: placement.structure,
+        sourceType: placement.type,
+        sourceSubType: placement.subType,
+        targetField: link.targetField,
+        forwarded: !!link.forwarded,
+        fieldMappings: link.fieldMappings || [],
       });
       added++;
     });
     return added;
   };
 
-  // Legt die Standard-DITs (Beispiel) an, wenn noch keine existieren.
-  const applyDefaultDits = () => {
+  // Legt die Beispiel-DITs an (aus denselben Links), wenn noch keine existieren.
+  // allTools (optional) liefert die Tool-Namen, auch wenn ein Tool nicht platziert ist.
+  const applyDefaultDits = (allTools = placedTools.value) => {
+    const nameOf = (key) =>
+      findTool(allTools, key)?.name ??
+      findTool(placedTools.value, key)?.name ??
+      key;
     let added = 0;
-    DEFAULT_DITS.forEach((dit) => {
+    (EXAMPLE.links || []).forEach((link) => {
+      const sourceTool = nameOf(link.source);
+      const targetTool = nameOf(link.target);
+      const placement = placementOf(
+        link,
+        findTool(allTools, link.source) ||
+          findTool(placedTools.value, link.source),
+      );
       const exists = dits.value.some(
         (d) =>
-          d.sourceTool === dit.sourceTool &&
-          d.targetTool === dit.targetTool &&
-          d.sourceStructure === dit.sourceStructure,
+          d.sourceTool === sourceTool &&
+          d.targetTool === targetTool &&
+          (d.sourceStructure === link.sourceStructure ||
+            d.sourceStructure === placement.structure),
       );
       if (exists) return;
       dits.value.push({
         id: "dit-" + nextDitId.value++ + "-" + Date.now(),
-        ...dit,
+        name:
+          targetTool +
+          " ← " +
+          sourceTool +
+          (link.label ? " (" + link.label + ")" : ""),
+        sourceTool,
+        sourceStructure: placement.structure,
+        sourceType: placement.type,
+        sourceSubType: placement.subType,
+        targetTool,
+        mappings: link.fieldMappings || [],
       });
       added++;
     });
     return added;
   };
 
-  // Baut die komplette PawCam-Beispiel-Toolchain auf (setzt vorherige Links zurück):
-  // platziert die 6 Kettenglieder, verbindet sie und legt den Standard-Datenfluss an.
+  // Baut die Beispiel-Toolchain auf (setzt vorherige Links zurück):
+  // platziert die Tools aus `chain`, verbindet sie der Reihe nach und legt
+  // Datenfluss + DITs an. Fehlende Tools werden übersprungen.
   const buildExampleToolchain = (allTools) => {
-    const pick = (key) => allTools.find((t) => toolKeyword(t.name) === key);
-    const chain = [
-      pick("Vision"),
-      pick("PESTEL"),
-      pick("SWOT"),
-      pick("TOWS"),
-      pick("DistanceCore"),
-      pick("TAMSAMSOM"),
-    ];
-    if (chain.some((t) => !t)) return false; // erst prüfen, dann erst zurücksetzen
+    const chain = (EXAMPLE.chain || [])
+      .map((key) => findTool(allTools, key))
+      .filter(Boolean);
+    if (chain.length < 2) return false; // erst prüfen, dann erst zurücksetzen
     clearAll();
     const instances = chain.map((t) => addTool(t));
     for (let i = 0; i < instances.length - 1; i++) {
       addConnection(instances[i], instances[i + 1]);
     }
     applyDefaultDataFlow();
-    applyDefaultDits();
+    applyDefaultDits(allTools);
     save();
     persistToCaseDoc();
     return true;
@@ -328,7 +249,7 @@ export const useToolchainStore = defineStore("toolchain", () => {
       lastSaved.value = "";
       createdAt.value = (fc && fc.createdAt) || "";
     }
-    // Standard-Datenfluss (PawCam-Beispiel) einfügen, wenn Verbindungen ohne Mappings existieren
+    // Beispiel-Datenfluss (example-case.json) einfügen, wenn Verbindungen ohne Mappings existieren
     if (connections.value.length && dataFlow.value.length === 0) {
       applyDefaultDataFlow();
     }
@@ -338,7 +259,7 @@ export const useToolchainStore = defineStore("toolchain", () => {
     }
   };
 
-  // Baut die komplette PawCam-Beispiel-Toolchain auf, WENN die Toolchain leer ist
+  // Baut die Beispiel-Toolchain (example-case.json) auf, WENN die Toolchain leer ist
   // (keine Tools platziert). Wird nach dem Laden der registrierten Tools aufgerufen,
   // damit die Referenz-Tools verfügbar sind. Erzeugt Kette + Verbindungen + DataFlow + DITs.
   const seedIfEmpty = (allTools) => {
@@ -591,6 +512,8 @@ export const useToolchainStore = defineStore("toolchain", () => {
     setCreatedAt,
     applyDefaultDataFlow,
     applyDefaultDits,
+    setStructureIndex,
+    exampleCase: EXAMPLE,
     buildExampleToolchain,
     seedIfEmpty,
     getSuggestions,

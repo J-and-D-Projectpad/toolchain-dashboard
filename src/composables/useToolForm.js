@@ -1,4 +1,4 @@
-import { ref, onMounted } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { useLogbookEntry } from "./useLogbookEntry.js";
 import {
@@ -8,16 +8,33 @@ import {
   updateDocument,
   listStructures,
 } from "../services/docpouchService.js";
-import { DOC_TYPES } from "../services/setupDocPouch.js";
+import { useToolsStore } from "../stores/toolsStore.js";
+import { findTool, writableRoles, pickRole } from "../utils/toolLookup.js";
 
-export function useToolForm(structureName) {
+const PRIMITIVE_ITEMS = new Set(["string", "number", "boolean", "", undefined]);
+
+// Wie ein Strukturfeld im Formular bearbeitet wird.
+export function fieldKind(f) {
+  const type = f?.type ?? "string";
+  if (type === "boolean") return "boolean";
+  if (type === "number") return "number";
+  if (type === "array") return PRIMITIVE_ITEMS.has(f.items) ? "list" : "json";
+  if (type === "object" || type === "structure") return "json";
+  if (f?.multi) return "list";
+  return "text";
+}
+
+// toolKey = Slug, Name oder Link eines Tools (z.B. "SWOT", "vision").
+// Ablageort (type/subType) und Felder kommen NUR aus den Rollen-Zuordnungen
+// (assignments) der Tool-Definition in DocPouch – keine eigenen Nummern.
+export function useToolForm(toolKey) {
   const route = useRoute();
-  useLogbookEntry();
+  const toolsStore = useToolsStore();
 
-  const docType = DOC_TYPES[structureName];
-  if (!docType)
-    throw new Error(`useToolForm: unknown structure "${structureName}"`);
-
+  const tool = ref(null);
+  const notFound = ref(false);
+  const roles = ref([]); // beschreibbare Rollen (provides/both)
+  const activeRole = ref(null);
   const structure = ref(null);
   const fields = ref([]);
   const showForm = ref(false);
@@ -27,39 +44,65 @@ export function useToolForm(structureName) {
   const loading = ref(false);
   const saveMsg = ref("");
   const saveMsgType = ref("ok");
+  let allStructures = [];
 
-  async function loadStructure() {
-    try {
-      const all = await listStructures();
-      const s = all.find(
-        (s) =>
-          s.name === structureName ||
-          s.title === structureName ||
-          s.name?.toLowerCase() === structureName.toLowerCase() ||
-          s.title?.toLowerCase() === structureName.toLowerCase(),
-      );
-      if (s && s.fields?.length) {
-        structure.value = s;
-        fields.value = s.fields.map((f) => ({
-          name: f.name,
-          label: f.label ?? f.name,
-          type: f.type ?? "string",
-          multi: f.multi ?? false,
-          icon: f.icon ?? "📝",
-          placeholder: f.placeholder ?? "",
-          bgColor: f.bgColor ?? "bg-gray-50",
-        }));
-      }
-    } catch (e) {
-      console.warn("useToolForm: Struktur nicht geladen:", e.message);
+  const notAssigned = computed(
+    () => !!tool.value && !notFound.value && !roles.value.length,
+  );
+  const docType = computed(() =>
+    activeRole.value
+      ? { type: activeRole.value.type, subType: activeRole.value.subType }
+      : null,
+  );
+
+  useLogbookEntry(() => tool.value?.name);
+
+  async function resolveTool() {
+    if (!toolsStore.tools.length) await toolsStore.loadTools();
+    tool.value = findTool(toolsStore.tools, toolKey);
+    notFound.value = !tool.value;
+    if (notFound.value) {
+      console.warn("useToolForm: unbekanntes Tool", toolKey);
+      return;
     }
+    roles.value = writableRoles(tool.value);
+    activeRole.value =
+      pickRole(tool.value, { roleKey: route.query.role }) ||
+      roles.value[0] ||
+      null;
+  }
+
+  function loadStructure() {
+    structure.value = null;
+    fields.value = [];
+    const s = allStructures.find(
+      (x) => x?._id === activeRole.value?.structureId,
+    );
+    if (!s) return;
+    structure.value = s;
+    fields.value = (s.fields || [])
+      .filter((f) => f?.name && f.name !== "title")
+      .map((f) => ({
+        name: f.name,
+        label: f.label ?? f.displayName ?? f.name,
+        type: f.type ?? "string",
+        kind: fieldKind(f),
+        multi: fieldKind(f) === "list",
+        icon: f.icon ?? "",
+        placeholder: f.placeholder ?? "",
+        bgColor: f.bgColor ?? "bg-gray-50",
+      }));
+  }
+
+  function emptyValue(field) {
+    if (field.kind === "list") return [];
+    if (field.kind === "boolean") return false;
+    return "";
   }
 
   function emptyForm() {
     const f = { title: "" };
-    for (const field of fields.value) {
-      f[field.name] = field.multi ? [] : "";
-    }
+    for (const field of fields.value) f[field.name] = emptyValue(field);
     return f;
   }
 
@@ -79,14 +122,35 @@ export function useToolForm(structureName) {
     }
   }
 
+  // Formularwerte → Dokumentinhalt (flach, wie die eigenständigen Tools).
+  function buildContent() {
+    const content = { title: form.value.title };
+    for (const field of fields.value) {
+      const v = form.value[field.name];
+      if (field.kind === "json") {
+        if (v === "" || v == null) continue;
+        try {
+          content[field.name] = JSON.parse(v);
+        } catch {
+          throw new Error(`"${field.label}": invalid JSON`);
+        }
+      } else if (field.kind === "number") {
+        if (v !== "" && v != null) content[field.name] = Number(v);
+      } else if (field.kind === "list") {
+        content[field.name] = (v || []).filter((x) => x !== "");
+      } else {
+        content[field.name] = v;
+      }
+    }
+    return content;
+  }
+
   async function save() {
     try {
       saveMsg.value = "Saving…";
       saveMsgType.value = "ok";
-      const content = {
-        structureID: structure.value?._id ?? null,
-        structuredData: { ...form.value },
-      };
+      if (!docType.value) throw new Error("No data structure assigned");
+      const content = buildContent();
       if (editingId.value) {
         await updateDocument(editingId.value, {
           title: form.value.title,
@@ -96,8 +160,8 @@ export function useToolForm(structureName) {
       } else {
         await saveDocument(
           form.value.title,
-          docType.type,
-          docType.subType,
+          docType.value.type,
+          docType.value.subType,
           content,
         );
       }
@@ -113,11 +177,16 @@ export function useToolForm(structureName) {
   }
 
   function editDocument(doc) {
+    // Ältere Dashboard-Dokumente lagen unter content.structuredData.
     const data = doc.content?.structuredData ?? doc.content ?? {};
-    form.value = { title: data.title ?? "", ...emptyForm() };
+    form.value = { ...emptyForm(), title: data.title ?? doc.title ?? "" };
     for (const field of fields.value) {
-      if (data[field.name] !== undefined)
-        form.value[field.name] = JSON.parse(JSON.stringify(data[field.name]));
+      const v = data[field.name];
+      if (v === undefined) continue;
+      form.value[field.name] =
+        field.kind === "json"
+          ? JSON.stringify(v, null, 2)
+          : JSON.parse(JSON.stringify(v));
     }
     editingId.value = doc._id;
     showForm.value = true;
@@ -130,9 +199,16 @@ export function useToolForm(structureName) {
   }
 
   async function loadAll() {
+    if (!docType.value) {
+      documents.value = [];
+      return;
+    }
     loading.value = true;
     try {
-      documents.value = await loadDocuments(docType.type, docType.subType);
+      documents.value = await loadDocuments(
+        docType.value.type,
+        docType.value.subType,
+      );
     } catch (e) {
       console.warn("useToolForm: Laden fehlgeschlagen:", e.message);
     } finally {
@@ -140,15 +216,28 @@ export function useToolForm(structureName) {
     }
   }
 
+  // Bei Tools mit mehreren Rollen: zwischen den Rollen umschalten.
+  async function selectRole(key) {
+    const r = roles.value.find((x) => x.key === key);
+    if (!r) return;
+    activeRole.value = r;
+    showForm.value = false;
+    editingId.value = null;
+    loadStructure();
+    form.value = emptyForm();
+    await loadAll();
+  }
+
   onMounted(async () => {
-    await loadStructure();
-    if (!fields.value.length) {
-      console.warn(
-        "useToolForm: Keine Felder für",
-        structureName,
-        "- verwende Standard-Felder",
-      );
+    await resolveTool();
+    if (!activeRole.value) return;
+    try {
+      allStructures = (await listStructures()) || [];
+    } catch (e) {
+      console.warn("useToolForm: Strukturen nicht geladen:", e.message);
     }
+    loadStructure();
+    form.value = emptyForm();
     await loadAll();
     if (route.query.docId) {
       const target = documents.value.find((d) => d._id === route.query.docId);
@@ -166,6 +255,12 @@ export function useToolForm(structureName) {
     saveMsg,
     saveMsgType,
     structure,
+    tool,
+    notFound,
+    notAssigned,
+    roles,
+    activeRole,
+    selectRole,
     docType,
     addItem,
     removeItem,

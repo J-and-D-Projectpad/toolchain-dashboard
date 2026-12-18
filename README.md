@@ -36,6 +36,27 @@ src/
 └── main.js              # App entry point
 ```
 
+## Configuration (nothing tool-specific in code)
+
+| What                                                | Where                                                                                 |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Tool catalogue (offline fallback, UI metadata only) | `src/data/management-tools.json` (also served at `<base>/data/management-tools.json`) |
+| Registered tools (live)                             | DocPouch, type 0 / subType 0                                                          |
+| Where a tool's documents live                       | `assignments` in the tool definition (set in the Tool Manager)                        |
+| Example case (chain, data flow, DITs, case link)    | `src/config/example-case.json`                                                        |
+| Example documents                                   | `src/services/pawcamSampleData.js` (tool + structure name, no numbers)                |
+| Deploy path, DocPouch URL, OIDC client IDs          | `.env` (see `.env.example`)                                                           |
+
+The dashboard computes **no type/subType numbers of its own**. First-run setup
+only creates the reserved structures `0/0`–`0/3`.
+
+### Adding a tool
+
+1. Register it in the Tool Manager: load its manifest, review the roles,
+   assign each role to a data structure, save.
+2. Done: it opens at `#/tool/<slug>` (or its `link`, e.g. `#/swot`), appears in
+   Documents and can be used in chains. No route, view or numbers needed.
+
 ## Tech stack
 
 - **Frontend**: Vue.js 3 (Composition API), Vite, TailwindCSS, Pinia, Vue Router

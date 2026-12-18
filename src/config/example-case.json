@@ -1,0 +1,139 @@
+{
+  "_comment": "Beispiel-Case für das Dashboard. Alle fallspezifischen Angaben stehen HIER, nicht im Code. Tools werden über Slug, Name oder Link gefunden. Woher ein Link seine Quelldaten liest: 1) Rollen-Zuordnung (assignments) des Quell-Tools – optional per 'sourceRole' gewählt, sonst per Strukturname oder einzige Rolle; 2) sourceType/sourceSubType hier (Werte des laufenden DocPouch, nur Reserve); 3) Struktur per Name in DocPouch.",
+  "case": {
+    "id": "pawcam",
+    "name": "PawCam",
+    "description": "Standard toolchain for the PawCam case study",
+    "url": "https://tapassio.pantek.ch/PawCam/index.html"
+  },
+  "chain": [
+    "VisionMissionValues",
+    "PESTEL",
+    "SWOT",
+    "TOWS",
+    "DistanceCore",
+    "TAMSAMSOM"
+  ],
+  "links": [
+    {
+      "source": "VisionMissionValues",
+      "target": "PESTEL",
+      "label": "mission",
+      "sourceStructure": "VMCV-normativeCore",
+      "sourceType": 1,
+      "sourceSubType": 0,
+      "targetField": "description",
+      "forwarded": true,
+      "fieldMappings": [
+        {
+          "source": "mission",
+          "target": "description"
+        }
+      ]
+    },
+    {
+      "source": "PESTEL",
+      "target": "SWOT",
+      "label": "external factors",
+      "sourceStructure": "PESTLE Stakeholder Input",
+      "sourceType": 11,
+      "sourceSubType": 1,
+      "targetField": "opportunities",
+      "forwarded": false,
+      "fieldMappings": [
+        {
+          "source": "political",
+          "target": "opportunities"
+        },
+        {
+          "source": "economic",
+          "target": "opportunities"
+        },
+        {
+          "source": "social",
+          "target": "opportunities"
+        },
+        {
+          "source": "technological",
+          "target": "opportunities"
+        },
+        {
+          "source": "environmental",
+          "target": "opportunities"
+        },
+        {
+          "source": "legal",
+          "target": "opportunities"
+        }
+      ]
+    },
+    {
+      "source": "SWOT",
+      "target": "TOWS",
+      "label": "all factors",
+      "sourceStructure": "SWOT",
+      "sourceType": 3,
+      "sourceSubType": 0,
+      "targetField": "swotFactors",
+      "forwarded": false,
+      "fieldMappings": [
+        {
+          "source": "strengths",
+          "target": "swotFactors"
+        },
+        {
+          "source": "weaknesses",
+          "target": "swotFactors"
+        },
+        {
+          "source": "opportunities",
+          "target": "swotFactors"
+        },
+        {
+          "source": "threats",
+          "target": "swotFactors"
+        }
+      ]
+    },
+    {
+      "source": "TOWS",
+      "target": "DistanceCore",
+      "label": "strategies",
+      "sourceStructure": "TOWS Analysis",
+      "sourceType": 2,
+      "sourceSubType": 0,
+      "targetField": "opportunities",
+      "forwarded": false,
+      "fieldMappings": [
+        {
+          "source": "strategies",
+          "target": "opportunities"
+        }
+      ]
+    },
+    {
+      "source": "DistanceCore",
+      "target": "TAMSAMSOM",
+      "label": "market",
+      "sourceStructure": "DistanceCore-Mapper",
+      "sourceType": 4,
+      "sourceSubType": 0,
+      "targetField": "marketDefinition",
+      "forwarded": false,
+      "fieldMappings": [
+        {
+          "source": "customerSegments",
+          "target": "targetText"
+        },
+        {
+          "source": "geographies",
+          "target": "filterText"
+        },
+        {
+          "source": "products",
+          "target": "marketName"
+        }
+      ]
+    }
+  ]
+}
