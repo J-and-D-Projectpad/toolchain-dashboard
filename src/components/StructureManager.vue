@@ -569,8 +569,6 @@ import {
   updateDocument,
   removeDocument,
 } from "@/services/docpouchService.js";
-import { useToolsStore } from "@/stores/toolsStore.js";
-import { findTool, docTypeFor } from "@/utils/toolLookup.js";
 
 const structures = ref([]);
 const selected = ref(null);
@@ -592,20 +590,11 @@ const editType = ref(0);
 const editSubType = ref(0);
 const docEditData = ref({});
 
-const toolsStore = useToolsStore();
-
-// Wo liegen die Dokumente einer Struktur? Dynamisch bestimmt:
-// 1) gehört die Struktur zu einem registrierten Tool → dessen Platzierung
-// 2) sonst die eigene Platzierung der Struktur aus DocPouch (type/subType)
+// Wo liegen die Dokumente einer Struktur? Dort, wo die Struktur selbst in
+// DocPouch platziert ist (type/subType) – keine eigene Berechnung.
 function docTypeForStructure(s) {
-  if (!s) return null;
-  const tool =
-    findTool(toolsStore.tools, s.name) || findTool(toolsStore.tools, s.title);
-  const fromTool = docTypeFor(tool);
-  if (fromTool) return fromTool;
-  if (s.type != null && s.subType != null)
-    return { type: Number(s.type), subType: Number(s.subType) };
-  return null;
+  if (!s || s.type == null || s.subType == null) return null;
+  return { type: Number(s.type), subType: Number(s.subType) };
 }
 
 const filteredStructures = computed(() =>

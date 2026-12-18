@@ -23,7 +23,7 @@
       <tbody>
         <tr
           v-for="docType in docTypes"
-          :key="docType.name"
+          :key="docType.key"
           class="border-b border-gray-100 hover:bg-gray-50 transition-colors"
         >
           <!-- Spalte 1: Tool-Name → öffnet Tool-Seite mit allen Dokumenten -->
@@ -93,7 +93,7 @@ import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { loadDocuments } from "@/services/docpouchService.js";
 import { useToolsStore } from "@/stores/toolsStore.js";
-import { docTypeFor } from "@/utils/toolLookup.js";
+import { writableRoles } from "@/utils/toolLookup.js";
 
 const router = useRouter();
 const toolsStore = useToolsStore();
@@ -101,17 +101,35 @@ const docTypes = ref([]);
 
 onMounted(async () => {
   if (!toolsStore.tools.length) await toolsStore.loadTools();
-  docTypes.value = toolsStore.registeredTools
-    .map((t) => ({
-      name: t.name,
+  // Eine Zeile pro Tool und beschreibbarer Rolle (aus den assignments).
+  docTypes.value = toolsStore.registeredTools.flatMap((t) => {
+    const roles = writableRoles(t);
+    const base = `/tool/${encodeURIComponent(t.slug || t.name)}`;
+    if (!roles.length)
+      return [
+        {
+          key: t.name,
+          name: t.name,
+          description: "⚠️ no data structure assigned",
+          route: base,
+          toolUrl: t.toolUrl,
+          docType: null,
+          documents: [],
+        },
+      ];
+    return roles.map((r) => ({
+      key: t.name + ":" + r.key,
+      name: roles.length > 1 ? `${t.name} · ${r.key}` : t.name,
       description: t.description ?? t.purpose ?? "",
-      route: `/tool/${encodeURIComponent(t.slug || t.name)}`,
+      route: base,
+      role: r.key,
       toolUrl: t.toolUrl,
-      docType: docTypeFor(t),
+      docType: { type: r.type, subType: r.subType },
       documents: [],
-    }))
-    .filter((d) => d.docType);
+    }));
+  });
   for (const entry of docTypes.value) {
+    if (!entry.docType) continue;
     try {
       entry.documents = await loadDocuments(
         entry.docType.type,
@@ -125,12 +143,15 @@ onMounted(async () => {
 
 // 1. Klick auf Tool-Name → zur Tool-Seite (zeigt alle Dokumente dieses Tools)
 const openToolDocs = (docType) => {
-  router.push(docType.route);
+  router.push({ path: docType.route, query: { role: docType.role } });
 };
 
 // 2. Klick auf Dokument-Name → zur Tool-Seite mit Dokument-ID als Query-Parameter
 const openDocument = (docType, doc) => {
-  router.push({ path: docType.route, query: { docId: doc._id } });
+  router.push({
+    path: docType.route,
+    query: { docId: doc._id, role: docType.role },
+  });
 };
 
 // 3. Button "Tool öffnen ↗" → öffnet das eigenständige Tool (neuer Tab)

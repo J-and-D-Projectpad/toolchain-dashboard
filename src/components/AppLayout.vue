@@ -254,12 +254,12 @@ async function loadExample() {
     return;
   exampleLoading.value = true;
   try {
+    if (!toolsStore.tools.length) await toolsStore.loadTools();
     try {
-      await loadPawcamSamples();
+      await loadPawcamSamples(toolsStore.registeredTools);
     } catch (e) {
       console.warn("Example: DocPouch-Samples nicht ladbar:", e.message);
     }
-    if (!toolsStore.tools.length) await toolsStore.loadTools();
     const ok = toolchain.buildExampleToolchain(toolsStore.registeredTools);
     if (!ok) console.warn("Example: zu wenige Tools der Kette gefunden");
   } finally {
@@ -290,7 +290,7 @@ watch(
     // (structures/create ist admin-only → würde als Nutzer 401 auslösen).
     if (auth.isAdmin) {
       try {
-        await setupDocPouch(); // Types anlegen + Tools seeden
+        await setupDocPouch(); // reservierte Strukturen 0/0–0/3 anlegen
       } catch (e) {
         console.warn("setupDocPouch (Seed) fehlgeschlagen:", e.message);
       }

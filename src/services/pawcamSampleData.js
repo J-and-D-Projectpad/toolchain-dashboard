@@ -1,8 +1,12 @@
+// Beispieldokumente für den Beispiel-Case.
+// KEINE type/subType-Nummern: `tool` nennt das Tool (Slug/Name), `structure`
+// (optional) die Ziel-Struktur. Der Ablageort kommt beim Laden aus den
+// Rollen-Zuordnungen (assignments) des Tools in DocPouch.
 export const pawcamSamples = [
   {
     title: "PawCam – Vision, Mission & Values",
-    type: 1,
-    subType: 1,
+    tool: "VisionMissionValues",
+    structure: "VMCV-normativeCore",
     content: {
       company: "PawCam Ltd",
       vision:
@@ -133,8 +137,8 @@ export const pawcamSamples = [
   },
   {
     title: "PawCam – SWOT Analysis",
-    type: 2,
-    subType: 1,
+    tool: "SWOT",
+    structure: "SWOT",
     content: {
       title: "PawCam SWOT Analysis",
       strengths: [
@@ -167,8 +171,8 @@ export const pawcamSamples = [
   },
   {
     title: "PawCam – PESTEL Analysis",
-    type: 3,
-    subType: 1,
+    tool: "PESTEL",
+    structure: "PESTLE Stakeholder Input",
     content: {
       title: "PawCam PESTEL Analysis",
       political: [
@@ -209,8 +213,8 @@ export const pawcamSamples = [
   },
   {
     title: "PawCam – TOWS Strategies",
-    type: 4,
-    subType: 1,
+    tool: "TOWS",
+    structure: "TOWS Analysis",
     content: {
       title: "PawCam TOWS Strategy Matrix",
       so_strategies: [
@@ -237,8 +241,7 @@ export const pawcamSamples = [
   },
   {
     title: "PawCam – Scoring Model (Beachhead Markets)",
-    type: 5,
-    subType: 1,
+    tool: "Scoring",
     content: {
       title: "PawCam Beachhead Market Scoring",
       alternatives: [
@@ -259,8 +262,8 @@ export const pawcamSamples = [
   },
   {
     title: "PawCam – Distance from Core",
-    type: 6,
-    subType: 1,
+    tool: "DistanceCore",
+    structure: "DistanceCore-Mapper",
     content: {
       title: "PawCam Distance-from-Core Analysis",
       customerSegments:
@@ -286,8 +289,7 @@ export const pawcamSamples = [
   },
   {
     title: "PawCam – Systemic Consensus (Pricing Model)",
-    type: 7,
-    subType: 1,
+    tool: "SysConsens",
     content: {
       title: "PawCam Pricing Model – Systemic Consensus",
       question:

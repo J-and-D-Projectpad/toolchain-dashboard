@@ -4,10 +4,6 @@
 // (type/subType) werden aus den DATEN abgeleitet – keine Tool-Namen im Code.
 // =============================================================================
 
-// Toolchain-Ebene → DocPouch-"type" (Standard, falls ein Tool keine eigene
-// Platzierung `docType: { type, subType }` mitbringt).
-export const TYPE_MAP = { normative: 1, strategic: 2, operative: 3 };
-
 // "DISTANCE_CORE", "Distance Core", "distancecore" → "distancecore"
 export function normKey(value) {
   return String(value ?? "")
@@ -35,36 +31,70 @@ export function findTool(tools, key) {
   return tools.find((t) => toolKeys(t).includes(k)) ?? null;
 }
 
-// DocPouch-Platzierung eines Tools:
-// 1) explizit im Tool-Dokument (`docType: { type, subType }`)
-// 2) sonst abgeleitet: Ebene (normative/strategic/operative) + Tool-ID
-export function docTypeFor(tool) {
-  if (!tool) return null;
-  const d = tool.docType;
-  if (
-    d &&
-    d.type !== "" &&
-    d.subType !== "" &&
-    Number.isFinite(Number(d.type)) &&
-    Number.isFinite(Number(d.subType))
-  ) {
-    return { type: Number(d.type), subType: Number(d.subType) };
-  }
-  const subType = Number(tool.id);
-  if (tool.id == null || !Number.isFinite(subType)) return null;
-  return { type: TYPE_MAP[tool.type] ?? 1, subType };
+// ── Rollen (Vertrag: Tool-Definition in DocPouch) ─────────────────────────
+// Wo die Dokumente eines Tools liegen, steht AUSSCHLIESSLICH in der
+// Tool-Definition (0/0) unter `assignments[rolle] = { structureId, type, subType }`.
+// Der Tool Manager legt sie an (Manifest → Rollen-Review). Das Dashboard
+// rechnet keine eigenen Nummern aus.
+
+const isNum = (v) => v !== "" && v != null && Number.isFinite(Number(v));
+
+// Alle zugeordneten Rollen eines Tools, mit Richtung aus dem Manifest.
+// Richtung ohne Angabe = "provides" (wie in portGraph.js / PORTS.md).
+export function toolRoles(tool) {
+  const asg = tool?.assignments;
+  if (!asg || typeof asg !== "object") return [];
+  const manifestRoles = Array.isArray(tool?.manifest?.roles)
+    ? tool.manifest.roles
+    : [];
+  return Object.entries(asg)
+    .filter(([, a]) => a && a.structureId && isNum(a.type) && isNum(a.subType))
+    .map(([key, a]) => {
+      const role = manifestRoles.find((r) => (r?.key ?? r?.name) === key);
+      return {
+        key,
+        direction: role?.direction ?? "provides",
+        description: role?.description ?? "",
+        structureId: a.structureId,
+        type: Number(a.type),
+        subType: Number(a.subType),
+      };
+    });
 }
 
-// Findet die Eingabe-Struktur eines Tools (per Name/Titel der Struktur).
-export function findStructureForTool(structures, tool, extraKey) {
-  if (!Array.isArray(structures)) return null;
-  const keys = new Set([...toolKeys(tool), normKey(extraKey)].filter(Boolean));
-  if (!keys.size) return null;
-  return (
-    structures.find(
-      (s) => keys.has(normKey(s?.name)) || keys.has(normKey(s?.title)),
-    ) ?? null
+// Rollen, in die das Tool selbst schreibt (provides/both).
+export function writableRoles(tool) {
+  return toolRoles(tool).filter(
+    (r) => r.direction === "provides" || r.direction === "both",
   );
+}
+
+// Eine Rolle wählen: per Schlüssel, per Strukturname/-ID, sonst die einzige
+// beschreibbare Rolle. Mehrdeutig oder nichts zugeordnet → null.
+export function pickRole(
+  tool,
+  { roleKey, structureId, structureName, structures } = {},
+) {
+  const roles = toolRoles(tool);
+  if (!roles.length) return null;
+  if (roleKey) {
+    const byKey = roles.find((r) => r.key === roleKey);
+    if (byKey) return byKey;
+  }
+  if (structureId) {
+    const byId = roles.find((r) => r.structureId === structureId);
+    if (byId) return byId;
+  }
+  if (structureName && Array.isArray(structures)) {
+    const k = normKey(structureName);
+    const byName = roles.find((r) => {
+      const s = structures.find((x) => x?._id === r.structureId);
+      return s && (normKey(s.name) === k || normKey(s.title) === k);
+    });
+    if (byName) return byName;
+  }
+  const writable = writableRoles(tool);
+  return writable.length === 1 ? writable[0] : null;
 }
 
 // Platzierung (type/subType) einer Struktur:

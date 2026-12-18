@@ -2,8 +2,9 @@ import { describe, it, expect } from "vitest";
 import {
   normKey,
   findTool,
-  docTypeFor,
-  findStructureForTool,
+  toolRoles,
+  writableRoles,
+  pickRole,
   resolveStructurePlacement,
 } from "./toolLookup.js";
 
@@ -29,13 +30,6 @@ const tools = [
     link: "/scoring",
     type: "operative",
   },
-  {
-    id: 12,
-    name: "NewTool",
-    slug: "NewTool",
-    type: "strategic",
-    docType: { type: 5, subType: 9 },
-  },
 ];
 
 describe("toolLookup", () => {
@@ -53,21 +47,52 @@ describe("toolLookup", () => {
     expect(findTool(tools, "")).toBeNull();
   });
 
-  it("berechnet die Platzierung aus Ebene + ID oder nimmt die explizite", () => {
-    expect(docTypeFor(tools[0])).toEqual({ type: 1, subType: 6 });
-    expect(docTypeFor(tools[2])).toEqual({ type: 3, subType: 4 });
-    expect(docTypeFor(tools[3])).toEqual({ type: 5, subType: 9 });
-    expect(docTypeFor({ name: "ohne id" })).toBeNull();
-    expect(docTypeFor(null)).toBeNull();
+  const swot = {
+    name: "SWOT",
+    slug: "SWOT",
+    manifest: {
+      roles: [
+        { key: "swotAnalysis", direction: "provides" },
+        { key: "pestelInput", direction: "consumes" },
+      ],
+    },
+    assignments: {
+      swotAnalysis: { structureId: "s-swot", type: 3, subType: 0 },
+      pestelInput: { structureId: "s-pestel", type: 11, subType: 1 },
+      kaputt: { structureId: "", type: "", subType: "" },
+    },
+  };
+
+  it("liest Rollen nur aus den assignments (keine eigenen Nummern)", () => {
+    expect(
+      toolRoles(swot).map((r) => [r.key, r.direction, r.type, r.subType]),
+    ).toEqual([
+      ["swotAnalysis", "provides", 3, 0],
+      ["pestelInput", "consumes", 11, 1],
+    ]);
+    expect(writableRoles(swot).map((r) => r.key)).toEqual(["swotAnalysis"]);
+    // Ohne assignments: keine Rollen – auch wenn id/type im Katalog stehen
+    expect(toolRoles(tools[0])).toEqual([]);
   });
 
-  it("findet die Struktur eines Tools per Name", () => {
-    const structures = [{ name: "Vision" }, { title: "Distance Core" }];
-    expect(findStructureForTool(structures, tools[0]).name).toBe("Vision");
-    expect(findStructureForTool(structures, tools[1]).title).toBe(
-      "Distance Core",
-    );
-    expect(findStructureForTool(structures, tools[2])).toBeNull();
+  it("wählt die passende Rolle", () => {
+    expect(pickRole(swot).key).toBe("swotAnalysis");
+    expect(pickRole(swot, { roleKey: "pestelInput" }).key).toBe("pestelInput");
+    expect(pickRole(swot, { structureId: "s-pestel" }).key).toBe("pestelInput");
+    expect(
+      pickRole(swot, {
+        structureName: "PESTLE Stakeholder Input",
+        structures: [{ _id: "s-pestel", name: "PESTLE Stakeholder Input" }],
+      }).key,
+    ).toBe("pestelInput");
+    expect(pickRole(tools[0])).toBeNull();
+    const zwei = {
+      assignments: {
+        a: { structureId: "1", type: 1, subType: 0 },
+        b: { structureId: "2", type: 1, subType: 1 },
+      },
+    };
+    expect(pickRole(zwei)).toBeNull(); // mehrdeutig → nicht raten
   });
 
   it("löst Struktur-Platzierungen auf (explizit vor DocPouch)", () => {

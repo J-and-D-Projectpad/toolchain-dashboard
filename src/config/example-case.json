@@ -1,5 +1,5 @@
 {
-  "_comment": "Beispiel-Case für das Dashboard. Alle fallspezifischen Angaben stehen HIER, nicht im Code. Tools werden über Slug, Name oder Link gefunden. sourceType/sourceSubType sind optional: fehlen sie, wird die Struktur per Name in DocPouch nachgeschlagen.",
+  "_comment": "Beispiel-Case für das Dashboard. Alle fallspezifischen Angaben stehen HIER, nicht im Code. Tools werden über Slug, Name oder Link gefunden. Woher ein Link seine Quelldaten liest: 1) Rollen-Zuordnung (assignments) des Quell-Tools – optional per 'sourceRole' gewählt, sonst per Strukturname oder einzige Rolle; 2) sourceType/sourceSubType hier (Werte des laufenden DocPouch, nur Reserve); 3) Struktur per Name in DocPouch.",
   "case": {
     "id": "pawcam",
     "name": "PawCam",
@@ -24,7 +24,12 @@
       "sourceSubType": 0,
       "targetField": "description",
       "forwarded": true,
-      "fieldMappings": [{ "source": "mission", "target": "description" }]
+      "fieldMappings": [
+        {
+          "source": "mission",
+          "target": "description"
+        }
+      ]
     },
     {
       "source": "PESTEL",
@@ -36,12 +41,30 @@
       "targetField": "opportunities",
       "forwarded": false,
       "fieldMappings": [
-        { "source": "political", "target": "opportunities" },
-        { "source": "economic", "target": "opportunities" },
-        { "source": "social", "target": "opportunities" },
-        { "source": "technological", "target": "opportunities" },
-        { "source": "environmental", "target": "opportunities" },
-        { "source": "legal", "target": "opportunities" }
+        {
+          "source": "political",
+          "target": "opportunities"
+        },
+        {
+          "source": "economic",
+          "target": "opportunities"
+        },
+        {
+          "source": "social",
+          "target": "opportunities"
+        },
+        {
+          "source": "technological",
+          "target": "opportunities"
+        },
+        {
+          "source": "environmental",
+          "target": "opportunities"
+        },
+        {
+          "source": "legal",
+          "target": "opportunities"
+        }
       ]
     },
     {
@@ -54,10 +77,22 @@
       "targetField": "swotFactors",
       "forwarded": false,
       "fieldMappings": [
-        { "source": "strengths", "target": "swotFactors" },
-        { "source": "weaknesses", "target": "swotFactors" },
-        { "source": "opportunities", "target": "swotFactors" },
-        { "source": "threats", "target": "swotFactors" }
+        {
+          "source": "strengths",
+          "target": "swotFactors"
+        },
+        {
+          "source": "weaknesses",
+          "target": "swotFactors"
+        },
+        {
+          "source": "opportunities",
+          "target": "swotFactors"
+        },
+        {
+          "source": "threats",
+          "target": "swotFactors"
+        }
       ]
     },
     {
@@ -69,7 +104,12 @@
       "sourceSubType": 0,
       "targetField": "opportunities",
       "forwarded": false,
-      "fieldMappings": [{ "source": "strategies", "target": "opportunities" }]
+      "fieldMappings": [
+        {
+          "source": "strategies",
+          "target": "opportunities"
+        }
+      ]
     },
     {
       "source": "DistanceCore",
@@ -81,9 +121,18 @@
       "targetField": "marketDefinition",
       "forwarded": false,
       "fieldMappings": [
-        { "source": "customerSegments", "target": "targetText" },
-        { "source": "geographies", "target": "filterText" },
-        { "source": "products", "target": "marketName" }
+        {
+          "source": "customerSegments",
+          "target": "targetText"
+        },
+        {
+          "source": "geographies",
+          "target": "filterText"
+        },
+        {
+          "source": "products",
+          "target": "marketName"
+        }
       ]
     }
   ]

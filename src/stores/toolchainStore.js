@@ -5,7 +5,11 @@ import { defineStore } from "pinia";
 import { ref, watch } from "vue";
 import { useCaseStore } from "./caseStore.js";
 import exampleCase from "../config/example-case.json";
-import { findTool, resolveStructurePlacement } from "../utils/toolLookup.js";
+import {
+  findTool,
+  pickRole,
+  resolveStructurePlacement,
+} from "../utils/toolLookup.js";
 
 export const useToolchainStore = defineStore("toolchain", () => {
   // ── Beispiel-Case (Kette, Datenfluss, DITs) ─────────────────
@@ -20,11 +24,35 @@ export const useToolchainStore = defineStore("toolchain", () => {
     structureIndex = Array.isArray(list) ? list : [];
   };
 
-  const placementOf = (link) =>
-    resolveStructurePlacement(structureIndex, link.sourceStructure, {
+  // Woher kommen die Quelldaten eines Links? Reihenfolge:
+  // 1) Rollen-Zuordnung (assignments) des Quell-Tools – der Vertrag, über den
+  //    auch die Formulare schreiben, damit Kette und Formulare zusammenpassen
+  // 2) Nummern aus example-case.json (Werte des laufenden DocPouch)
+  // 3) Struktur per Name in DocPouch (nur wenn eindeutig)
+  const placementOf = (link, sourceTool) => {
+    const role = pickRole(sourceTool, {
+      roleKey: link.sourceRole,
+      structureName: link.sourceStructure,
+      structures: structureIndex,
+    });
+    if (role) {
+      const s = structureIndex.find((x) => x?._id === role.structureId);
+      return {
+        type: role.type,
+        subType: role.subType,
+        structure: s?.name ?? s?.title ?? link.sourceStructure,
+      };
+    }
+    const p = resolveStructurePlacement(structureIndex, link.sourceStructure, {
       type: link.sourceType,
       subType: link.sourceSubType,
-    }) || { type: undefined, subType: undefined };
+    });
+    return {
+      type: p?.type,
+      subType: p?.subType,
+      structure: link.sourceStructure,
+    };
+  };
 
   // Platzierte Instanz zu einem Tool-Schlüssel aus der Konfig finden.
   const instanceFor = (key) =>
@@ -37,24 +65,25 @@ export const useToolchainStore = defineStore("toolchain", () => {
       const src = instanceFor(link.source);
       const tgt = instanceFor(link.target);
       if (src == null || tgt == null) return;
+      const srcTool = placedTools.value.find((t) => t.instanceId === src);
+      const tgtTool = placedTools.value.find((t) => t.instanceId === tgt);
+      const placement = placementOf(link, srcTool);
       const exists = dataFlow.value.some(
         (m) =>
           m.sourceInstanceId === src &&
           m.targetInstanceId === tgt &&
-          m.sourceStructure === link.sourceStructure &&
+          (m.sourceStructure === link.sourceStructure ||
+            m.sourceStructure === placement.structure) &&
           m.targetField === link.targetField,
       );
       if (exists) return;
-      const srcTool = placedTools.value.find((t) => t.instanceId === src);
-      const tgtTool = placedTools.value.find((t) => t.instanceId === tgt);
-      const placement = placementOf(link);
       dataFlow.value.push({
         id: "df-" + (dataFlow.value.length + 1) + "-" + Date.now(),
         sourceInstanceId: src,
         targetInstanceId: tgt,
         sourceToolName: srcTool?.name ?? link.source,
         targetToolName: tgtTool?.name ?? link.target,
-        sourceStructure: link.sourceStructure,
+        sourceStructure: placement.structure,
         sourceType: placement.type,
         sourceSubType: placement.subType,
         targetField: link.targetField,
@@ -77,14 +106,19 @@ export const useToolchainStore = defineStore("toolchain", () => {
     (EXAMPLE.links || []).forEach((link) => {
       const sourceTool = nameOf(link.source);
       const targetTool = nameOf(link.target);
+      const placement = placementOf(
+        link,
+        findTool(allTools, link.source) ||
+          findTool(placedTools.value, link.source),
+      );
       const exists = dits.value.some(
         (d) =>
           d.sourceTool === sourceTool &&
           d.targetTool === targetTool &&
-          d.sourceStructure === link.sourceStructure,
+          (d.sourceStructure === link.sourceStructure ||
+            d.sourceStructure === placement.structure),
       );
       if (exists) return;
-      const placement = placementOf(link);
       dits.value.push({
         id: "dit-" + nextDitId.value++ + "-" + Date.now(),
         name:
@@ -93,7 +127,7 @@ export const useToolchainStore = defineStore("toolchain", () => {
           sourceTool +
           (link.label ? " (" + link.label + ")" : ""),
         sourceTool,
-        sourceStructure: link.sourceStructure,
+        sourceStructure: placement.structure,
         sourceType: placement.type,
         sourceSubType: placement.subType,
         targetTool,

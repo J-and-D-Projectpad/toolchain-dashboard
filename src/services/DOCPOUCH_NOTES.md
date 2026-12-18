@@ -51,12 +51,21 @@ client.createDocument({
 
 ## Ablageort (type/subType) pro Tool
 
-Es gibt keine feste Tabelle mehr. Der Ablageort wird zur Laufzeit bestimmt
-(`src/utils/toolLookup.js` → `docTypeFor`):
+Das Dashboard rechnet **keine eigenen Nummern** aus. Wo die Dokumente eines
+Tools liegen, steht nur in der Tool-Definition (DocPouch 0/0):
 
-1. Hat das Tool-Dokument in DocPouch ein Feld `docType: { type, subType }`, gilt dieses.
-2. Sonst: `type` aus der Ebene (`normative` = 1, `strategic` = 2, `operative` = 3),
-   `subType` = Tool-`id`.
+```json
+"assignments": {
+  "<rolle>": { "structureId": "...", "type": 3, "subType": 0 }
+}
+```
 
-Neue Tools brauchen dafür keinen Code – nur einen Eintrag (DocPouch oder
-`src/data/management-tools.json`) und eine gleichnamige Datenstruktur.
+Die Zuordnungen entstehen im Tool Manager (Manifest laden → Rollen-Review →
+speichern). Die Richtung einer Rolle (`provides`/`consumes`/`both`) kommt aus
+dem gespeicherten Manifest; Formulare schreiben nur in `provides`/`both`.
+
+Hat ein Tool keine Zuordnung, zeigt seine Seite einen Hinweis statt zu raten.
+
+Reserviert für das Dashboard selbst (werden von `setupDocPouch()` angelegt):
+`0/0` Tool Definition · `0/1` Data Import Template · `0/2` Data Import String ·
+`0/3` Documents Flow Recommendation.

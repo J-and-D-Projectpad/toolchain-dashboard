@@ -60,6 +60,32 @@ describe("toolchainStore – Beispielkette aus example-case.json", () => {
     }
   });
 
+  it("nimmt den Ablageort aus den assignments des Quell-Tools", () => {
+    const store = useToolchainStore();
+    const tools = catalogue.tools.map((t) =>
+      t.name === "SWOT"
+        ? {
+            ...t,
+            assignments: {
+              swotAnalysis: { structureId: "s1", type: 3, subType: 1 },
+            },
+          }
+        : t,
+    );
+    store.setStructureIndex([
+      { _id: "s1", name: "SWOT Live", type: 3, subType: 1 },
+    ]);
+    store.buildExampleToolchain(tools);
+    const m = store.dataFlow.find((x) => x.sourceToolName === "SWOT");
+    expect([m.sourceType, m.sourceSubType, m.sourceStructure]).toEqual([
+      3,
+      1,
+      "SWOT Live",
+    ]);
+    const dit = store.dits.find((d) => d.sourceTool === "SWOT");
+    expect([dit.sourceType, dit.sourceSubType]).toEqual([3, 1]);
+  });
+
   it("gibt false zurück, wenn kaum Tools da sind", () => {
     const store = useToolchainStore();
     expect(store.buildExampleToolchain([catalogue.tools[0]])).toBe(false);
