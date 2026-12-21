@@ -40,10 +40,12 @@ function parseArgs(argv) {
     else if (a === '--url') args.url = argv[++i]
     else if (a === '--user') args.user = argv[++i]
     else if (a === '--password') args.password = argv[++i]
+    else if (a === '--token') args.token = argv[++i]
     else throw new Error(`Unknown argument: ${a}`)
   }
-  if (!args.url || !args.user || !args.password) {
-    throw new Error('Required: --url <docPouch base url> --user <name> --password <secret>')
+  if (!args.url) throw new Error('Required: --url <docPouch base url>')
+  if (!args.token && !(args.user && args.password)) {
+    throw new Error('Required: either --token <api-key/jwt> or --user <name> --password <secret>')
   }
   return args
 }
@@ -83,7 +85,12 @@ async function login(baseUrl, user, password) {
 async function main() {
   const args = parseArgs(process.argv.slice(2))
   const baseUrl = args.url.replace(/\/+$/, '')
-  const token = await login(baseUrl, args.user, args.password)
+  let token = args.token
+  if (token) {
+    console.log('Auth: übergebenes Token/API-Key verwendet (kein Login).')
+  } else {
+    token = await login(baseUrl, args.user, args.password)
+  }
   const auth = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
 
   const res = await fetch(`${baseUrl}/docs/fetch`, {
