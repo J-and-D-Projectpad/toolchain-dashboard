@@ -37,7 +37,19 @@ async function api(path, method, body, token) {
   return json
 }
 
-const token = (await api('/users/login', 'POST', { name: USER, password: PASSWORD })).token
+let token = null
+for (let i = 0; i < 14; i++) {
+  try {
+    token = (await api('/users/login', 'POST', { name: USER, password: PASSWORD })).token
+    break
+  } catch (e) {
+    if (String(e.message).includes('HTTP 429') && i < 13) {
+      console.log(`  429 — Login-Backoff 65s (Versuch ${i + 1}/14)`)
+      await new Promise(r => setTimeout(r, 65000))
+    } else throw e
+  }
+}
+if (!token) throw new Error('Kein Token erhalten')
 const docs = await api('/docs/list', 'GET', null, token)
 const structures = await api('/structures/list', 'GET', null, token)
 const structureByKey = (t, s) => structures.find(x => x.type === t && x.subType === s)
