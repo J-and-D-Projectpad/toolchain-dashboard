@@ -804,6 +804,7 @@ import {
   FLOW_DOC_SUBTYPE,
 } from "../utils/flowDocs.js";
 import { isProvenanceField } from "../utils/provenanceFields.js";
+import { buildContractImportDocs } from "../utils/importStringBuilder.js";
 import TraceNode from "../components/TraceNode.vue";
 import TraceSunburst from "../components/TraceSunburst.vue";
 import TraceGraph from "../components/TraceGraph.vue";
@@ -2224,30 +2225,33 @@ async function saveDit() {
     mappings,
   });
 
-  // Materialise the template as real DocPouch documents (D9): one
-  // 0/2 import string per source structure, referenced by a 0/1 DIT whose
-  // toolID is the target tool's Tool Definition document ID.
+  // Materialise the template as real DocPouch documents (D9): one 0/2 import
+  // string per target field (templateName = the target field key, so consumers
+  // assign the resolved plain text to the right field), referenced by one 0/1
+  // DIT whose toolID is the target tool's Tool Definition document ID.
+  // Contract-conformant value-template grammar — fixes toolchain-dashboard#27.
   try {
     const targetToolDoc = toolsStore.tools.find(
       (t) => t.name === targetTool && t.docId,
     );
-    const importString = mappings
-      .map((m) => `[${m.source}] => [${m.target}]`)
-      .join("; ");
-    const importDoc = await saveDocument(
-      `Import String — ${name} — ${s.name}`,
-      0,
-      2,
-      {
-        templateName: name,
-        incomingStructureId: s._id || "",
-        importString,
-      },
-    );
-    const importId = importDoc?._id || importDoc?.id;
+    const importIds = [];
+    for (const doc of buildContractImportDocs(mappings)) {
+      const importDoc = await saveDocument(
+        `Import String — ${name} — ${s.name} → ${doc.templateName}`,
+        0,
+        2,
+        {
+          templateName: doc.templateName,
+          incomingStructureId: s._id || "",
+          importString: doc.importString,
+        },
+      );
+      const importId = importDoc?._id || importDoc?.id;
+      if (importId) importIds.push(importId);
+    }
     await saveDocument(`Data Import Template — ${name}`, 0, 1, {
       toolID: targetToolDoc?.docId || "",
-      structures: importId ? [importId] : [],
+      structures: importIds,
     });
   } catch (e) {
     console.warn("DIT documents could not be published to DocPouch:", e);
