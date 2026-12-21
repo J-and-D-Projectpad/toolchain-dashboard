@@ -804,7 +804,7 @@ import {
   FLOW_DOC_SUBTYPE,
 } from "../utils/flowDocs.js";
 import { isProvenanceField } from "../utils/provenanceFields.js";
-import { buildContractImportDocs } from "../utils/importStringBuilder.js";
+import { validateFieldMappings } from "../utils/fieldMappings.js";
 import TraceNode from "../components/TraceNode.vue";
 import TraceSunburst from "../components/TraceSunburst.vue";
 import TraceGraph from "../components/TraceGraph.vue";
@@ -2225,33 +2225,43 @@ async function saveDit() {
     mappings,
   });
 
-  // Materialise the template as real DocPouch documents (D9): one 0/2 import
-  // string per target field (templateName = the target field key, so consumers
-  // assign the resolved plain text to the right field), referenced by one 0/1
-  // DIT whose toolID is the target tool's Tool Definition document ID.
-  // Contract-conformant value-template grammar — fixes toolchain-dashboard#27.
+  // Materialise the DIT as real DocPouch documents (D9): one 0/2 per source
+  // structure carrying the structured `fieldMappings` (second-class DIT
+  // mechanism — normative precedence over the legacy `importString`), referenced
+  // by one 0/1 whose toolID is the target tool's TDD document ID.
+  // Path validation runs at write time: invalid mappings are refused before
+  // anything is published. New materialisations and AI-agent-driven
+  // registrations write fieldMappings only — legacy documents keep working.
   try {
     const targetToolDoc = toolsStore.tools.find(
       (t) => t.name === targetTool && t.docId,
     );
-    const importIds = [];
-    for (const doc of buildContractImportDocs(mappings)) {
-      const importDoc = await saveDocument(
-        `Import String — ${name} — ${s.name} → ${doc.templateName}`,
-        0,
-        2,
-        {
-          templateName: doc.templateName,
-          incomingStructureId: s._id || "",
-          importString: doc.importString,
-        },
+    const check = validateFieldMappings(
+      mappings,
+      s.fields || [],
+      ditTargetFields.value,
+    );
+    if (!check.valid) {
+      alert(
+        "DIT could not be published — invalid field mappings:\n" +
+          check.errors.join("\n"),
       );
-      const importId = importDoc?._id || importDoc?.id;
-      if (importId) importIds.push(importId);
+      return;
     }
+    const importDoc = await saveDocument(
+      `Import Mapping — ${name} — ${s.name}`,
+      0,
+      2,
+      {
+        templateName: name,
+        incomingStructureId: s._id || "",
+        fieldMappings: mappings,
+      },
+    );
+    const importId = importDoc?._id || importDoc?.id;
     await saveDocument(`Data Import Template — ${name}`, 0, 1, {
       toolID: targetToolDoc?.docId || "",
-      structures: importIds,
+      structures: importId ? [importId] : [],
     });
   } catch (e) {
     console.warn("DIT documents could not be published to DocPouch:", e);
