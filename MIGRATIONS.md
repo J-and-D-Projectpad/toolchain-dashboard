@@ -67,9 +67,10 @@ dangling provenance = 0 · Legacy-TDDs = 0. ✔
 
 ### Offen nach der Migration
 
-- [ ] **99/77 „publish-staging" löschen** (Struktur `Zwtw0LrnEJCrePLQ` + 29
-  un-referenzierte Relay-Dokumente „pubrel …") — Purge eingeplant (Automation
-  `aut_29a4a04f5001YMB1AuuxYzgy9R`), Backup via Voll-Export + `prod-9977-backup-*.json`
+- [x] **99/77 „publish-staging" gelöscht** (2026-12-21, 20:37 UTC): Struktur
+  `Zwtw0LrnEJCrePLQ` + alle 29 Relay-Dokumente „pubrel …" per
+  `migrate-toolchain-family.mjs purge9977` entfernt (Backup
+  `prod-9977-backup-*.json`, vorab im Voll-Export gesichert); Verifikation danach grün
 - [ ] docPouch-Produktion auf **≥ 2.0.3** anheben (403-Korrekturen, MCP-Features)
 - [ ] B-Reader-Adoption der übrigen Tools (derzeit: SWOT, SysConsens, Dashboard)
 - [ ] `caseId` für case-gebundene DITs — Design-Entscheidung offen
