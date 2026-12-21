@@ -74,7 +74,9 @@ dangling provenance = 0 · Legacy-TDDs = 0. ✔
 - [ ] docPouch-Produktion auf **≥ 2.0.3** anheben (403-Korrekturen, MCP-Features)
 - [ ] B-Reader-Adoption der übrigen Tools (derzeit: SWOT, SysConsens, Dashboard)
 - [ ] `caseId` für case-gebundene DITs — Design-Entscheidung offen
-- [ ] Writerside-Rebuild (siehe documentation #2)
+- [x] Writerside-Rebuild: CI (`.github/workflows/build-docs.yml`) baut die
+  Artefakte bei jedem WriterSide-Push und committet sie zurück — erstes grünes
+  Commit-back `1419f92` mit den Topics aus PRs #3/#4 (docs #2 abgedeckt)
 
 ## 2026-12-21 — Testinstanz 3035 (TTM-Test, docPouch v2.0.0)
 
