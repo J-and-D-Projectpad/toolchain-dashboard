@@ -39,6 +39,9 @@ export function useToolForm(toolKey) {
   const fields = ref([]);
   const showForm = ref(false);
   const editingId = ref(null);
+  // Pflicht-Provenienz (Source-Tracking-Vertrag): beim Bearbeiten aus dem
+  // geladenen Dokument übernommen, damit ein Update die Werte nicht verwirft.
+  const provenance = ref({ sourceDocs: [], inheritedData: {} });
   const documents = ref([]);
   const form = ref({ title: "" });
   const loading = ref(false);
@@ -119,11 +122,12 @@ export function useToolForm(toolKey) {
     if (!showForm.value) {
       form.value = emptyForm();
       editingId.value = null;
+      provenance.value = { sourceDocs: [], inheritedData: {} };
     }
   }
 
   // Formularwerte → Dokumentinhalt (flach, wie die eigenständigen Tools).
-  function buildContent() {
+  function buildContent(preserve = null) {
     const content = { title: form.value.title };
     for (const field of fields.value) {
       const v = form.value[field.name];
@@ -142,6 +146,27 @@ export function useToolForm(toolKey) {
         content[field.name] = v;
       }
     }
+    // Pflicht-Provenienz (Source-Tracking-Vertrag): sourceDocs (Array) und
+    // inheritedData (Objekt) sind in jedem über das Embedded-View erzeugten
+    // Dokument vorhanden — das Formular gewinnt nur bei korrektem Typ, sonst
+    // gelten die beim Bearbeiten geladenen Werte, für neue Dokumente die
+    // Leerform. (Dashboard-Issue #28)
+    const source = preserve || { sourceDocs: [], inheritedData: {} };
+    if (!Array.isArray(content.sourceDocs)) {
+      content.sourceDocs = Array.isArray(source.sourceDocs) ? source.sourceDocs : [];
+    }
+    if (
+      !content.inheritedData ||
+      typeof content.inheritedData !== "object" ||
+      Array.isArray(content.inheritedData)
+    ) {
+      content.inheritedData =
+        source.inheritedData &&
+        typeof source.inheritedData === "object" &&
+        !Array.isArray(source.inheritedData)
+          ? source.inheritedData
+          : {};
+    }
     return content;
   }
 
@@ -150,7 +175,9 @@ export function useToolForm(toolKey) {
       saveMsg.value = "Saving…";
       saveMsgType.value = "ok";
       if (!docType.value) throw new Error("No data structure assigned");
-      const content = buildContent();
+      // Update: die beim Bearbeiten geladenen Provenienz-Werte erhalten;
+      // Create: Leerform (sourceDocs: [], inheritedData: {}).
+      const content = buildContent(editingId.value ? provenance.value : null);
       if (editingId.value) {
         await updateDocument(editingId.value, {
           title: form.value.title,
@@ -188,6 +215,16 @@ export function useToolForm(toolKey) {
           ? JSON.stringify(v, null, 2)
           : JSON.parse(JSON.stringify(v));
     }
+    // Provenienz für das Update übernehmen (nicht verlieren, Dashboard-#28).
+    provenance.value = {
+      sourceDocs: Array.isArray(doc.content?.sourceDocs) ? doc.content.sourceDocs : [],
+      inheritedData:
+        doc.content?.inheritedData &&
+        typeof doc.content.inheritedData === "object" &&
+        !Array.isArray(doc.content.inheritedData)
+          ? doc.content.inheritedData
+          : {},
+    };
     editingId.value = doc._id;
     showForm.value = true;
     window.scrollTo(0, 0);
