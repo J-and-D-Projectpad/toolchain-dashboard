@@ -154,6 +154,38 @@ if (phase === 'seed') {
   const dangling = freshDocs.filter(d => (d.content?.sourceDocs || []).some(sd => sd.docId === DANGLING_ID)).length
   console.log('Dangling provenance (1Nq5BFbG…):', dangling, 'Dokumente (soll: 0)')
   console.log('Legacy-TDDs (namenlose 0/0):', freshDocs.filter(d => d.type === 0 && d.subType === 0 && !d.content?.name).length, '(soll: 0)')
+} else if (phase === 'purge9977') {
+  // 429-tolerant: Backoff bei Rate-Limit, Wiederholung bis Erfolg
+  const apiRetry = async (path, method, body, token, tries = 14) => {
+    for (let i = 0; i < tries; i++) {
+      try {
+        return await api(path, method, body, token)
+      } catch (e) {
+        if (String(e.message).includes('HTTP 429') && i < tries - 1) {
+          console.log(`  429 — Backoff 65s (Versuch ${i + 1}/${tries})`)
+          await new Promise(r => setTimeout(r, 65000))
+        } else throw e
+      }
+    }
+  }
+  const relays = docs.filter(d => d.type === 99 && d.subType === 77)
+  console.log('Relay-Dokumente auf 99/77:', relays.length)
+  if (relays.length) {
+    writeFileSync('prod-9977-backup-' + Date.now() + '.json', JSON.stringify(relays, null, 2))
+    console.log('  Backup geschrieben (vor Löschung).')
+  }
+  for (const d of relays) {
+    await apiRetry('/docs/remove/' + d._id, 'DELETE', null, token)
+    console.log('  gelöscht:', d._id)
+  }
+  const s77 = structures.find(x => x.type === 99 && x.subType === 77)
+  if (s77) {
+    await apiRetry('/structures/remove/' + s77._id, 'DELETE', null, token)
+    console.log('Struktur 99/77 gelöscht:', s77._id, '(' + s77.name + ')')
+  } else {
+    console.log('Struktur 99/77 nicht mehr vorhanden.')
+  }
+  console.log('Purge abgeschlossen.')
 } else {
   throw new Error('Unknown phase: ' + phase)
 }
