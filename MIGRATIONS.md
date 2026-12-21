@@ -1,0 +1,91 @@
+# Migrations-Log (Toolchain-Family)
+
+Betriebliche Änderungen an docPouch-Instanzen der Toolchain-Family, chronologisch.
+Jeder Eintrag verweist auf Backups und die ausführenden Skripte/PRs.
+
+## 2026-12-21 — Produktions-Migration `docpouch.pantek.app` (docPouch v1.28.2)
+
+Ausgangslage: Audit-Befunde (Toolchain-Family-Untersuchung, Kollege) — dangling
+provenance, TDD-Dubletten, unmateralisierte Case-DITs, fehlende reservierte
+Strukturen, Leftover-Struktur 99/77. Voll-Export **vor** allen Writes:
+`docpouch-prod-full-export-2026-12-21.zip` (199 461 Bytes, lokal).
+
+### Strukturen geseedet (phase `seed`)
+
+| type/subType | Name | Struktur-ID |
+|---|---|---|
+| 0/2 | Data Import String | `yDYSXFDtLW7odLGr` |
+| 0/1 | Data Import Template | `uVz4sNFdGq9Cso2b` (items → 0/2-Struktur) |
+| 0/3 | Documents Flow Recommendation | `WfVCblHZeBbjyxFv` |
+| 98/0 | Toolchain Case | `ubnH8JP1nBtprNBo` |
+
+(0/0 „Tool-Manager Document" war vorhanden: `CmjMkPL9DfzVmTIQ`.)
+
+### Legacy-TDDs gelöscht (phase `dedup`, Backup `prod-deletion-backup-1797883924049.json`)
+
+9 namenlose „X Configuration"-TDDs (Legacy-Format `tool`/`toolUrl`, Assignments
+waren vollständig in die 12 echten TDDs migriert):
+
+`6REjDihM7nwG3zKM` (kano), `90YIw285dfbby4kK` (toolmanager), `OaJgVj5k1F7Clq64`
+(scoring), `TEYS9qBc6pLg11mk` (tamsamsom), `g0bTkAykPHE6iMOD` (tows),
+`jh0OcSdPIYNytKJU` (pestel), `lSGLqOWArQG9ZuoS` (swot),
+`oP6TAIH9833M4XeD` (distancecore), `tQNFkaMdjqgLtRUd` (sysconsens)
+
+### Dangling provenance korrigiert (phase `provenance`, Backup `prod-provenance-backup-*.json`)
+
+Gelöschter Input `1Nq5BFbGZcSFsRok` („PawCam PESTEL Analysis", 11/1) → ersetzt
+durch den aktuellen Input `UdzZaG4SMvJ5tVpA` („Stakeholder Input – Demo") in den
+`sourceDocs` von:
+
+- `4LR2Q3eht6jAWur0` (PawCam TOWS Analysis, 2/0)
+- `5y89k7oftTFvceE6` (PawCam Core-Distance Analysis, 4/0)
+- `ARbdDGqWEKS0iSuS` (PawCam TAM-SAM-SOM, 5/0)
+- `Jw5iL4LJ2xDkgKZT` (PawCam SWOT Analysis, 3/0)
+
+Entscheidung 3a (Nutzer): `sourceDocs`-Korrektur statt Neurechnung.
+
+### Case-DITs materialisiert (phase `dits`, B-Format je Dashboard-PR #30)
+
+Aus `toolchain.dits` des Case-Dokuments `twsndmaOHG4h2ekO` („PawCam") — je DIT
+ein 0/2 (fieldMappings) + ein 0/1 (toolID = Ziel-TDD):
+
+| DIT | Quelle → Ziel | 0/2 | 0/1 |
+|---|---|---|---|
+| PESTEL ← Vision (mission) | 1/0 „VMCV-normativeCore" | (siehe Instanz) | toolID = PESTEL Analysis |
+| SWOT ← PESTEL (external factors) | 11/1 „PESTLE Stakeholder Input", 6 mappings | | toolID = SWOT Analysis |
+| TOWS ← SWOT (all factors) | 3/0 „SWOT Analysis", 4 mappings | | toolID = TOWS Strategy Mapping |
+| DistanceCore ← TOWS (strategies) | 2/0 „TOWS Analysis", 1 mapping | | toolID = Distance from Core Mapper |
+| TAMSAMSOM ← DistanceCore (market) | 4/0 „DistanceCore Analysis", 3 mappings | | toolID = TAM-SAM-SOM Calculator |
+| Scoring ← TOWS (strategies as candidates) | 2/0 „TOWS Analysis", 1 mapping | | toolID = Utility Value Analysis |
+
+Alle Docs mit `public: true`, `shareWithGroup/Department: true` (Registry-Konvention).
+
+### Verifikation (phase `verify`)
+
+Strukturen 0/0–98/0 vollständig · 0/0 = 12 · 0/1 = 6 · 0/2 = 6 · 98/0 = 1 ·
+dangling provenance = 0 · Legacy-TDDs = 0. ✔
+
+### Offen nach der Migration
+
+- [ ] **99/77 „publish-staging" löschen** (Struktur `Zwtw0LrnEJCrePLQ` + 29
+  un-referenzierte Relay-Dokumente „pubrel …") — Purge eingeplant (Automation
+  `aut_29a4a04f5001YMB1AuuxYzgy9R`), Backup via Voll-Export + `prod-9977-backup-*.json`
+- [ ] docPouch-Produktion auf **≥ 2.0.3** anheben (403-Korrekturen, MCP-Features)
+- [ ] B-Reader-Adoption der übrigen Tools (derzeit: SWOT, SysConsens, Dashboard)
+- [ ] `caseId` für case-gebundene DITs — Design-Entscheidung offen
+- [ ] Writerside-Rebuild (siehe documentation #2)
+
+## 2026-12-21 — Testinstanz 3035 (TTM-Test, docPouch v2.0.0)
+
+Legacy-Simulationsdokument `Y4tOPBftnt0PJUeb` per
+`migrate-legacy-dit-import-strings.mjs` in `fieldMappings` migriert
+(Backup `migration-backup-localhost-3035-*.json`) — End-to-End-Nachweis des
+Skripts, idempotent verifiziert.
+
+## 2026-12-21 — Audits (read-only, nichts geändert)
+
+- `localhost:3031` SysConsens (1.24.1): 56 Docs, **0 Alt-Dokumente** — sauber
+- `localhost:3033` docpouch-dev (1.27.4): 1 Doc (Peer Grading TDD) — sauber
+- `localhost:3034` Gartenplaner (1.27.4): 225 Docs (10/x), **0 Alt-Dokumente** — sauber
+- `localhost:3030` timeweaver + `localhost:3032` uniweaver: Login blocked
+  (Credentials nur bei Projekt-Owner) — Audit ausstehend

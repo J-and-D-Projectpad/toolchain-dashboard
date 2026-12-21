@@ -63,6 +63,26 @@ only creates the reserved structures `0/0`–`0/3`.
 - **Backend**: [DocPouch](https://docpouch.ch) (cloud-based, no local backend required)
 - **Auth**: OIDC (OpenID Connect)
 
+## Maintenance scripts
+
+Scripts for operating a docPouch instance that hosts the toolchain (all read-only
+unless stated otherwise, all with `--url <docPouch base url>`):
+
+- `scripts/audit-toolchain-instance.mjs` — read-only audit: reserved structures,
+  TDD duplicates, DITs/import strings, case documents, provenance graph and
+  dangling `sourceDocs` references. Optional `--export backup.zip` writes a full
+  database export. Run this **before** any write.
+- `scripts/migrate-legacy-dit-import-strings.mjs` — converts legacy
+  mapping-syntax import strings (`[a] => [b]`) into contract value-template
+  grammar (`[a] [b]`). Dry-run by default, `--apply` to write (or `--token` for
+  an API key). See issue #27.
+- `scripts/migrate-toolchain-family.mjs` — phased production migration for the
+  Toolchain-Family instance (phase `seed` | `dedup` | `provenance` | `dits` |
+  `verify` | `purge9977`): seeds reserved structures, removes legacy
+  X-Configuration TDDs, rewrites dangling provenance, materialises case dits as
+  B-format documents, verifies. Idempotent, writes JSON backups. Production
+  changes are logged in [MIGRATIONS.md](MIGRATIONS.md).
+
 ## License
 
 MIT License
