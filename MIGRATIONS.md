@@ -3,6 +3,15 @@
 Betriebliche Änderungen an docPouch-Instanzen der Toolchain-Family, chronologisch.
 Jeder Eintrag verweist auf Backups und die ausführenden Skripte/PRs.
 
+## 2026-12-22 — Repo-Konsolidierung: toolchain-manifest → documentation
+
+`J-and-D-Projectpad/toolchain-manifest` (Schema + 10 Beispiele + Validierung +
+PORTS.md) ist in **`J-and-D-Projectpad/documentation` → `spec/`** aufgegangen
+(Commit `486e736`): Schema-`$id` auf den neuen Pfad, `spec-validate.yml`-Workflow,
+Topic-Links intern, Repo-README neu. `toolchain-manifest` ist **archiviert**
+(README zeigt auf den neuen Ort). Referenz-Update lokal in toolmanager
+`TESTPLAN.md` (Repo seit 16.12. archiviert — Commit unpushed).
+
 ## 2026-12-21 — Produktions-Migration `docpouch.pantek.app` (docPouch v1.28.2)
 
 Ausgangslage: Audit-Befunde (Toolchain-Family-Untersuchung, Kollege) — dangling
