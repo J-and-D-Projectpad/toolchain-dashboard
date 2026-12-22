@@ -71,13 +71,18 @@ dangling provenance = 0 · Legacy-TDDs = 0. ✔
   `Zwtw0LrnEJCrePLQ` + alle 29 Relay-Dokumente „pubrel …" per
   `migrate-toolchain-family.mjs purge9977` entfernt (Backup
   `prod-9977-backup-*.json`, vorab im Voll-Export gesichert); Verifikation danach grün
-- [ ] **Redeployment der 9 Tools auf tapassio.pantek.ch**: die ausgelieferten
-  `manifest.json` sind älter als die Repo-Stände — belegt am SWOT-Serving
-  (ohne `poolFactors` und Provenienz-Felder, Repo-Stand 15.12. 19:24 mit
-  Compliance-Audit-Fixes). Die Repo-Manifeste sind **bereits konform** (alle
-  Output-Rollen deklarieren sourceDocs/inheritedData); der Fix ist das
-  Redeployment, kein Code-Change. Die Tool-CIs haben keine Deploy-Jobs
-  (SWOT `ci.yml` = check only) — Redeploy ist manuell oder ergänzt Deploy-Jobs.
+- [x] **Redeployment der 9 Tools auf tapassio.pantek.ch** (2026-12-22, ~10:00 UTC,
+  per WinSCP-Skript `Toolchain-Deploy/deploy-tools.bat`): alle 9 served
+  Manifeste verifiziert — valides JSON, Provenienz-Felder in der
+  Haupt-Output-Rolle (pestel/swot/tows/mapper/analysis/kanoAnalysis/
+  consensusSession/scoringSet), index.html byte-identisch mit den Builds.
+  ⚠️ Lektion: `put -resume` bei existierenden Remote-Dateien erzeugt
+  angehängte Hybrid-Dateien (alt + neuer Tail) statt Overwrites — die erste
+  Runde korruptierte alle Root-Dateien; der zweite Lauf ohne `-resume`
+  über schrieb sauber. Die Repo-Manifeste waren durchgehend konform
+  (Compliance-Audit-Fixes 15.12.); das Problem war ausschließlich das
+  Deployment. Deploy-Paket: `Apps/Toolchain-Deploy/` (Passwort bleibt
+  außerhalb der Dateien — interaktive Eingabe).
 - [ ] **9 vendored Schema-Kopien** (`.github/toolchain-manifest.schema.json` je
   Tool-Repo) — Stand aktuell in Sync (J-and-D-Projectpad-$id ✓); optional:
   CI fetched das kanonische Schema statt Vendor-Kopien, oder Freshness-Check.
