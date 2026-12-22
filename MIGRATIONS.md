@@ -3,6 +3,18 @@
 Betriebliche Änderungen an docPouch-Instanzen der Toolchain-Family, chronologisch.
 Jeder Eintrag verweist auf Backups und die ausführenden Skripte/PRs.
 
+## 2026-12-22 — Ranker: Gen-2-Integration (PR #5 gemerged)
+
+Der Okt-Branch `feat/provenance-fields` (PR #5, @tapassio) wurde per semantischer
+Merge-Auflösung mit main integriert (`850929b`): **caseId-bewusste DIT-Sammlung**
+(Case-DITs verdrängen Vorlagen, `updatedAt`-Dedup je Quell-Struktur),
+**Import-Quellen-Tracking** (`critImportSources`/`altImportSources` — beim Laden
+restauriert, mit gespeicherten Sets persistiert) und
+**commitImportAsCriteria** (VMV-Werte → Kriterien) — kombiniert mit der
+Option-B-fieldMappings-Unterstützung (normative Präzedenz) aus dem Shared-Package.
+Manifest-Provenienz jetzt auch in `criteriaSet`/`alternativesSet` ✓. Verifikation:
+Build + 16/16 Tests + Lint 0 Errors.
+
 ## 2026-12-22 — Repo-Konsolidierung: toolchain-manifest → documentation
 
 `J-and-D-Projectpad/toolchain-manifest` (Schema + 10 Beispiele + Validierung +
