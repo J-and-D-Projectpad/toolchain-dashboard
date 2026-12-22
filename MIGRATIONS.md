@@ -15,6 +15,22 @@ Option-B-fieldMappings-Unterstützung (normative Präzedenz) aus dem Shared-Pack
 Manifest-Provenienz jetzt auch in `criteriaSet`/`alternativesSet` ✓. Verifikation:
 Build + 16/16 Tests + Lint 0 Errors.
 
+## 2026-12-22 — Okt-PRs #4 gemergt (kano, scoring-model, tows, tam-sam-som-calculator)
+
+Die vier Okt-20-Provenienz-PRs (@tapassio, wie ranker#5) integriert:
+- **kano**: DIT-Maschinerie (useDataFlow.js) + provenance-safe serializeState
+  (sourceDocs aus recordedSources) + Import-UI; toote CASE_DOC_*-Konstanten
+  entfernt. 25/25 Tests ✓.
+- **scoring-model**: Merge ✓ — und dabei ein **vor dem Merge bestehender Defekt**
+  behoben: `public/manifest.json` war malformed (fehlende Rollen-/Struktur-
+  Schließklammern nach `inheritedData` — vor dem Merge auf main, von der
+  Merge-Auflösung geerbt). JSON repariert und validiert; 32/32 Tests ✓.
+  Hinweis: das served Manifest auf tapassio ist von dem Defekt NICHT betroffen
+  (der Deploy lief mit dem älteren gültigen Build).
+- **tows**: Merge mit Auflösung auf main (Provenienz-Felder waren seit den
+  15.12-Fixes vorhanden — PR superseded, Merge dokumentiert).
+- **tam-sam-som-calculator**: Clean-Merge (identische Additionen) ✓.
+
 ## 2026-12-22 — Repo-Konsolidierung: toolchain-manifest → documentation
 
 `J-and-D-Projectpad/toolchain-manifest` (Schema + 10 Beispiele + Validierung +
