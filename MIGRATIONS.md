@@ -3,6 +3,41 @@
 Betriebliche Änderungen an docPouch-Instanzen der Toolchain-Family, chronologisch.
 Jeder Eintrag verweist auf Backups und die ausführenden Skripte/PRs.
 
+## 2026-12-22 — Fall-isolierte Quelldaten: mehrere Gruppen teilen sich ein Tool (Paket v2.2.3)
+
+Umsetzung des Review-Blockers („Daten mehrerer Gruppen könnten sich
+mischen"). **Kontrakt:** ausgehende Dokumente tragen `content.caseId`
+(Fall-Dokument-`_id`, geschrieben bei aktivem `?case=`); die Auswahl der
+Quelldokumente läuft über `selectSourceDocs(docs, caseName, multiple,
+activeCaseId)` — **Fremd-Fall-Dokumente sind niemals Kandidaten** (mit oder
+ohne aktivem Fall), eigene gestempelte Dokumente matchen exakt
+(titelunabhängig), ungestempelte Legacy-Dokumente bleiben über das
+Fall-Namen-Matching erreichbar; ohne aktiven Fall sind nur ungestempelte
+(globale) Dokumente sichtbar. `visibleCaseDocs` filtert Picker/Listings,
+`getActiveCaseId()` liest `?case=` SSR-safe.
+
+**Verkabelt in allen 9 Tools** (Write-Stamps an ~15 createDocument-Stellen;
+Demo-Seeding von PESTEL bleibt bewusst ungestempelt — globale Beispiele):
+Trio (Leseseite: 4. Argument), Scoring (pickSourceDocs → Selektor), SWOT
+(Pick: sichtbarer Pool statt docs[0]), Kano (Selektor statt stiller
+docs[0]-Fallback — Ambiguität wirft jetzt), DistanceCore (neuestes Dokument
+innerhalb des Fall-Pools), SysConsens (importFromDit: Fall-Pool statt aller
+Dokumente des Typs; Options-Flow ist inherent multi-dokumentig),
+Ranking (3 Write-Stamps, Import-/Load-Listen gefiltert, Auto-Load bevorzugt
+exakte caseId vor dem PawCam-Legacy-Match). Tests/Builds aller 9 grün.
+
+**Produktionsmigration** (mit Backup, Skripte im Dashboard-Repo): 6 DITs →
+`content.updatedAt` (newest-wins Voraussetzung), 11 PawCam-Dokumente →
+`content.caseId=twsndmaOHG4h2ekO` (Titel-Konvention; 0/x und 98/0
+ausgenommen). Type-1-Dokumente ohne PawCam-Titel bleiben ungestempelt
+(keine Fall-Zuordnung belegt).
+
+**Bekannte Reste:** der Fall-Name im Titel bleibt die Legacy-Ausweichschicht
+— Überschneidende Fall-Namen („PawCam" vs. „PawCam 2") leaken nur noch über
+ungestempelte Alt-Dokumente; nach Rückständen-Restampelung ist die Isolation
+exakt. docPouch-ACL (getrennte Logins je Gruppe) bleibt die härtere
+Isolationsschicht und ist ein docPouch-Thema, kein Tool-Thema.
+
 ## 2026-12-22 — Externer Review: caseId-Umsetzungslücken geschlossen (4 Fixes)
 
 Ein externer Review des caseId-Entscheidungspapiers fand drei Abweichungen
