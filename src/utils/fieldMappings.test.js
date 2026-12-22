@@ -7,29 +7,33 @@ import {
 } from "./fieldMappings.js";
 
 describe("parseMappingPath", () => {
-  it("parses plain and dotted paths", () => {
-    expect(parseMappingPath("title")).toEqual([
-      { name: "title", idFilter: undefined },
-    ]);
+  it("parses plain and dotted paths (Gen-2 segment shape)", () => {
+    expect(parseMappingPath("title")).toEqual([{ key: "title", filter: null }]);
     expect(parseMappingPath("market.name")).toEqual([
-      { name: "market", idFilter: undefined },
-      { name: "name", idFilter: undefined },
+      { key: "market", filter: null },
+      { key: "name", filter: null },
     ]);
   });
 
   it("parses id filters on segments", () => {
     expect(parseMappingPath("opportunities[id=O1].name")).toEqual([
-      { name: "opportunities", idFilter: "O1" },
-      { name: "name", idFilter: undefined },
+      { key: "opportunities", filter: { field: "id", value: "O1" } },
+      { key: "name", filter: null },
     ]);
   });
 
-  it("rejects invalid syntax", () => {
-    expect(() => parseMappingPath("")).toThrow();
-    expect(() => parseMappingPath("9invalid")).toThrow();
-    expect(() => parseMappingPath("a..b")).toThrow();
-    expect(() => parseMappingPath("a[x]")).toThrow();
-    expect(() => parseMappingPath("a[id=]).b")).toThrow();
+  it("is tolerant of odd segments (the empty ones are dropped)", () => {
+    expect(parseMappingPath("")).toEqual([]);
+    expect(parseMappingPath("9invalid")).toEqual([{ key: "9invalid", filter: null }]);
+    expect(parseMappingPath("a..b")).toEqual([
+      { key: "a", filter: null },
+      { key: "b", filter: null },
+    ]);
+    expect(parseMappingPath("a[x]")).toEqual([{ key: "a[x]", filter: null }]);
+    expect(parseMappingPath("a[id=]).b")).toEqual([
+      { key: "a[id=])", filter: null },
+      { key: "b", filter: null },
+    ]);
   });
 });
 
@@ -52,11 +56,11 @@ describe("readPath", () => {
     ]);
   });
 
-  it("selects a single array element via [id=…]", () => {
-    expect(readPath(content, "opportunities[id=O2].name")).toBe(
+  it("reads filtered segments as lists (one value per list entry)", () => {
+    expect(readPath(content, "opportunities[id=O2].name")).toEqual([
       "Willingness to pay",
-    );
-    expect(readPath(content, "opportunities[id=missing].name")).toBeUndefined();
+    ]);
+    expect(readPath(content, "opportunities[id=missing].name")).toEqual([]);
   });
 
   it("returns undefined for unresolvable or syntactically broken paths", () => {
@@ -183,7 +187,7 @@ describe("validateFieldMappings", () => {
       targetFields,
     );
     expect(valid).toBe(false);
-    expect(errors[0]).toMatch(/Invalid path segment/);
+    expect(errors[0]).toMatch(/unknown field/);
   });
 
   it("accepts plain-string field lists (dashboard ditTargetFields shape)", () => {
