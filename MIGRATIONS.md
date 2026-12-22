@@ -3,6 +3,51 @@
 Betriebliche Änderungen an docPouch-Instanzen der Toolchain-Family, chronologisch.
 Jeder Eintrag verweist auf Backups und die ausführenden Skripte/PRs.
 
+## 2026-12-22 — Externer Review: caseId-Umsetzungslücken geschlossen (4 Fixes)
+
+Ein externer Review des caseId-Entscheidungspapiers fand drei Abweichungen
+Code-vs-Papier; alle bestätigt und geschlossen — plus eine vierte aus derselben
+Fehlerklasse, die der Review nicht geprüft hatte:
+
+1. **SysConsens** (`useDit.js`): die handgerollte Case-Präzedenz baute den
+   covered-Set aus den ROHEN structures-Einträgen — in der Dashboard-Form
+   (`structures: [id]`) trägt ein Eintrag kein `incomingStructureId`, also
+   verdrängte ein Case-DIT die Vorlage NICHT und beide erschienen.
+   newest-saved-wins fehlte ganz. Fix: Patch des Reviewers angewendet
+   (`sysconsens-dit-praezedenz.patch`) — Lade-Logik jetzt via
+   `selectDitEntries` aus dem Paket; 4 Kontrakt-Tests (inline-Shadowing,
+   ID-Referenz-Shadowing, newest-wins, Fallback). 12/12 ✓.
+2. **Dashboard** (`DataFlowView.vue saveDit`): materialisierte DITs ohne
+   `content.updatedAt` — newest-wins damit Zufall. Fix: updatedAt beim
+   Materialisieren schreiben (61/61 ✓). **Backfill für bestehende DITs**:
+   `scripts/backfill-dit-updatedat.mjs` (Backup + PATCH) — lokal noch nicht
+   gelaufen (Instanzen gestoppt), Produktion beim letzten Versuch noch im
+   Login-Rate-Limit; NACHHOLEN.
+3. **SWOT + DistanceCore**: filterten DITs nur nach toolID — fremde
+   Case-DITs wären als Vorlagen geladen worden. Fix: reines Prädikat
+   `ditFilter.js` (`&& !caseId`) + Tests (54/54, 7/7 ✓). Das ist zugleich die
+   erste normative Pflicht des neuen Vertrags: Tools ohne Fall-Modell
+   überspringen DITs mit caseId.
+4. **Scoring** (Review hatte die fünf anderen fall-bewussten Tools nicht
+   geprüft): eigene selectDitEntries löste ID-Referenzen korrekt auf, hatte
+   aber die newest-wins-Lücke. Fix: Delegation ans Paket (Options-Objekt-
+   Signatur bleibt), Test ergänzt (34/34 ✓). Ranking geprüft: sauber
+   (sortiert selbst, newest-wins ✓).
+
+**Vertrag (Option 1) jetzt dokumentiert** (documentation, Tool-Runtime-Data-Access):
+caseId = Fall-Dokument-_id exakt; Shadowing pro Struktur; newest-saved-wins;
+stiller Fallback mit Sichtbarkeits-Empfehlung; Skip-Pflicht für Tools ohne
+Fall-Modell; Produzent vorerst Skript/API (Dashboard-Case-Auswahl mit
+Option 2). **Blocker für Studierenden-Einsatz dokumentiert:** importFromDit
+von SysConsens liest alle zugreifbaren Dokumente des Quelltyps ohne
+Fall-Filter — Gruppen-Daten könnten sich mischen; Fall-Scoping der
+Quelldokumente ist vor dem Mehrgruppen-Einsatz zu lösen (Design-Entscheid:
+Fall-Name-Matching wie das Trio oder fallgebundene Struktur-Instanzen).
+
+**Option 2 fest eingeplant:** Mappings pro Fall UND pro Studierendengruppe —
+Auslöser ist die erste Gruppe mit eigener Verkabelung (Kriterium Abschnitt 7
+des Papiers).
+
 ## 2026-12-22 — Gen-2-Rollout abgeschlossen: Shared-Package v2.1.0 als einzige Import-Logik
 
 **Paket** (`@j-and-d/toolchain-helpers` **v2.1.0**, Tags v2.0.0+v2.1.0): die
