@@ -33,3 +33,6 @@ Thumbs.db
 
 # RUNBOOK enthält Zugangsdaten für die Produktion
 RUNBOOK.md
+
+# script backups contain real documents
+dummy-case-backup-*.json
