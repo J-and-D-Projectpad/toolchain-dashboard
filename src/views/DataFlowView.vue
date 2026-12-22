@@ -2262,6 +2262,9 @@ async function saveDit() {
     await saveDocument(`Data Import Template — ${name}`, 0, 1, {
       toolID: targetToolDoc?.docId || "",
       structures: importId ? [importId] : [],
+      // Newest-saved-wins among DITs covering the same source structure
+      // (selectDitEntries sorts by content.updatedAt).
+      updatedAt: new Date().toISOString(),
     });
   } catch (e) {
     console.warn("DIT documents could not be published to DocPouch:", e);
