@@ -3,6 +3,18 @@
 Betriebliche Änderungen an docPouch-Instanzen der Toolchain-Family, chronologisch.
 Jeder Eintrag verweist auf Backups und die ausführenden Skripte/PRs.
 
+## 2026-12-22 — SysConsens: Gen-2-Adaption (Präzedenz + Shared-Package)
+
+`importFromDit` wendet jetzt die **normative Präzedenz** an (fieldMappings
+authoritativ, importString nur als Legacy-Fallback — vorher: additive
+Anwendung beider Mechanismen) und löst Mapping-Pfade über das Shared-Package
+(`@j-and-d/toolchain-helpers` v1.1.1 — Filter/Wildcards-fähig). Die
+Options-Generierung bleibt Options-basiert: strukturierte Werte werden je
+Wert zu Optionstexten stringifiziert. Test: fieldMappings verdrängen
+importString ✓. Offen für SysConsens: die caseId-Präzedenz im Laden (das
+Tool hat kein Case-Modell — die ?case=-Verkabelung folgt mit der
+caseId-Entscheidung).
+
 ## 2026-12-22 — Zentralisierung: DIT-Entry-Auflösung ins Shared-Package (v1.1.1)
 
 Punkt 3 des Tool-Audits: das Lesen der Vorlagen in **beiden Formen** (inline
