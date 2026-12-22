@@ -71,8 +71,20 @@ dangling provenance = 0 · Legacy-TDDs = 0. ✔
   `Zwtw0LrnEJCrePLQ` + alle 29 Relay-Dokumente „pubrel …" per
   `migrate-toolchain-family.mjs purge9977` entfernt (Backup
   `prod-9977-backup-*.json`, vorab im Voll-Export gesichert); Verifikation danach grün
+- [ ] **Redeployment der 9 Tools auf tapassio.pantek.ch**: die ausgelieferten
+  `manifest.json` sind älter als die Repo-Stände — belegt am SWOT-Serving
+  (ohne `poolFactors` und Provenienz-Felder, Repo-Stand 15.12. 19:24 mit
+  Compliance-Audit-Fixes). Die Repo-Manifeste sind **bereits konform** (alle
+  Output-Rollen deklarieren sourceDocs/inheritedData); der Fix ist das
+  Redeployment, kein Code-Change. Die Tool-CIs haben keine Deploy-Jobs
+  (SWOT `ci.yml` = check only) — Redeploy ist manuell oder ergänzt Deploy-Jobs.
+- [ ] **9 vendored Schema-Kopien** (`.github/toolchain-manifest.schema.json` je
+  Tool-Repo) — Stand aktuell in Sync (J-and-D-Projectpad-$id ✓); optional:
+  CI fetched das kanonische Schema statt Vendor-Kopien, oder Freshness-Check.
 - [ ] docPouch-Produktion auf **≥ 2.0.3** anheben (403-Korrekturen, MCP-Features)
-- [ ] B-Reader-Adoption der übrigen Tools (derzeit: SWOT, SysConsens, Dashboard)
+- [ ] B-Reader-Adoption der übrigen Tools: SysConsens-Präzedenz-Entscheidung;
+  Gen-2-Konsolidierung (PESTEL/TOWS/TAMSAMSOM-mappingPath-Logik) ins
+  Shared-Package als nächste Evolutionsstufe
 - [ ] `caseId` für case-gebundene DITs — Design-Entscheidung offen
 - [x] Writerside-Rebuild: CI (`.github/workflows/build-docs.yml`) baut die
   Artefakte bei jedem WriterSide-Push und committet sie zurück — erstes grünes
