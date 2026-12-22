@@ -132,6 +132,12 @@ dangling provenance = 0 · Legacy-TDDs = 0. ✔
   (Compliance-Audit-Fixes 15.12.); das Problem war ausschließlich das
   Deployment. Deploy-Paket: `Apps/Toolchain-Deploy/` (Passwort bleibt
   außerhalb der Dateien — interaktive Eingabe).
+- [x] **Zweiter Deploy 22.12. 13:44 UTC** mit den neuesten Builds (Ranker-Gen-2-Merge,
+  Scoring-Reparaturen, DistanceCore-fieldMappings, Kano-Lineage-Restore); alle 9
+  served Manifeste erneut verifiziert — valides JSON, Provenienz in der
+  Hauptrolle, index.html byte-identisch, version.json = heutiger Build-Timestamp
+  (98 Transfers). Migrations-Backups liegen außerhalb des Repos:
+  `AppData/Local/Temp/opencode/harmonize/backups/`.
 - [ ] **9 vendored Schema-Kopien** (`.github/toolchain-manifest.schema.json` je
   Tool-Repo) — Stand aktuell in Sync (J-and-D-Projectpad-$id ✓); optional:
   CI fetched das kanonische Schema statt Vendor-Kopien, oder Freshness-Check.
