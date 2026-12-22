@@ -3,6 +3,38 @@
 Betriebliche Änderungen an docPouch-Instanzen der Toolchain-Family, chronologisch.
 Jeder Eintrag verweist auf Backups und die ausführenden Skripte/PRs.
 
+## 2026-12-22 — Gen-2-Rollout abgeschlossen: Shared-Package v2.1.0 als einzige Import-Logik
+
+**Paket** (`@j-and-d/toolchain-helpers` **v2.1.0**, Tags v2.0.0+v2.1.0): die
+Gen-2-Referenz des Trios (PESTEL/TOWS/TAMSAMSOM) ist jetzt der Paket-Kern —
+Pfade mit Segment-Filtern (`factorDetails[category=strength]`) und Wildcards
+(`factors.*`), verschachtelte Ziel-Pfade, `rename`/`single`, `_from`-Provenienz,
+`selectSourceDocs`/`mergeFields` (case-aware, Mehrfach-Dokumente) und das
+komplette **ditLoading** (normalizeToolUrl, findOwnTool, structureIndex,
+selectDitEntries mit newest-saved-wins, ditEntriesToImports, loadDitImports
+inkl. Direct-TDD-Fetch-Fallback, labelImports). Vertrags-Delta zu v1
+(dokumentiert im README): gefilterte Reads liefern Listen, Segment-Shape
+`{key, filter}` statt `{name, idFilter}`, `resolveImportString` akzeptiert
+Dokument **oder** Content. 40 Tests (dit-contract + portierte Trio-Tests +
+dit-loading).
+
+**Migrationen** (je Repo Tests/Build grün, alle gepusht):
+- Trio: `mappingPath.js`/`ditImport.js` → Re-Export-Shims (TOWS 18/18,
+  TAMSAMSOM 27/27 — `__fromDit`-Marker kam als v2.1.0 ins Paket zurück,
+  PESTEL hat keine Tests, Build ✓).
+- Scoring: **normative Präzedenz** (vorher additiv!) + Paket-applyFieldMappings;
+  lokaler Option-A-Adapter bleibt (trim, getestet). Präzedenz-Test ergänzt.
+- Kano: fetchSource jetzt über das Paket (Gen-2-Pfade/Provenienz gratis);
+  Verhalten für flache Mappings identisch.
+- SysConsens: Pin v2.1.0; der lokale Options-Text-Adapter bleibt bewusst
+  (Optionen brauchen label/name-Text, kein JSON).
+- SWOT/DistanceCore/Ranker/Dashboard: Pin-Hebungen; SWOT- und
+  Dashboard-Tests auf die v2-Verträge aktualisiert.
+
+**Bewusst nicht konsolidiert:** die Options-Text-Adapter von SysConsens und
+Scoring (trim/label-Text-Semantik) — Werkzeug-spezifische Option-A-Adapter,
+nicht die Gen-2-Maschinerie.
+
 ## 2026-12-22 — SysConsens: Gen-2-Adaption (Präzedenz + Shared-Package)
 
 `importFromDit` wendet jetzt die **normative Präzedenz** an (fieldMappings
