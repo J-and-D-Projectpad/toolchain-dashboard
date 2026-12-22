@@ -3,6 +3,18 @@
 Betriebliche Änderungen an docPouch-Instanzen der Toolchain-Family, chronologisch.
 Jeder Eintrag verweist auf Backups und die ausführenden Skripte/PRs.
 
+## 2026-12-22 — Zentralisierung: DIT-Entry-Auflösung ins Shared-Package (v1.1.1)
+
+Punkt 3 des Tool-Audits: das Lesen der Vorlagen in **beiden Formen** (inline
+UND ID-Referenz auf materialisierte 0/2-Dokumente — Doku „Tool Runtime Data
+Access") ist jetzt zentral in `@j-and-d/toolchain-helpers` v1.1.1
+(`resolveDitEntry`/`resolveDitEntries`, TS-Deklarationen inklusive, 26 Tests).
+Migriert: **scoring-model, tows, tamsamsom, pestle, ranker** (jeweils
+DIT-Sammlung async auf den Paket-Resolver umgestellt, Tests angepasst, Builds
+grün). Damit lesen jetzt **alle 10 Tools** Dashboard-materialisierte DITs und
+wenden die fieldMappings-Präzedenz an. Offen: die Redeployments (s. o.) müssen
+diese Builds einschließen; SysConsens folgt mit der Präzedenz-Entscheidung.
+
 ## 2026-12-22 — Ranker: Gen-2-Integration (PR #5 gemerged)
 
 Der Okt-Branch `feat/provenance-fields` (PR #5, @tapassio) wurde per semantischer
