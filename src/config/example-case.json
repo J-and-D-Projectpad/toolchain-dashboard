@@ -22,12 +22,12 @@
       "sourceStructure": "VMCV-normativeCore",
       "sourceType": 1,
       "sourceSubType": 0,
-      "targetField": "description",
+      "targetField": "project.description",
       "forwarded": true,
       "fieldMappings": [
         {
-          "source": "mission",
-          "target": "description"
+          "source": "mission.text",
+          "target": "project.description"
         }
       ]
     },
@@ -38,32 +38,56 @@
       "sourceStructure": "PESTLE Stakeholder Input",
       "sourceType": 11,
       "sourceSubType": 1,
-      "targetField": "opportunities",
+      "targetField": "poolFactors",
       "forwarded": false,
       "fieldMappings": [
         {
-          "source": "political",
-          "target": "opportunities"
+          "source": "factors.political",
+          "target": "poolFactors",
+          "rename": {
+            "label": "factorText",
+            "priorityScore": "priority"
+          }
         },
         {
-          "source": "economic",
-          "target": "opportunities"
+          "source": "factors.economic",
+          "target": "poolFactors",
+          "rename": {
+            "label": "factorText",
+            "priorityScore": "priority"
+          }
         },
         {
-          "source": "social",
-          "target": "opportunities"
+          "source": "factors.social",
+          "target": "poolFactors",
+          "rename": {
+            "label": "factorText",
+            "priorityScore": "priority"
+          }
         },
         {
-          "source": "technological",
-          "target": "opportunities"
+          "source": "factors.technological",
+          "target": "poolFactors",
+          "rename": {
+            "label": "factorText",
+            "priorityScore": "priority"
+          }
         },
         {
-          "source": "environmental",
-          "target": "opportunities"
+          "source": "factors.environmental",
+          "target": "poolFactors",
+          "rename": {
+            "label": "factorText",
+            "priorityScore": "priority"
+          }
         },
         {
-          "source": "legal",
-          "target": "opportunities"
+          "source": "factors.legal",
+          "target": "poolFactors",
+          "rename": {
+            "label": "factorText",
+            "priorityScore": "priority"
+          }
         }
       ]
     },
@@ -78,19 +102,7 @@
       "forwarded": false,
       "fieldMappings": [
         {
-          "source": "strengths",
-          "target": "swotFactors"
-        },
-        {
-          "source": "weaknesses",
-          "target": "swotFactors"
-        },
-        {
-          "source": "opportunities",
-          "target": "swotFactors"
-        },
-        {
-          "source": "threats",
+          "source": "factorDetails",
           "target": "swotFactors"
         }
       ]
@@ -107,7 +119,10 @@
       "fieldMappings": [
         {
           "source": "strategies",
-          "target": "opportunities"
+          "target": "opportunities",
+          "rename": {
+            "title": "name"
+          }
         }
       ]
     },
@@ -122,15 +137,15 @@
       "forwarded": false,
       "fieldMappings": [
         {
-          "source": "customerSegments",
+          "source": "coreProfile.customerSegments",
           "target": "targetText"
         },
         {
-          "source": "geographies",
+          "source": "coreProfile.geographies",
           "target": "filterText"
         },
         {
-          "source": "products",
+          "source": "coreProfile.products",
           "target": "marketName"
         }
       ]
