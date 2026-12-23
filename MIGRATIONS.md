@@ -25,6 +25,11 @@ Voll-Suite der Parallel-Session übernimmt den Rest.
 
 **Achtung:** die Chooser-/Import-Fixes der Parallel-Session sind NOCH NICHT
 deployed (der 17:05-Deploy predatet sie) — **noch ein Redeploy nötig**.
+→ **Erledigt 23.12., 10:11+10:35 Uhr (2 Läufe, je „ALLE 9 TOOLS DEPLOYED",
+196 Transfers).** Verifiziert: 9/9 Manifeste OK, 9/9 index.html byte-identisch
+mit den Post-Rebase-Builds, version.json frisch und übereinstimmend — die
+content-gehashten Asset-Referenzen belegen, dass der kombinierte Stand
+(Fall-Isolation + Chooser + Import-Fixes + v2.3.0-Pins) produktiv ist.
 
 ## 2026-12-22/23 — Drittes Redeploy: Fall-Isolation produktiv (verifiziert)
 
