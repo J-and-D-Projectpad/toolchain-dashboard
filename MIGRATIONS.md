@@ -37,6 +37,19 @@ Zwei Korrektur-Skripte des Nutzers (Materials/OneDrive, Kopien in
    der ersten Teilimporte und einem gezielten Completion-Lauf:
    `complete-pawcam-inputs.mjs`). Tools öffnen mit `?case=pW5hGAlC629yt98p`.
 
+3. **fill-swot-tows** (23.12., Backup `swot-tows-backup-1798030604019.json`):
+   füllt SWOT und TOWS des Testfalls mit kuratiertem Inhalt — die 18
+   PESTEL-Faktoren zugeordnet/gemergt/gestrichen (3 weggelassen: PO2, EN1,
+   EN2; PO1+LE1+EN3 → T3 „Permits, inspections and neighbours"), 17
+   Faktoren (4/4/4/5) und 3 TOWS-Strategien (SO 6 Faktor-Links, ST 8, WO 5)
+   decken alle Faktoren ab. Provenienz sauber: SWOT → PESTEL-Dokument,
+   TOWS → SWOT-Dokument, beides mit caseId gestempelt. Verifiziert: 17
+   factorDetails / 17 swotFactors / 3 Strategien mit Rationale.
+   Skript-Korrektur wie bei import-pawcam-inputs: `swot`/`pestel` →
+   `analysis` (mit URL-Slug-Disambiguierung, die locate() hier fehlte) /
+   `stakeholderInput`; Patch-Skript im Korrekturen-Verzeichnis,
+   OneDrive-Original unangetastet.
+
 ## 2026-12-23 — Parallel-Session integriert: Paket v2.3.0 getaggt, ganze Familie umgezogen
 
 Eine zweite Claude-Session hat gestern Abend/heute Morgen parallel an der
