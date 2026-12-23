@@ -22,12 +22,20 @@ Zwei Korrektur-Skripte des Nutzers (Materials/OneDrive, Kopien in
    (Vision-Kette 25, PESTEL meta+input, SWOT, TOWS, DistanceCore,
    TAMSAMSOM, Kano, Scoring, Ranker-Sets, SysConsens-Session), stempelt sie
    selbst mit `caseId` (kennt den Isolationsvertrag). **Modus --new-case**:
-   eigener Fall „PawCam Inputs" (Toolchain von PawCam kopiert) — Seeding in
-   den PawCam-Fall selbst würde Typ-Dubletten erzeugen und Importe brechen
-   (Ambiguität wirft seit der Isolation). Skript-Korrektur nötig: 4 Rollen-
-   namen stammten aus der alten Registrierungs-Ära (`pestel→stakeholderInput`,
+   eigener Fall „PawCam Inputs" (`pW5hGAlC629yt98p`, Toolchain von PawCam
+   kopiert, 7 placedTools) — Seeding in den PawCam-Fall selbst würde
+   Typ-Dubletten erzeugen und Importe brechen (Ambiguität wirft seit der
+   Isolation). Skript-Korrektur nötig: 4 Rollennamen stammten aus der alten
+   Registrierungs-Ära (`pestel→stakeholderInput`,
    `swot`/`mapper`/`kanoAnalysis`→`analysis` — die `locate()`-Logik löst die
    vier `analysis`-Rollen per URL-Slug auf). OneDrive-Originale unangetastet.
+   **Verifiziert:** Fall + 36 Dokumente gestempelt (4 je Vision-Ebene + 11
+   Tool-Dokumente), alle 6 0/2-Mappings mit den korrigierten Pfaden.
+   **Lektion docPouch-Rate-Limiter:** Logins UND Writes sind limitiert
+   (~25–30 Writes pro Fenster) — Burst-Importe brauchen 8 s Abstand zwischen
+   Writes; die 36 Docs entstanden daher in 3 Etappen (25 + 4 + 7, mit Undo
+   der ersten Teilimporte und einem gezielten Completion-Lauf:
+   `complete-pawcam-inputs.mjs`). Tools öffnen mit `?case=pW5hGAlC629yt98p`.
 
 ## 2026-12-23 — Parallel-Session integriert: Paket v2.3.0 getaggt, ganze Familie umgezogen
 
