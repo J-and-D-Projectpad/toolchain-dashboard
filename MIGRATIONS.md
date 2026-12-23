@@ -3,6 +3,29 @@
 Betriebliche Änderungen an docPouch-Instanzen der Toolchain-Family, chronologisch.
 Jeder Eintrag verweist auf Backups und die ausführenden Skripte/PRs.
 
+## 2026-12-23 — Parallel-Session integriert: Paket v2.3.0 getaggt, ganze Familie umgezogen
+
+Eine zweite Claude-Session hat gestern Abend/heute Morgen parallel an der
+Familie gearbeitet (PRs #6–#8 je Repo): meine Fall-Isolation als PR gemergt,
+einen **interaktiven Quell-Dokument-Chooser** gebaut (`pickSourceDocs` im
+Paket — Auswahl-Dialog statt stiller Erstwahl oder Fehler), Import-Fixes
+(TOWS: SWOT-Faktoren; PESTEL: Vision-Mission → Projektbeschreibung), je Repo
+eigene Vitest-Suiten + CI. PESTEL/TOWS pinnten ihre Funktion per
+Commit-Referenz „bis v2.3.0 getaggt".
+
+**Integration:** master enthält alles (59/59 Tests) → **v2.3.0 getaggt**.
+PESTEL vom Commit-Pin auf das Tag umgezogen, dann alle 8 übrigen Repos
+(Rebase auf ihre PRs, Konflikte = package.json-Pins zugunsten des Tags).
+Tests/Builds aller 9 grün mit dem integrierten Stand (TOWS 24, TAMSAMSOM 32,
+Scoring 37, SWOT 63, DistanceCore 14, Kano 28, SysConsens 15, Ranking 16,
+PESTEL 23). Kollegen-Punkte LICENSE erledigt: Ranking-Tool + PESTEL +
+Toolchain-Helpers tragen jetzt MIT (Familien-Norm „Vision Canvas Framework"),
+PESTEL hat zusätzlich erste eigene Unit-Tests (utils/factors) — die
+Voll-Suite der Parallel-Session übernimmt den Rest.
+
+**Achtung:** die Chooser-/Import-Fixes der Parallel-Session sind NOCH NICHT
+deployed (der 17:05-Deploy predatet sie) — **noch ein Redeploy nötig**.
+
 ## 2026-12-22/23 — Drittes Redeploy: Fall-Isolation produktiv (verifiziert)
 
 17:05 Ortszeit, 98 Transfers, „ALLE 9 TOOLS DEPLOYED" (die 2 error/failed-Zeilen
