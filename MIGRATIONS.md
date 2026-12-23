@@ -3,6 +3,21 @@
 Betriebliche Änderungen an docPouch-Instanzen der Toolchain-Family, chronologisch.
 Jeder Eintrag verweist auf Backups und die ausführenden Skripte/PRs.
 
+## 2026-12-22/23 — Drittes Redeploy: Fall-Isolation produktiv (verifiziert)
+
+17:05 Ortszeit, 98 Transfers, „ALLE 9 TOOLS DEPLOYED" (die 2 error/failed-Zeilen
+im Log sind interaktive Passwort-Retrys bzw. LS-Warnungen — benign). Verifiziert
+gegen tapassio: 9/9 Manifeste OK (Provenienz in der Hauptrolle), 9/9
+index.html **byte-identisch** mit den Builds, version.json frisch, und der
+Isolationscode ist in den served Bundles nachweisbar (String-Marker:
+SysConsens „No source document belongs to this case", DistanceCore „belongs
+to this case", SWOT Warn-Pfad, ScoringModel caseId-Referenzen). Die
+Fall-Isolation ist damit produktiv: Write-Stamps + Fall-Pool-Selektion in
+allen 9 Tools, Produktion aufgestempelt (11 PawCam-Dokumente, 6 DITs mit
+updatedAt). **Offen:** die „Vorlage aktiv"-Anzeige ist dokumentierte
+Empfehlung, aber noch in keiner UI gebaut; docPouch-ACL (getrennte Logins
+je Gruppe) bleibt die härtere Isolationsschicht (docPouch-Thema).
+
 ## 2026-12-22 — Fall-isolierte Quelldaten: mehrere Gruppen teilen sich ein Tool (Paket v2.2.3)
 
 Umsetzung des Review-Blockers („Daten mehrerer Gruppen könnten sich
