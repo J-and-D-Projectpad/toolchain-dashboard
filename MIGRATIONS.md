@@ -3,6 +3,32 @@
 Betriebliche Änderungen an docPouch-Instanzen der Toolchain-Family, chronologisch.
 Jeder Eintrag verweist auf Backups und die ausführenden Skripte/PRs.
 
+## 2026-12-23 — docPouch-Korrekturen: DIT-Mappings gefixt, PawCam-Testfall angelegt
+
+Zwei Korrektur-Skripte des Nutzers (Materials/OneDrive, Kopien in
+`Temp/opencode/docpouch-corrections/`) gegen Produktion ausgeführt:
+
+1. **fix-dit-mappings** (5/5 korrigiert, Backup
+   `dit-mappings-backup-1798020530756.json`): die alten DIT-Mappings nannten
+   Quell-/Zielfelder, die die Tools nicht haben — die Importe lieferten
+   nichts. Korrigiert: Vision→PESTEL (`mission.text→project.description`),
+   PESTEL→SWOT (`factors.<dim>→poolFactors` mit Renames), SWOT→TOWS
+   (`factorDetails→swotFactors`), TOWS→DistanceCore (`strategies→opportunities`,
+   `title→name`), DistanceCore→TAMSAMSOM (`coreProfile.*`-Pfade). Die
+   Scoring-Vorlage (strategies→alternatives) war korrekt und blieb unangetastet.
+   Zusätzlich akzeptieren die Tools alte Vorlagen (Fix der Parallel-Session) —
+   jetzt sind auch die Daten korrekt.
+2. **import-pawcam-inputs**: legt 36 Testdokumente für alle 10 Tools an
+   (Vision-Kette 25, PESTEL meta+input, SWOT, TOWS, DistanceCore,
+   TAMSAMSOM, Kano, Scoring, Ranker-Sets, SysConsens-Session), stempelt sie
+   selbst mit `caseId` (kennt den Isolationsvertrag). **Modus --new-case**:
+   eigener Fall „PawCam Inputs" (Toolchain von PawCam kopiert) — Seeding in
+   den PawCam-Fall selbst würde Typ-Dubletten erzeugen und Importe brechen
+   (Ambiguität wirft seit der Isolation). Skript-Korrektur nötig: 4 Rollen-
+   namen stammten aus der alten Registrierungs-Ära (`pestel→stakeholderInput`,
+   `swot`/`mapper`/`kanoAnalysis`→`analysis` — die `locate()`-Logik löst die
+   vier `analysis`-Rollen per URL-Slug auf). OneDrive-Originale unangetastet.
+
 ## 2026-12-23 — Parallel-Session integriert: Paket v2.3.0 getaggt, ganze Familie umgezogen
 
 Eine zweite Claude-Session hat gestern Abend/heute Morgen parallel an der
